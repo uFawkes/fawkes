@@ -1,5 +1,10 @@
 # GitHub OAuth Quick Start for Backstage
 
+> **Not in use (26 Dec 2026).** Backstage signs in through Argo CD's Dex, not through its own GitHub
+> provider, which stays off until it checks the uFawkes teams itself (#3463, plan task 3b). Its Access
+> section in `platform/apps/backstage/README.md` has the current setup. This page describes the old setup and is
+> kept for task 3b.
+
 > **Quick reference for setting up GitHub OAuth. For detailed instructions, see [github-oauth-setup.md](github-oauth-setup.md)**
 
 ## 🚀 5-Minute Setup

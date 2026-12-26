@@ -2,10 +2,18 @@
 
 ## Access
 
-Backstage has no public ingress while its image matches published advisories
-(#2375). Use `kubectl -n fawkes port-forward svc/backstage 7007:7007` and open
-<http://localhost:7007>. The `backstage.fawkes.idp` URLs below apply once the
-ingress is turned back on.
+Backstage is at <https://backstage.platform.ufawkes.dev>. Sign-in goes through Argo CD's Dex, which admits only
+the uFawkes teams `developers` and `approvers`. Backstage then also needs a `User` entity named after your
+GitHub login in `catalog/org.yaml`. Backstage's own GitHub sign-in is off until it checks the teams itself
+(#3463, plan task 3b).
+
+The image is built, scanned and signed in `uFawkes/fawkes-backstage` and runs by digest
+(`ghcr.io/paruff/fawkes-backstage`, see `backstage-application.yaml`). New pods need three Secrets in `fawkes`,
+all from OpenBao:
+
+- `ghcr-pull`: read-only registry token for the private image (`scripts/put-secret.sh`)
+- `backstage-dex-oauth`: the Dex client secret (`scripts/store-secrets.sh`)
+- `backstage-session`: the session secret (`scripts/store-secrets.sh`)
 
 ## Purpose
 
@@ -18,7 +26,7 @@ Backstage is the central developer portal for the Fawkes platform, providing a u
 - **TechDocs**: Documentation as code with MkDocs
 - **Plugin Ecosystem**: CI/CD status, Kubernetes, ArgoCD, metrics
 - **Search**: Unified search across all platform resources
-- **Authentication**: GitHub OAuth integration
+- **Authentication**: sign-in through Argo CD's Dex (GitHub teams)
 
 ## Architecture
 
@@ -56,49 +64,12 @@ Backstage is the central developer portal for the Fawkes platform, providing a u
 
 - Kubernetes cluster running
 - PostgreSQL database deployed (via CloudNativePG)
-- GitHub OAuth app configured (see below)
+- The three Secrets listed under [Access](#access)
 
-### Configure GitHub OAuth
+### Deploying
 
-Before deploying Backstage, you need to set up GitHub OAuth for authentication:
-
-1. **Create GitHub OAuth App**:
-
-   - Go to https://github.com/settings/developers (personal) or
-   - Go to https://github.com/organizations/YOUR_ORG/settings/applications (organization)
-   - Click "New OAuth App"
-   - Fill in:
-     - Application name: `Fawkes Backstage - Development`
-     - Homepage URL: `https://backstage.fawkes.idp`
-     - Authorization callback URL: `https://backstage.fawkes.idp/api/auth/github/handler/frame`
-   - Note the Client ID and generate a Client Secret
-
-2. **Store the credentials in OpenBao**; External Secrets copies them into the Secret Backstage reads:
-
-   ```bash
-   # Never commit these values. The client secret is read from stdin.
-   ./scripts/put-secret.sh fawkes backstage-github-oauth clientID=YOUR_CLIENT_ID clientSecret=-
-   ```
-
-3. **Deploy Backstage**:
-
-   ```bash
-   # Argo CD owns the values (spec.source.helm.values in backstage-application.yaml);
-   # merge the PR and let it sync. There is no separate values.yaml.
-   ```
-
-**For detailed OAuth setup instructions, see**: [GitHub OAuth Setup Guide](../../docs/how-to/security/github-oauth-setup.md)
-
-### Accessing Backstage
-
-Local development:
-
-```bash
-# Access UI
-http://backstage.127.0.0.1.nip.io
-```
-
-Login with your GitHub account (OAuth configured).
+Argo CD owns the values (`spec.source.helm.values` in `backstage-application.yaml`); merge the PR and let
+it sync. There is no separate values.yaml.
 
 ## Service Catalog
 

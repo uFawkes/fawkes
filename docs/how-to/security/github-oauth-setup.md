@@ -1,5 +1,10 @@
 # Configure GitHub OAuth for Backstage
 
+> **Not in use (26 Dec 2026).** Backstage signs in through Argo CD's Dex, not through its own GitHub
+> provider, which stays off until it checks the uFawkes teams itself (#3463, plan task 3b). Its Access
+> section in `platform/apps/backstage/README.md` has the current setup. This page describes the old setup and is
+> kept for task 3b.
+
 ## Overview
 
 This guide walks through configuring GitHub OAuth authentication for Backstage, enabling users to login with their GitHub accounts.
