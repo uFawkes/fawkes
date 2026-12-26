@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/paruff/fawkes/schemas/fawkes-config.v1alpha1.schema.json",
+  "title": "fawkes.config.yaml v1alpha1",
+  "description": "One deployment's choices (ADR-045). Fields and rules: docs/ai-sdlc/deployment-config/design.md. Secrets are never values here, only secret-store paths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "deployment", "domain", "cloud", "gitHost", "registry", "secretStore"],
+  "properties": {
+    "schemaVersion": {"const": "v1alpha1"},
+    "deployment": {
+      "type": "object", "additionalProperties": false, "required": ["name", "environment"],
+      "properties": {
+        "name": {"type": "string", "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", "description": "DNS-1123 label"},
+        "environment": {"type": "string", "minLength": 1}
+      }
+    },
+    "domain": {
+      "type": "object", "additionalProperties": false, "required": ["base", "tlsIssuer"],
+      "properties": {
+        "base": {"type": "string", "maxLength": 253, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"},
+        "tlsIssuer": {"type": "string", "maxLength": 253, "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "description": "cert-manager ClusterIssuer name"}
+      }
+    },
+    "cloud": {
+      "type": "object", "additionalProperties": false, "required": ["provider"],
+      "properties": {
+        "provider": {"enum": ["azure", "aws", "none"], "description": "none: an existing cluster Fawkes does not provision"},
+        "region": {"type": "string", "minLength": 1},
+        "azure": {
+          "description": "Input variables of infra/azure; location and environment come from cloud.region and deployment.environment, the sensitive backup_alert_email from the secret store.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "subscription_id": {"type": "string"}, "tenant_id": {"type": "string"}, "resource_group_name": {"type": "string"},
+            "cluster_name": {"type": "string"}, "dns_prefix": {"type": "string"}, "kubernetes_version": {"type": "string"},
+            "vnet_address_space": {"type": "string"}, "aks_subnet_address_prefix": {"type": "string"}, "service_cidr": {"type": "string"},
+            "dns_service_ip": {"type": "string"}, "network_policy": {"type": "string"}, "system_node_pool_vm_size": {"type": "string"},
+            "system_node_pool_count": {"type": "number"}, "user_node_pool_vm_size": {"type": "string"}, "user_node_pool_min_count": {"type": "number"},
+            "user_node_pool_max_count": {"type": "number"}, "user_node_pool_enable_autoscaling": {"type": "boolean"},
+            "user_node_pool_node_count": {"type": "number"}, "user_node_pool_priority": {"type": "string"},
+            "user_node_pool_eviction_policy": {"type": "string"}, "user_node_pool_spot_max_price": {"type": "number"},
+            "next_node_pools_enabled": {"type": "boolean"}, "next_node_pool_vm_size": {"type": "string"},
+            "legacy_user_pool_enabled": {"type": "boolean"}, "legacy_system_pool_enabled": {"type": "boolean"}, "node_max_pods": {"type": "number"},
+            "spot_node_pool_vm_size": {"type": "string"}, "spot_node_pool_max_count": {"type": "number"},
+            "private_cluster_enabled": {"type": "boolean"}, "oidc_issuer_enabled": {"type": "boolean"},
+            "workload_identity_enabled": {"type": "boolean"}, "tags": {"$ref": "#/$defs/stringMap"}, "dns_zone_name": {"type": "string"},
+            "create_dns_records": {"type": "boolean"}, "ingress_public_ip_name": {"type": "string"}, "backup_timezone": {"type": "string"},
+            "backup_time": {"type": "string"}, "backup_retention_daily": {"type": "number"}, "backup_retention_weekly": {"type": "number"},
+            "backup_storage_redundancy": {"type": "string"}
+          }
+        },
+        "aws": {
+          "description": "Input variables of infra/aws; region and environment come from cloud.region and deployment.environment.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "owner": {"type": "string"}, "extra_tags": {"$ref": "#/$defs/stringMap"}, "vpc_cidr": {"type": "string"},
+            "private_subnets": {"$ref": "#/$defs/stringList"}, "public_subnets": {"$ref": "#/$defs/stringList"}, "eks_version": {"type": "string"},
+            "ssh_ingress_cidr_one": {"type": "string"}, "ssh_ingress_cidr_two": {"type": "string"},
+            "ssh_ingress_cidrs": {"$ref": "#/$defs/stringList"}, "egress_cidr_block": {"type": "string"},
+            "worker_group_1_instance_type": {"type": "string"}, "worker_group_2_instance_type": {"type": "string"},
+            "worker_group_1_capacity": {"type": "number"}, "worker_group_2_capacity": {"type": "number"},
+            "worker_group_1_min_size": {"type": "number"}, "worker_group_1_max_size": {"type": "number"},
+            "worker_group_2_min_size": {"type": "number"}, "worker_group_2_max_size": {"type": "number"},
+            "map_roles": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["rolearn", "groups"], "properties": {"rolearn": {"type": "string"},
+            "groups": {"$ref": "#/$defs/stringList"}}}},
+            "map_users": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["userarn", "groups"], "properties": {"userarn": {"type": "string"},
+            "groups": {"$ref": "#/$defs/stringList"}}}}, "kms_key_arn": {"type": "string"}
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"provider": {"const": "none"}}, "required": ["provider"]}, "then": {"properties": {"azure": {"not": {}}, "aws": {"not": {}}}}, "else": {"required": ["region"]}},
+        {"if": {"properties": {"provider": {"const": "azure"}}, "required": ["provider"]}, "then": {"properties": {"aws": {"not": {}}}}},
+        {"if": {"properties": {"provider": {"const": "aws"}}, "required": ["provider"]}, "then": {"properties": {"azure": {"not": {}}}}}
+      ]
+    },
+    "gitHost": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "org", "secretRefs"],
+      "properties": {
+        "kind": {"enum": ["github"]},
+        "org": {"type": "string"},
+        "secretRefs": {
+          "type": "object", "additionalProperties": false, "required": ["token", "webhookSecret"],
+          "properties": {"token": {"$ref": "#/$defs/secretPath"}, "webhookSecret": {"$ref": "#/$defs/secretPath"}}
+        }
+      },
+      "if": {"properties": {"kind": {"const": "gitlab"}}, "required": ["kind"]},
+      "then": {"properties": {"org": {"pattern": "^[A-Za-z0-9][-A-Za-z0-9_.]*(/[A-Za-z0-9][-A-Za-z0-9_.]*)*$", "description": "GitLab group, nested path allowed"}}},
+      "else": {"properties": {"org": {"pattern": "^[A-Za-z0-9][-A-Za-z0-9_.]*$", "description": "one segment"}}}
+    },
+    "registry": {
+      "type": "object", "additionalProperties": false, "required": ["host"],
+      "properties": {
+        "host": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*(:[0-9]{1,5})?$", "description": "host or host:port"},
+        "org": {"type": "string", "minLength": 1}
+      }
+    },
+    "secretStore": {
+      "type": "object", "additionalProperties": false, "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["openbao"]},
+        "address": {"type": "string", "pattern": "^https?://[^/\\s]+(/\\S*)?$"},
+        "mount": {"type": "string", "minLength": 1}
+      },
+      "if": {"properties": {"kind": {"const": "openbao"}}, "required": ["kind"]},
+      "then": {"required": ["address", "mount"]}
+    },
+    "services": {
+      "description": "Keys must name a platform/apps/<name> directory (scripts/validate-config.py checks this). A service not listed gets the Fawkes default.",
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/service"},
+      "properties": {
+        "argocd": {"$ref": "#/$defs/service", "properties": {"mode": {"const": "self-hosted"}}},
+        "harbor": {"$ref": "#/$defs/service", "properties": {"mode": {"enum": ["self-hosted", "disabled"]}}}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "OpenBao as the secret store is self-hosted by Fawkes.",
+      "if": {"required": ["secretStore"], "properties": {"secretStore": {"required": ["kind"], "properties": {"kind": {"const": "openbao"}}}}},
+      "then": {"properties": {"services": {"properties": {"openbao": {"properties": {"mode": {"const": "self-hosted"}}}}}}}
+    },
+    {
+      "description": "secretRefs are OpenBao paths, so they need secretStore.kind openbao.",
+      "if": {"required": ["secretStore"], "properties": {"secretStore": {"required": ["kind"], "properties": {"kind": {"not": {"const": "openbao"}}}}}},
+      "then": {"properties": {"gitHost": {"properties": {"secretRefs": {"not": {}}}}, "services": {"additionalProperties": {"properties": {"secretRefs": {"not": {}}}}}}}
+    }
+  ],
+  "$defs": {
+    "stringMap": {"type": "object", "additionalProperties": {"type": "string"}},
+    "stringList": {"type": "array", "items": {"type": "string"}},
+    "secretPath": {"type": "string", "pattern": "^(?!data/)[A-Za-z0-9][-A-Za-z0-9_.]*/[A-Za-z0-9][-A-Za-z0-9_.]*$", "description": "<folder>/<name>: no mount, no data/"},
+    "service": {
+      "type": "object", "additionalProperties": false, "required": ["mode"],
+      "properties": {
+        "mode": {"enum": ["self-hosted", "saas", "disabled"]},
+        "endpoint": {"type": "string", "pattern": "^https://[^/\\s]+(/\\S*)?$"},
+        "secretRefs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/secretPath"}}
+      },
+      "allOf": [
+        {"if": {"properties": {"mode": {"const": "saas"}}, "required": ["mode"]}, "then": {"required": ["endpoint", "secretRefs"]}},
+        {"if": {"properties": {"mode": {"const": "disabled"}}, "required": ["mode"]}, "then": {"properties": {"endpoint": {"not": {}}, "secretRefs": {"not": {}}}}}
+      ]
+    }
+  }
+}

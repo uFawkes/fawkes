@@ -83,11 +83,10 @@ Issue 3077 depends on the key list above; 3078 on the stored-in-adopter-repo and
 self-hosted rule; 3079 on `gitHost.kind`; 3080 and 3081 on the schema. Each cites
 ADR-045.
 
-## Field table (draft for the owner, 2026-12-26)
+## Field table (decided by the owner, 2026-12-26)
 
-Draft for #3077, built only from what this note, ADR-045 and issue #3077 already say. A row is
-filled in where one of them decides it, with the source cited. Every other cell says
-`OWNER:` with the question; a "Suggestion" there is a proposal, not a decision.
+Built for #3077 from this note, ADR-045 and issue #3077; the owner decided the open cells on
+2026-12-26. `schemas/fawkes-config.v1alpha1.schema.json` and `scripts/validate-config.py` encode it.
 
 General rules already decided:
 
@@ -97,49 +96,48 @@ General rules already decided:
   values here" above).
 
 Path note: #3077 lists `docs/ai-sdlc/deployment-config-schema/` in its BOUNDARIES; this note
-and ADR-045 live in `docs/ai-sdlc/deployment-config/`. OWNER: which folder should #3077's docs
-use?
+and ADR-045 live in `docs/ai-sdlc/deployment-config/`. #3077's docs use this folder (owner, 2026-12-26).
 
-| Path | Type | Required? | Allowed values or format | Source | Decision needed |
+| Path | Type | Required? | Allowed values or format | Source | Decision |
 | --- | --- | --- | --- | --- | --- |
 | `schemaVersion` | string | Yes | `v1alpha1` only | Outline: "the renderer refuses unknown versions"; ADR-045 Rationale: "the file has a `schemaVersion`" | None |
-| `deployment.name` | string | OWNER | Example `ufawkes-dev` | Outline; worked example | OWNER: required? Any format rule (for example a DNS label, max length)? Suggestion: required, DNS-1123 label |
-| `deployment.environment` | string | OWNER | Example `dev` | Outline; worked example | OWNER: required? Free text or a fixed list (dev, staging, prod)? Suggestion: required, free text |
+| `deployment.name` | string | Yes | Example `ufawkes-dev` | Outline; worked example | DNS-1123 label, at most 63 (owner, 2026-12-26) |
+| `deployment.environment` | string | Yes | Example `dev` | Outline; worked example | Free text, non-empty (owner, 2026-12-26) |
 | `domain.base` | hostname | Yes | Example `platform.ufawkes.dev`; hosts are derived from it (`hooks.` prefix, Argo CD, Grafana, `platform-endpoints.yaml`) | Outline; mapping table; #3077 CONTEXT: "Reject ... a missing domain" | None |
-| `domain.tlsIssuer` | string | OWNER | cert-manager issuer name, example `letsencrypt-prod` | Outline; mapping row "Cert issuer" | OWNER: required or defaulted? ClusterIssuer only, or a namespaced Issuer too? Suggestion: required, ClusterIssuer name |
-| `cloud.provider` | enum | OWNER | `azure`, `aws`, `gcp`, `none` | Outline; mapping row: "selects the root" under `infra/` | OWNER: what does `none` mean (an existing cluster Fawkes does not provision, or no cluster)? Is `gcp` valid in `v1alpha1` when no `infra/gcp` root exists today? Required? Suggestion: required |
-| `cloud.region` | string | OWNER | Provider's region name; the worked example has only `<from infra variables>` | Outline; worked example; mapping: "`cloud.region` and the rest become tfvars" | OWNER: required for every provider except `none`? Checked against a per-provider list or free text? What is this deployment's region for the example? |
-| `cloud.<provider-block>` | object | OWNER | Undefined | Outline: "provider-specific block follows"; mapping: "the rest become tfvars" | OWNER: key name (for example `cloud.azure`) and its keys. Suggestion: mirror the input variables of the matching `infra/<provider>` root |
-| `gitHost.kind` | enum | OWNER | `github`, `gitlab` | Outline; mapping rows (webhook ranges, listener, template step); ADR-045 Implementation: GitLab is #3079 | OWNER: required? Does `v1alpha1` accept `gitlab` before #3079 lands? Suggestion: required |
-| `gitHost.org` | string | OWNER | Example `paruff` | Outline; worked example | OWNER: required? For GitLab, may it be a nested group path (`group/sub`)? |
-| `gitHost.secretRefs` | list of strings | OWNER | Secret-store paths for the `GITHUB_*` secrets | Mapping row only; not in the outline | OWNER: add to the outline? A list, or a map keyed by purpose (token, webhook secret)? Required? |
-| `gitHost.<other>` | undefined | OWNER | Outline has `...` | Outline | OWNER: which other keys, if any (for example a base URL for self-managed GitLab or GitHub Enterprise)? |
-| `registry.host` | hostname | OWNER | Any OCI registry, example `ghcr.io` | Outline; ADR-042; mapping row | OWNER: required? Is a port (`host:5000`) allowed? |
-| `registry.org` | string | OWNER | Example `paruff` | Outline; mapping row | OWNER: required, or optional for registries without an org level (for example ECR)? |
-| `secretStore.kind` | enum | OWNER | `openbao`, or "an external one" (unnamed) | Outline; ADR-037 | OWNER: which external kinds, by what keyword? Required? Suggestion: `v1alpha1` accepts only `openbao` |
-| `secretStore.<other>` | undefined | OWNER | Outline has `...` | Outline; ADR-045 For agents names "secret-store address" as a value that must come from the schema | OWNER: key name for the address (and mount, if any), and is it required for `openbao`? |
-| `services` | map: name to object | OWNER | "one entry per optional service" | Outline | OWNER: fixed list of names (for example the directories under `platform/apps/`) or any name? What does a service that is not listed get: a Fawkes default ("the defaults" in "Where it is stored") or `disabled`? |
+| `domain.tlsIssuer` | string | Yes | cert-manager issuer name, example `letsencrypt-prod` | Outline; mapping row "Cert issuer" | ClusterIssuer name (owner, 2026-12-26) |
+| `cloud.provider` | enum | Yes | `azure`, `aws`, `gcp`, `none` | Outline; mapping row: "selects the root" under `infra/` | `azure`, `aws`, `none` (an existing cluster Fawkes does not provision); `gcp` rejected (owner, 2026-12-26) |
+| `cloud.region` | string | Unless `none` | Provider's region name; the worked example has only `<from infra variables>` | Outline; worked example; mapping: "`cloud.region` and the rest become tfvars" | Free text (owner, 2026-12-26) |
+| `cloud.<provider-block>` | object | No | Undefined | Outline: "provider-specific block follows"; mapping: "the rest become tfvars" | `cloud.azure` / `cloud.aws`, keys = that root's input variables, unknown keys rejected (owner, 2026-12-26) |
+| `gitHost.kind` | enum | Yes | `github`, `gitlab` | Outline; mapping rows (webhook ranges, listener, template step); ADR-045 Implementation: GitLab is #3079 | `github` only in `v1alpha1` (owner, 2026-12-26) |
+| `gitHost.org` | string | Yes | Example `paruff` | Outline; worked example | One segment; `group/sub` only for `gitlab` (owner, 2026-12-26) |
+| `gitHost.secretRefs` | map | Yes | Secret-store paths for the `GITHUB_*` secrets | Mapping row only; not in the outline | Map: `token`, `webhookSecret`, each a path as in `services.<name>.secretRefs` (owner, 2026-12-26) |
+| `gitHost.<other>` | undefined | No | Outline has `...` | Outline | None in `v1alpha1` (owner, 2026-12-26) |
+| `registry.host` | hostname | Yes | Any OCI registry, example `ghcr.io` | Outline; ADR-042; mapping row | `host` or `host:port` (owner, 2026-12-26) |
+| `registry.org` | string | No | Example `paruff` | Outline; mapping row | Optional (owner, 2026-12-26) |
+| `secretStore.kind` | enum | Yes | `openbao`, or "an external one" (unnamed) | Outline; ADR-037 | `openbao` only (owner, 2026-12-26) |
+| `secretStore.<other>` | undefined | Yes for `openbao` | Outline has `...` | Outline; ADR-045 For agents names "secret-store address" as a value that must come from the schema | `address` (URL, today `http://openbao.openbao.svc:8200`) and `mount` (today `secret`) (owner, 2026-12-26) |
+| `services` | map: name to object | No | "one entry per optional service" | Outline | Keys must name a `platform/apps/<name>` directory (validator); an unlisted service gets the Fawkes default (owner, 2026-12-26) |
 | `services.<name>.mode` | enum | Yes | `self-hosted`, `saas`, `disabled` | Outline (only `endpoint?` and `secretRefs?` are marked optional); "Does SaaS or self-hosted change what gets deployed?"; ADR-045 For agents | None |
-| `services.<name>.endpoint` | URL | Optional (outline `?`) | Example `https://sonarcloud.io` | Outline; `saas` "supplies `endpoint` and `secretRefs`"; mapping rows give `services.argocd.endpoint` and `services.grafana.endpoint` for self-hosted apps | OWNER: required when `mode: saas`? Allowed for `self-hosted` (the mapping suggests yes, the example's `grafana` has none)? Rejected for `disabled`? `https` only? Suggestion: required for `saas`, optional for `self-hosted` |
-| `services.<name>.secretRefs` | list of strings | Optional (outline `?`) | OpenBao paths, example `fawkes/sonarqube-scan-token` | Outline; "Secrets are never values here, only OpenBao paths"; ADR-045 For agents: "OpenBao paths only" | OWNER: path format (mount included? KV v2 `data/` segment? a pattern to check)? Required for `saas`? |
+| `services.<name>.endpoint` | URL | For `saas` | Example `https://sonarcloud.io` | Outline; `saas` "supplies `endpoint` and `secretRefs`"; mapping rows give `services.argocd.endpoint` and `services.grafana.endpoint` for self-hosted apps | `https://` only; optional for `self-hosted`, rejected for `disabled` (owner, 2026-12-26) |
+| `services.<name>.secretRefs` | list of strings | For `saas` | OpenBao paths, example `fawkes/sonarqube-scan-token` | Outline; "Secrets are never values here, only OpenBao paths"; ADR-045 For agents: "OpenBao paths only" | `<folder>/<name>`, no mount, no `data/` (owner, 2026-12-26) |
 
-### Candidate unsupported combinations (each for the owner)
+### Unsupported combinations
 
 Issue #3077 asks the validator to reject "a combination the design lists as unsupported"; this note
-lists none yet. Candidates, none decided:
+lists them here. The validator rejects 2 to 9; 1 is not a rule, since `none` is an existing
+cluster (owner, 2026-12-26).
 
-1. OWNER: `cloud.provider: none` with any service `mode: self-hosted` (#3077's example "a
-   self-hosted choice with no cluster to host it"), if `none` means no cluster.
-2. OWNER: `mode: saas` with no `endpoint`.
-3. OWNER: `mode: disabled` with an `endpoint` or `secretRefs`.
-4. OWNER: `mode: self-hosted` for a name with no `platform/apps/<name>` directory, since that is
+1. Not rejected: `cloud.provider: none` with any service `mode: self-hosted` (#3077's example "a
+   self-hosted choice with no cluster to host it").
+2. Rejected: `mode: saas` with no `endpoint`.
+3. Rejected: `mode: disabled` with an `endpoint` or `secretRefs`.
+4. Rejected: `mode: self-hosted` for a name with no `platform/apps/<name>` directory, since that is
    what it renders from ("Does SaaS or self-hosted change what gets deployed?").
-5. OWNER: `secretStore.kind` other than `openbao` with any `secretRefs`, since ADR-045 says the
-   file holds "OpenBao paths only". Or do `secretRefs` become paths in the external store?
-6. OWNER: `secretStore.kind: openbao` with `services.openbao` set to `saas` or `disabled`
-   (`platform/apps/openbao` exists). Is OpenBao configured under `secretStore`, `services`, or both?
-7. OWNER: `services.argocd` set to `saas` or `disabled`. The renderer writes an ApplicationSet
-   list, and the outline says `services` holds optional services; is Argo CD one?
-8. OWNER: `services.harbor` set to `saas`, since ADR-042 offers Harbor "only as an optional
+5. Rejected: `secretStore.kind` other than `openbao` with any `secretRefs`, since ADR-045 says the
+   file holds "OpenBao paths only".
+6. Rejected: `secretStore.kind: openbao` with `services.openbao` set to `saas` or `disabled`
+   (`platform/apps/openbao` exists).
+7. Rejected: `services.argocd` set to `saas` or `disabled`.
+8. Rejected: `services.harbor` set to `saas`, since ADR-042 offers Harbor "only as an optional
    self-hosted deployment".
-9. OWNER: `cloud.provider: gcp` while no `infra/gcp` root exists.
+9. Rejected: `cloud.provider: gcp` while no `infra/gcp` root exists.
