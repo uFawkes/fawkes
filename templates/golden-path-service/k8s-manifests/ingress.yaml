@@ -43,10 +43,10 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - my-service.dev.fawkes.idp # From score.yaml route.host
+        - my-service.invalid # Stands in for the real host; `.invalid` never resolves
       secretName: my-service-tls
   rules:
-    - host: my-service.dev.fawkes.idp
+    - host: my-service.invalid
       http:
         paths:
           - path: / # From score.yaml route.path
