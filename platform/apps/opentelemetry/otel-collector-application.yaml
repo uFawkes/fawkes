@@ -695,6 +695,11 @@ spec:
           - key: node-role.kubernetes.io/control-plane
             operator: Exists
             effect: NoSchedule
+          # AKS puts this taint on every Spot node (#2511).
+          - key: kubernetes.azure.com/scalesetpriority
+            operator: Equal
+            value: spot
+            effect: NoSchedule
 
         # ============================================================
         # Pod Monitoring for self-metrics
