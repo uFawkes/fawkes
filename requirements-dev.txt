@@ -43,6 +43,7 @@ boto3==1.45.1
 redis==8.2.1
 croniter==8.0.0
 PyYAML==6.0.5
+check-jsonschema==0.40.0  # scripts/validate-config.py and its tests (#3077)
 
 # Optional but recommended
 pytest-watch==4.2.0  # Auto-run tests on change
