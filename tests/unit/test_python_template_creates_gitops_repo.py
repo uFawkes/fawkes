@@ -82,6 +82,7 @@ def test_skeleton_renders_for_each_environment_the_applicationset_deploys(tmp_pa
     assert kinds == [
         "AnalysisTemplate",
         "AnalysisTemplate",
+        "Ingress",
         "Rollout",
         "Service",
         "Service",
