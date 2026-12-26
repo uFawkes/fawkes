@@ -22,6 +22,7 @@ Savings are estimates in runner minutes per 30 days, from the baseline.
 | 9 | Make `smart-alerting-ci.yml` call the Python golden path | 0 | Low. Needs a `platforms` input: the golden path builds `arm64` with no QEMU step |
 | 10 | Delete `golden-path-acceptance-tests.yml` as part of #2439 | 0 | Do it with #2439, not before |
 | 11 | Python Service Coverage only when `services/**` or another file its tests read changes, on PRs and main (#3677) | up to ~1,100 per 14 days, as #3677 estimates | Medium. Merge gate passes a skipped job, so `tests/unit/test_service_coverage_filter.py` checks the path list. Verify as items 1, 3 and 4 |
+| 12 | Pre-commit Validation runs on PRs and by hand, not on pushes to main ([#3769](https://github.com/uFawkes/fawkes/issues/3769), from #3677) | ~950 per 14 days, as #3677 estimates | Low. Two PRs that pass apart and break a hook together show on the next PR that touches those files. PRs share the hook caches saved on main, so start the workflow by hand on main after `.pre-commit-config.yaml` changes |
 
 Items 1, 3 and 4 save about 1,100 of 5,389 minutes (20%). Median PR feedback is
 set by the slowest check, now the security job, E2E, CodeQL and Code Quality
@@ -37,7 +38,7 @@ call replace both.
 | Event | Runs |
 |---|---|
 | Pull request | Required checks, commit and size gates, and anything whose paths changed |
-| Push to main | The PR checks without the path filters of items 1, 3 and 4. PR-only gates (artifact chain, commit lint, PR size, Main CI Gate) do not run |
+| Push to main | The PR checks without the path filters of items 1, 3 and 4. PR-only gates (artifact chain, commit lint, PR size, Main CI Gate, and Pre-commit Validation from item 12) do not run |
 | Schedule | E2E daily; golden-path verification daily; CodeQL weekly; accessibility daily as now |
 
 ## Upstream
@@ -67,6 +68,7 @@ One small PR per item.
   from the called workflow.
 
 - **Item 9:** the caller's paths do not include workflow files, so a throwaway PR that touches the service shows Test passing, and the next service change on main shows it building `amd64`, scanning and signing.
+- **Item 12:** link a PR run that a seeded lint fault turns red. After the merge, the push to main starts no Pre-commit Validation run.
 - **Item 10:** link a nightly verification run that runs all four scripts
   against a cluster.
 - **Item 5:** the PR's own runs call the new SHA; Main CI Gate and the security

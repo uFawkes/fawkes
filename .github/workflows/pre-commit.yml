@@ -3,8 +3,7 @@ name: Pre-commit Validation
 "on":
   pull_request:
     branches: [main, develop]
-  push:
-    branches: [main, develop]
+  # No push trigger: it repeated on main what had passed on the pull request (#3769).
   workflow_dispatch:
 
 permissions:
