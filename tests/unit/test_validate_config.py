@@ -58,7 +58,11 @@ def _validate(tmp_path: Path, cfg: dict[str, Any]) -> subprocess.CompletedProces
     return subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True, text=True, check=False)
 
 
-@pytest.mark.parametrize("changes", [{}, {"cloud": {"provider": "none"}}], ids=["this-deployment", "none-no-region"])
+@pytest.mark.parametrize(
+    "changes",
+    [{}, {"cloud": {"provider": "none"}}, {"services.sonarqube.secretRefs": ["fawkes/db/focalboard"]}],
+    ids=["this-deployment", "none-no-region", "deeper-ref"],
+)
 def test_valid_config_passes(tmp_path: Path, changes: dict[str, Any]) -> None:
     proc = _validate(tmp_path, _with(changes))
     assert proc.returncode == 0, proc.stdout + proc.stderr

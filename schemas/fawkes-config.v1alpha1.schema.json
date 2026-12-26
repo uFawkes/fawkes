@@ -130,7 +130,7 @@
   "$defs": {
     "stringMap": {"type": "object", "additionalProperties": {"type": "string"}},
     "stringList": {"type": "array", "items": {"type": "string"}},
-    "secretPath": {"type": "string", "pattern": "^(?!data/)[A-Za-z0-9][-A-Za-z0-9_.]*/[A-Za-z0-9][-A-Za-z0-9_.]*$", "description": "<folder>/<name>: no mount, no data/"},
+    "secretPath": {"type": "string", "pattern": "^(?!data/)[A-Za-z0-9][-A-Za-z0-9_.]*(/[A-Za-z0-9][-A-Za-z0-9_.]*)+$", "description": "<folder>/.../<name>: no data/; the validator also rejects the mount"},
     "service": {
       "type": "object", "additionalProperties": false, "required": ["mode"],
       "properties": {
