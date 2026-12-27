@@ -60,7 +60,15 @@ spec:
         repoUrl:
           title: Repository Location
           type: string
+          description: >-
+            The pipeline builds only `uFawkes/<name>-fawkes-path`, so the owner is uFawkes and the name ends in
+            `-fawkes-path`. Use lower-case letters, digits and single dashes, for example `orders-fawkes-path`.
+          # The same rule as github-push-scaffolded-trigger in platform/apps/tekton/eventlistener-github-skeleton.yaml.
+          pattern: '^github\.com\?owner=uFawkes&repo=[a-z0-9]+(-[a-z0-9]+)*-fawkes-path$'
           ui:field: RepoUrlPicker
+          ui:options:
+            allowedOwners:
+              - uFawkes
 
   steps:
     - id: fetch-base
