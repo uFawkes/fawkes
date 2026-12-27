@@ -77,6 +77,26 @@ def test_every_user_belongs_only_to_groups_that_exist() -> None:
         assert set(user["spec"]["memberOf"]) <= groups, user["metadata"]["name"]
 
 
+def test_the_dex_test_users_are_in_the_catalog_except_the_outsider() -> None:
+    """The nightly sign-in journey needs them (#2354, #3418). The outsider has no entity, so Backstage refuses it."""
+    cm = yaml.safe_load(DEX.read_text())["configs"]
+    policy = cm["rbac"]["policy.csv"]
+    groups = {"role:developer": ["developers"], "role:approver": ["approvers"]}
+    expected = {}
+    for user in yaml.safe_load(cm["cm"]["dex.config"])["staticPasswords"]:
+        role = re.search(rf"^g, {re.escape(user['email'])}, (\S+)$", policy, re.MULTILINE)
+        if role:
+            expected[user["username"]] = groups[role[1]]
+    assert len(expected) == 2, "Dex's developer and approver test users"
+    entities = [e for e in yaml.safe_load_all(ORG.read_text()) if e and e["kind"] == "User"]
+    test_users = {
+        e["metadata"]["name"]: e["spec"]["memberOf"]
+        for e in entities
+        if e["metadata"]["name"].startswith("fawkes-test-")
+    }
+    assert test_users == expected
+
+
 def test_the_sign_in_callback_address_is_the_ingress_host() -> None:
     """Dex redirects to backend.baseUrl, which must match its client's redirect URI (#3463)."""
     config = app_config()

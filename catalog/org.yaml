@@ -18,10 +18,11 @@
 # OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 # OR OTHER DEALINGS IN THE SOFTWARE.
 
-# Who may sign in to Backstage (#2190). Backstage's GitHub sign-in admits a GitHub user only when a User entity of
-# the same name is here (resolver usernameMatchingUserEntityName in platform/apps/backstage/backstage-application.yaml),
-# and only this file may define User and Group. The groups mirror the uFawkes GitHub teams that Argo CD maps to roles
-# (infra/azure-argocd/values-aks.yaml). Add a person here, by GitHub username, to let them in.
+# Who may sign in to Backstage (#2190). Sign-in goes through Argo CD's Dex and admits someone only when a User entity
+# with their GitHub login is here (resolver preferredUsernameMatchingUserEntityName in
+# platform/apps/backstage/backstage-application.yaml), and only this file may define User and Group. The groups mirror
+# the uFawkes GitHub teams that Argo CD maps to roles (infra/azure-argocd/values-aks.yaml), and Dex checks those teams
+# itself. Add a person here, by GitHub username, to let them in.
 apiVersion: backstage.io/v1alpha1
 kind: Group
 metadata:
@@ -60,3 +61,40 @@ spec:
   profile:
     displayName: Phil Ruff
   memberOf: [developers, approvers, platform-team]
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: deilert00
+spec:
+  memberOf: [developers]
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: alanruff
+spec:
+  memberOf: [approvers]
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: auker315
+spec:
+  memberOf: [developers]
+---
+# Dex's test users on the dev clusters, for the nightly sign-in journey (#3418). The third, fawkes-test-outsider, is
+# left out on purpose: Backstage must refuse it.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: fawkes-test-developer
+spec:
+  memberOf: [developers]
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: fawkes-test-approver
+spec:
+  memberOf: [approvers]
