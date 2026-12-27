@@ -25,6 +25,22 @@ review, waiting and the production promotion, so it can read minutes when the re
 3. **Switch the panels** to the new series once it has 30 days of data, and keep pipeline run
    time beside it under its own name.
 
+## Follow-up: one service fills every per-service panel (#3671)
+
+Since #3115 Argo CD's apps are `<service>-staging` and `<service>-prod`, while
+`dora:lead_time_hours:p50_30d_by_app` names the service alone (from `<service>-pipeline`). So the
+dashboard's Service variable listed apps, and choosing one never filled the run-time panel.
+
+- The variable still reads `label_values(argocd_app_sync_total, name)` and its regex keeps the service:
+  `/^(.+?)(?:-staging|-prod)?$/`.
+- Each per-service query matches `name=~"($app)(-staging|-prod)?"`, so staging and production stay
+  separate lines and the run-time line (no suffix) shows too. `$app` stays in every query
+  (`tests/unit/test_journey_dora.py` looks for it).
+- The run-time panel says every language runs through the one `python-fawkes-path-pipeline` today, so
+  it shows `python-fawkes-path` for all of them. No recording rule changes.
+- Test: `tests/unit/test_dora_rules_and_dashboards.py` (7 cases failed first). Still needed: a
+  screenshot of the dashboard with one service chosen.
+
 ## Questions for the owner
 
 | ID | Question | Suggestion |

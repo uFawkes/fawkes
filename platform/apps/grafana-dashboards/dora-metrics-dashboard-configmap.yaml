@@ -1784,7 +1784,7 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:deployment_frequency:rate30d_by_app{name=~\"$app\"}",
+              "expr": "dora:deployment_frequency:rate30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}}",
               "refId": "A"
             }
@@ -1812,12 +1812,12 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:change_failure_rate:ratio30d_by_app{name=~\"$app\"}",
+              "expr": "dora:change_failure_rate:ratio30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}} failed syncs",
               "refId": "A"
             },
             {
-              "expr": "dora:change_failure_rate:incident_ratio30d_by_app{name=~\"$app\"}",
+              "expr": "dora:change_failure_rate:incident_ratio30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}} incidents after deploys",
               "refId": "B"
             }
@@ -1846,7 +1846,7 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:outage_age_hours:current_by_app{name=~\"$app\"}",
+              "expr": "dora:outage_age_hours:current_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}}",
               "refId": "A"
             }
@@ -1856,7 +1856,7 @@ data:
           "id": 73,
           "type": "timeseries",
           "title": "Pipeline Run Time by service (hours)",
-          "description": "Median Tekton pipeline run time per service. A stand-in, not DORA's change lead time, which runs from commit to production.",
+          "description": "Median Tekton pipeline run time per service. A stand-in, not DORA's change lead time, which runs from commit to production. Every language's service runs through the one python-fawkes-path-pipeline today, so this panel shows python-fawkes-path for all of them and stays empty when another service is chosen.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1875,7 +1875,7 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:lead_time_hours:p50_30d_by_app{name=~\"$app\"}",
+              "expr": "dora:lead_time_hours:p50_30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}}",
               "refId": "A"
             }
@@ -1916,6 +1916,7 @@ data:
               "uid": "prometheus"
             },
             "query": "label_values(argocd_app_sync_total, name)",
+            "regex": "/^(.+?)(?:-staging|-prod)?$/",
             "includeAll": true,
             "multi": true,
             "allValue": ".*",

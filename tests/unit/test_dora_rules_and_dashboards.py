@@ -499,3 +499,88 @@ def test_alert_list_panels_use_grafana_13_state_keys_and_alerts_that_exist() -> 
             assert "groupByMode" not in opts, f"{where}: Grafana 12 option"
             assert opts["alertInstanceLabelFilter"] in matchers, f"{where}: filter matches no live alert label"
     assert found, "no alertlist panel found"
+
+
+# #3671: Argo CD's apps are <service>-staging and <service>-prod since #3115, but the run-time rule names the
+# service alone (from <service>-pipeline). The Service variable lists services, and each per-service query
+# matches the service with or without the suffix, so choosing one service fills every per-service panel.
+def _dora_dashboard() -> dict[str, Any]:
+    return next(dash for name, dash in _dashboards(ROOT) if name == "dora-metrics-dashboard-configmap.yaml")
+
+
+def _service_variable() -> dict[str, Any]:
+    return next(v for v in _dora_dashboard()["templating"]["list"] if v["name"] == "app")
+
+
+def _variable_value(app: str) -> str:
+    """The value Grafana shows for one Argo CD app name: the regex's first capture group, as Grafana takes it."""
+    regex = _service_variable().get("regex", "")
+    assert regex.startswith("/") and regex.endswith("/"), regex
+    match = re.search(regex[1:-1], app)
+    return match.group(1) if match and match.groups() else app
+
+
+@pytest.mark.parametrize(
+    ("app", "service"),
+    [
+        ("python-fawkes-path-staging", "python-fawkes-path"),
+        ("python-fawkes-path-prod", "python-fawkes-path"),
+        ("beta-check", "beta-check"),
+        ("prod-tools-staging", "prod-tools"),
+    ],
+)
+def test_the_service_variable_lists_services_not_apps(app: str, service: str) -> None:
+    assert _variable_value(app) == service
+
+
+def _per_service_targets() -> list[tuple[str, dict[str, Any]]]:
+    return [
+        (panel["title"], target)
+        for panel in _panels(_dora_dashboard().get("panels", []))
+        for target in panel.get("targets", [])
+        if "_by_app" in target.get("expr", "")
+    ]
+
+
+def _name_regex(expr: str, value: str) -> str:
+    """The name matcher of a per-service query with $app set to `value`, as Prometheus anchors it."""
+    match = re.search(r'name=~"([^"]*)"', expr)
+    assert match, expr
+    return "^(?:" + match.group(1).replace("$app", value).replace("\\\\", "\\") + ")$"
+
+
+@pytest.mark.parametrize(
+    ("value", "series", "shown"),
+    [
+        ("python-fawkes-path", "python-fawkes-path-staging", True),
+        ("python-fawkes-path", "python-fawkes-path-prod", True),
+        ("python-fawkes-path", "python-fawkes-path", True),  # the run-time rule's name
+        ("python-fawkes-path", "python-fawkes-path-other", False),
+        ("python-fawkes-path", "java-fawkes-path-staging", False),
+        (".*", "java-fawkes-path-prod", True),  # All
+    ],
+)
+def test_each_per_service_query_matches_the_service_with_or_without_its_environment(
+    value: str, series: str, shown: bool
+) -> None:
+    targets = _per_service_targets()
+    assert len(targets) >= 5
+    for title, target in targets:
+        assert "$app" in target["expr"], title  # tests/unit/test_journey_dora.py looks for it
+        assert bool(re.match(_name_regex(target["expr"], value), series)) == shown, (title, target["expr"])
+
+
+def test_staging_and_production_stay_separate_lines() -> None:
+    for title, target in _per_service_targets():
+        assert "{{name}}" in target.get("legendFormat", ""), title
+        assert not re.match(r"\s*(sum|avg|max|min|count)\b", target["expr"]), (title, target["expr"])
+
+
+def test_the_run_time_panel_says_every_language_shares_one_pipeline() -> None:
+    (panel,) = [
+        p
+        for p in _panels(_dora_dashboard().get("panels", []))
+        if p.get("title") == "Pipeline Run Time by service (hours)"
+    ]
+    assert "python-fawkes-path-pipeline" in panel["description"]
+    assert "every language" in panel["description"].lower()
