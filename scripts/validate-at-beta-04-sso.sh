@@ -199,7 +199,7 @@ test_argocd_sso_config() {
   # Check Dex config for GitHub connector
   local dex_config
   dex_config=$(kubectl get configmap -n "$ARGOCD_NAMESPACE" argocd-cm -o jsonpath='{.data.dex\.config}' 2> /dev/null || true)
-  if [[ -n "$dex_config" ]] && echo "$dex_config" | grep -q "type: github"; then
+  if [[ -n "$dex_config" ]] && grep -q "type: github" <<< "$dex_config"; then
     record_test "ArgoCD GitHub Connector" "PASS" "argocd-cm dex.config contains a GitHub connector"
   else
     record_test "ArgoCD GitHub Connector" "FAIL" "Dex config missing GitHub connector"
@@ -218,7 +218,7 @@ test_argocd_sso_config() {
   local rbac_config
   rbac_config=$(kubectl get configmap -n "$ARGOCD_NAMESPACE" argocd-rbac-cm -o jsonpath='{.data.policy\.csv}' 2> /dev/null || true)
   if [[ -n "$rbac_config" ]]; then
-    if echo "$rbac_config" | grep -q "role:developer"; then
+    if grep -q "role:developer" <<< "$rbac_config"; then
       record_test "ArgoCD Developer Role" "PASS" "developer role defined"
     else
       record_test "ArgoCD Developer Role" "FAIL" "developer role not found"
@@ -286,13 +286,13 @@ test_grafana_sso_config() {
   fi
 
   if [[ -n "$grafana_config" ]]; then
-    if echo "$grafana_config" | grep -q "auth.github"; then
+    if grep -q "auth.github" <<< "$grafana_config"; then
       record_test "Grafana GitHub OAuth Config" "PASS" "Grafana config contains GitHub OAuth section"
     else
       record_test "Grafana GitHub OAuth Config" "FAIL" "Grafana config missing GitHub OAuth section"
     fi
 
-    if echo "$grafana_config" | grep -q "auth.generic_oauth"; then
+    if grep -q "auth.generic_oauth" <<< "$grafana_config"; then
       record_test "Grafana Generic OAuth Config" "PASS" "Grafana config contains Generic OAuth (Dex) section"
     else
       log_warning "Grafana Generic OAuth not explicitly configured (may use GitHub direct)"
@@ -327,38 +327,48 @@ test_grafana_login_endpoint() {
 # Backstage SSO Tests
 # =============================================================================
 
+# Since #3790 Backstage signs in only through its oidc provider (Argo CD's Dex). The config, the
+# routes and the Secrets below are the ones platform/apps/backstage/backstage-application.yaml wires.
+BACKSTAGE_AUTH_ENV="${BACKSTAGE_AUTH_ENV:-production}"
+# Secret:key pairs sign-in reads (AUTH_DEX_CLIENT_SECRET and AUTH_SESSION_SECRET).
+BACKSTAGE_SIGN_IN_SECRETS=(backstage-dex-oauth:clientSecret backstage-session:AUTH_SESSION_SECRET)
+
 test_backstage_sso_config() {
   log_info "Testing Backstage SSO configuration..."
 
-  # Check Backstage app-config for auth providers
+  # The chart renders appConfig into a ConfigMap; read every data key, whatever the chart names it.
   local backstage_config
-  backstage_config=$(kubectl get configmap -n "$BACKSTAGE_NAMESPACE" -l app.kubernetes.io/name=backstage -o jsonpath='{.items[0].data.app-config\.yaml}' 2> /dev/null || true)
-
-  if [[ -z "$backstage_config" ]]; then
-    # Try secret
-    backstage_config=$(kubectl get secret -n "$BACKSTAGE_NAMESPACE" -l app.kubernetes.io/name=backstage -o jsonpath='{.items[0].data.app-config\.yaml}' 2> /dev/null | base64 -d 2> /dev/null || true)
-  fi
+  backstage_config=$(kubectl get configmap -n "$BACKSTAGE_NAMESPACE" -l app.kubernetes.io/name=backstage -o json 2> /dev/null \
+    | jq -r '.items[].data // {} | .[]' 2> /dev/null || true)
 
   if [[ -n "$backstage_config" ]]; then
-    if echo "$backstage_config" | grep -q "auth:"; then
+    if grep -q "auth:" <<< "$backstage_config"; then
       record_test "Backstage Auth Config" "PASS" "Backstage config contains auth section"
     else
       record_test "Backstage Auth Config" "FAIL" "Backstage config missing auth section"
     fi
 
-    if echo "$backstage_config" | grep -q "github"; then
-      record_test "Backstage GitHub Provider" "PASS" "Backstage config references GitHub provider"
+    if grep -Eq '^ *oidc:' <<< "$backstage_config" && grep -q 'metadataUrl:.*/api/dex/' <<< "$backstage_config"; then
+      record_test "Backstage OIDC Provider" "PASS" "Backstage config has the oidc provider, pointed at Dex"
     else
-      record_test "Backstage GitHub Provider" "FAIL" "Backstage config missing GitHub provider"
-    fi
-
-    if echo "$backstage_config" | grep -q "github-org"; then
-      record_test "Backstage GitHub Org" "PASS" "Backstage config specifies GitHub organization"
-    else
-      log_warning "Backstage GitHub org not explicitly configured"
+      record_test "Backstage OIDC Provider" "FAIL" "Backstage config has no oidc provider with a Dex metadataUrl"
     fi
   else
-    record_test "Backstage Config" "FAIL" "Backstage app-config not found in configmap or secret"
+    record_test "Backstage Config" "FAIL" "Backstage app-config not found in configmap"
+  fi
+
+  # Each Secret is asked only whether its key is set: the template prints "set", never the value.
+  local pair name key missing=()
+  for pair in "${BACKSTAGE_SIGN_IN_SECRETS[@]}"; do
+    name="${pair%%:*}" key="${pair#*:}"
+    if [[ "$(kubectl get secret "$name" -n "$BACKSTAGE_NAMESPACE" -o go-template="{{if index .data \"$key\"}}set{{end}}" 2> /dev/null || true)" != set ]]; then
+      missing+=("$name/$key")
+    fi
+  done
+  if [[ ${#missing[@]} -eq 0 ]]; then
+    record_test "Backstage Sign-in Secrets" "PASS" "backstage-dex-oauth and backstage-session hold the keys sign-in reads"
+  else
+    record_test "Backstage Sign-in Secrets" "FAIL" "missing or empty in $BACKSTAGE_NAMESPACE: ${missing[*]}"
   fi
 }
 
@@ -374,25 +384,24 @@ test_backstage_login_endpoint() {
     return
   fi
 
-  local login_url="${BACKSTAGE_URL}/api/auth/github/start"
+  # start sets a nonce cookie and redirects to Dex.
+  local login_url="${BACKSTAGE_URL}/api/auth/oidc/start?env=${BACKSTAGE_AUTH_ENV}"
   local response
   response=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$login_url" 2> /dev/null || echo "000")
 
   if [[ "$response" == "302" ]]; then
-    record_test "Backstage GitHub Auth Start" "PASS" "GitHub auth redirect works (HTTP $response)"
-  elif [[ "$response" == "200" ]]; then
-    record_test "Backstage GitHub Auth Start" "PASS" "Auth endpoint accessible (HTTP $response)"
+    record_test "Backstage OIDC Auth Start" "PASS" "oidc sign-in redirects to Dex (HTTP $response)"
   else
-    record_test "Backstage GitHub Auth Start" "FAIL" "Auth start returned HTTP $response at $login_url"
+    record_test "Backstage OIDC Auth Start" "FAIL" "oidc start returned HTTP $response at $login_url"
   fi
 
-  # Test callback
-  local callback_url="${BACKSTAGE_URL}/api/auth/github/handler/frame"
+  # Without a state the handler answers 200 with an error page for the app window: routed and answering.
+  local callback_url="${BACKSTAGE_URL}/api/auth/oidc/handler/frame"
   response=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$callback_url" 2> /dev/null || echo "000")
-  if [[ "$response" == "200" ]] || [[ "$response" == "302" ]]; then
-    record_test "Backstage GitHub Callback" "PASS" "Callback endpoint exists (HTTP $response)"
+  if [[ "$response" == "200" ]]; then
+    record_test "Backstage OIDC Callback" "PASS" "Callback endpoint exists (HTTP $response)"
   else
-    record_test "Backstage GitHub Callback" "FAIL" "Callback returned HTTP $response"
+    record_test "Backstage OIDC Callback" "FAIL" "Callback returned HTTP $response at $callback_url"
   fi
 }
 
@@ -434,9 +443,9 @@ test_argocd_rbac_staging_promotion() {
 
   if [[ -n "$rbac_config" ]]; then
     # Check for staging promotion permission for developers
-    if echo "$rbac_config" | grep -q "p, role:developer, applications, sync, .*staging"; then
+    if grep -q "p, role:developer, applications, sync, .*staging" <<< "$rbac_config"; then
       record_test "ArgoCD Staging Promotion (Developers)" "PASS" "Developers can sync staging applications"
-    elif echo "$rbac_config" | grep -q "p, role:developer, applications, sync, \*"; then
+    elif grep -q "p, role:developer, applications, sync, \*" <<< "$rbac_config"; then
       record_test "ArgoCD Staging Promotion (Developers)" "PASS" "Developers can sync all applications (includes staging)"
     else
       record_test "ArgoCD Staging Promotion (Developers)" "FAIL" "No sync permission found for developer role"
@@ -454,22 +463,22 @@ test_argocd_rbac_prod_gate() {
 
   if [[ -n "$rbac_config" ]]; then
     # Check for approver role and production sync permission
-    if echo "$rbac_config" | grep -q "role:approver"; then
+    if grep -q "role:approver" <<< "$rbac_config"; then
       record_test "ArgoCD Approver Role Exists" "PASS" "approver role defined in RBAC"
     else
       record_test "ArgoCD Approver Role Exists" "FAIL" "approver role not found in RBAC"
     fi
 
-    if echo "$rbac_config" | grep -q "p, role:approver, applications, sync, .*production"; then
+    if grep -q "p, role:approver, applications, sync, .*production" <<< "$rbac_config"; then
       record_test "ArgoCD Production Promotion (Approvers)" "PASS" "Approvers can sync production applications"
-    elif echo "$rbac_config" | grep -q "p, role:approver, applications, sync, \*"; then
+    elif grep -q "p, role:approver, applications, sync, \*" <<< "$rbac_config"; then
       record_test "ArgoCD Production Promotion (Approvers)" "PASS" "Approvers can sync all applications (includes production)"
     else
       record_test "ArgoCD Production Promotion (Approvers)" "FAIL" "No production sync permission for approver role"
     fi
 
     # Verify developers CANNOT sync production
-    if echo "$rbac_config" | grep -Eq "p, role:developer, applications, sync, (\*/\*|.*prod)"; then
+    if grep -Eq "p, role:developer, applications, sync, (\*/\*|.*prod)" <<< "$rbac_config"; then
       record_test "ArgoCD Production Gate (Developers Blocked)" "FAIL" "Developers have production sync permission (should be blocked)"
     else
       record_test "ArgoCD Production Gate (Developers Blocked)" "PASS" "Developers correctly blocked from production sync"

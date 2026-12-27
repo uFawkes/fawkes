@@ -226,28 +226,30 @@ validate_postgresql_backend() {
 }
 
 validate_oauth_configuration() {
-  log_info "Validating GitHub OAuth configuration..."
+  log_info "Validating Dex sign-in configuration..."
 
-  # The Secret and keys Backstage reads (platform/apps/backstage/backstage-application.yaml).
-  local secret=backstage-github-oauth missing="WARN" note=" (optional for local testing)"
+  # Since #3790 Backstage signs in only through Dex (oidc). These are the Secrets and keys sign-in reads
+  # (AUTH_DEX_CLIENT_SECRET, AUTH_SESSION_SECRET in platform/apps/backstage/backstage-application.yaml).
+  local pairs=(backstage-dex-oauth:clientSecret backstage-session:AUTH_SESSION_SECRET)
+  local missing="WARN" note=" (optional for local testing)"
   if [[ "$(kubectl get nodes -o jsonpath='{.items[0].spec.providerID}' 2> /dev/null)" == azure://* ]]; then
     missing="FAIL" note=""
   fi
 
-  if ! kubectl get secret "$secret" -n "$NAMESPACE" &> /dev/null; then
-    record_test "GitHub OAuth Config" "$missing" "Secret $secret not found$note"
-    return 0
-  fi
-
-  local key
-  for key in clientID clientSecret; do
-    if [ -z "$(kubectl get secret "$secret" -n "$NAMESPACE" -o jsonpath="{.data.$key}" 2> /dev/null)" ]; then
-      record_test "GitHub OAuth Config" "$missing" "Secret $secret has no $key$note"
-      return 0
+  # Each Secret is asked only whether its key is set: the template prints "set", never the value.
+  local pair name key absent=()
+  for pair in "${pairs[@]}"; do
+    name="${pair%%:*}" key="${pair#*:}"
+    if [[ "$(kubectl get secret "$name" -n "$NAMESPACE" -o go-template="{{if index .data \"$key\"}}set{{end}}" 2> /dev/null || true)" != set ]]; then
+      absent+=("$name/$key")
     fi
   done
 
-  record_test "GitHub OAuth Config" "PASS" "OAuth credentials configured"
+  if [[ ${#absent[@]} -gt 0 ]]; then
+    record_test "Dex Sign-in Config" "$missing" "missing or empty: ${absent[*]}$note"
+    return 0
+  fi
+  record_test "Dex Sign-in Config" "PASS" "backstage-dex-oauth and backstage-session hold the keys sign-in reads"
   return 0
 }
 
