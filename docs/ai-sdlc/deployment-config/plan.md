@@ -11,7 +11,7 @@
 | Track | `duet`. No cluster access needed: design document (Goal 1). |
 | Planned by | Claude Code, Opus 5.5: decomposition, drafting, format check and approval recommendation |
 | ready-for-factory | **yes**: D1 and D2 answered on #3076 (2026-12-18) |
-| ready-for-build | **yes** for #3077: ADR-045 accepted 2026-12-24, field table decided 2026-12-26; verified by `tests/unit/test_validate_config.py`. #3078, #3080 and #3081 follow it |
+| ready-for-build | **yes** for #3077: ADR-045 accepted 2026-12-24, field table decided 2026-12-26, secret paths of two or more segments without the mount (owner, 3077 question 21); verified by `tests/unit/test_validate_config.py`. #3078, #3080 and #3081 follow it |
 | Sign-off | @paruff: ADR-045 accepted 2026-12-24 |
 
 ## Objective
