@@ -20,7 +20,8 @@ METRICS = {
     "deployment frequency": "dora:deployment_frequency:rate30d_by_app",
     "lead time": "dora:lead_time_hours:p50_30d_by_app",
     "change failure rate": "dora:change_failure_rate:ratio30d_by_app",
-    "time to restore": "dora:outage_age_hours:current_by_app",
+    # Recovery time of change-caused incidents that cleared, not the age of an open outage (#3671).
+    "time to restore": "dora:fdrt_hours:avg30d_by_app",
 }
 
 

@@ -584,3 +584,24 @@ def test_the_run_time_panel_says_every_language_shares_one_pipeline() -> None:
     ]
     assert "python-fawkes-path-pipeline" in panel["description"]
     assert "every language" in panel["description"].lower()
+
+
+# #3671: failed deployment recovery time per service. dora:fdrt_hours:avg30d_by_app keeps the labels of the
+# per-app incident series it averages, so it has no `by (name)` of its own and is not in PER_APP_RULES.
+RECOVERY_BY_APP = 'dora:fdrt_hours:avg30d_by_app{name=~"($app)(-staging|-prod)?"}'
+
+
+def test_recovery_time_is_shown_per_service_beside_outage_age() -> None:
+    per_service = _rows(_dora_dashboard())["Per service (Argo CD application)"]
+    by_title = {p["title"]: p for p in per_service}
+    recovery = [p for p in per_service if any(t.get("expr") == RECOVERY_BY_APP for t in p.get("targets", []))]
+    assert len(recovery) == 1, sorted(by_title)
+    (panel,) = recovery
+    assert panel["title"] == "Failed Deployment Recovery Time by service (hours)"
+    assert panel["targets"][0]["legendFormat"] == "{{name}}"
+    assert panel["fieldConfig"]["defaults"]["unit"] == "h"
+    text = panel.get("description", "") + panel["fieldConfig"]["defaults"].get("noValue", "")
+    assert "change-caused incident" in text and "cleared" in text, text
+    # Outage age keeps its own panel and name.
+    outage = by_title["Current Outage Age by service (hours)"]
+    assert outage["targets"][0]["expr"].startswith("dora:outage_age_hours:current_by_app{")

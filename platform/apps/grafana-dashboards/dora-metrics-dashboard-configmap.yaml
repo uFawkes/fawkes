@@ -1880,6 +1880,36 @@ data:
               "refId": "A"
             }
           ]
+        },
+        {
+          "id": 74,
+          "type": "timeseries",
+          "title": "Failed Deployment Recovery Time by service (hours)",
+          "description": "Mean length of the change-caused incidents that cleared in the last 30 days, per service. Empty until a change-caused incident has cleared; an open outage shows in Current Outage Age instead.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 0,
+            "y": 53
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "No change-caused incident has cleared yet",
+              "unit": "h"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "dora:fdrt_hours:avg30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
+              "legendFormat": "{{name}}",
+              "refId": "A"
+            }
+          ]
         }
       ],
       "refresh": "30s",
