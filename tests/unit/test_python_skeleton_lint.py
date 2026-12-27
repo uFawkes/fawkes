@@ -2,6 +2,7 @@
 
 PipelineRun scaffolded-fawkes-path-rf9z5 failed in lint-and-test: `ruff check .` and
 `ruff format --check .` flagged the skeleton's own BDD steps. Placeholders are rendered to a fixed name first.
+A long name must pass too: names over 22 characters pushed a skeleton line past 88 (#2602).
 """
 
 import re
@@ -12,17 +13,20 @@ from pathlib import Path
 import pytest
 
 SKELETON = Path(__file__).resolve().parents[2] / "templates/python-service/skeleton"
+# A Kubernetes name is at most 63 characters; the form sets no shorter limit.
+NAMES = ["scaffold-check", "scaffold-check-" + "x" * 48]
 
 
 @pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff not installed")
+@pytest.mark.parametrize("name", NAMES, ids=["short-name", "63-char-name"])
 @pytest.mark.parametrize("args", [["check"], ["format", "--check"]], ids=["check", "format"])
-def test_skeleton_passes_ruff(args: list[str], tmp_path: Path) -> None:
+def test_skeleton_passes_ruff(args: list[str], name: str, tmp_path: Path) -> None:
     # What the pipeline sees: a rendered copy, `ruff <cmd> .` with no ruff config of its own.
     copy = tmp_path / "svc"
     shutil.copytree(SKELETON, copy)
     for p in copy.rglob("*"):
         if p.is_file() and "${{" in p.read_text():
-            p.write_text(re.sub(r"\$\{\{[^}]*\}\}", "scaffold-check", p.read_text()))
+            p.write_text(re.sub(r"\$\{\{[^}]*\}\}", name, p.read_text()))
     result = subprocess.run(
         ["ruff", *args, "--isolated", "--no-cache", "."], cwd=copy, capture_output=True, text=True, check=False
     )

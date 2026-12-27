@@ -29,7 +29,10 @@ from app import __version__
 # ---------------------------------------------------------------------------
 # OpenTelemetry setup
 # ---------------------------------------------------------------------------
-SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "${{ values.name }}")
+SERVICE_NAME = os.getenv(
+    "OTEL_SERVICE_NAME",
+    "${{ values.name }}",
+)
 DEPLOYMENT_ENV = os.getenv("DEPLOYMENT_ENVIRONMENT", "development")
 OTEL_ENDPOINT = os.getenv(
     "OTEL_EXPORTER_OTLP_ENDPOINT",
@@ -80,7 +83,10 @@ logger.addFilter(TraceContextFilter())
 # ---------------------------------------------------------------------------
 # FastAPI app
 # ---------------------------------------------------------------------------
-app = FastAPI(title="${{ values.name }}", version=__version__)
+app = FastAPI(
+    title="${{ values.name }}",
+    version=__version__,
+)
 
 # Auto-instrument FastAPI (creates spans for every request)
 FastAPIInstrumentor.instrument_app(app)
@@ -128,7 +134,10 @@ async def track_metrics(request: Request, call_next: Callable) -> Response:
 # ---------------------------------------------------------------------------
 @app.get("/")
 async def root() -> dict:
-    return {"message": "Hello from the ${{ values.name }}!", "version": __version__}
+    return {
+        "message": "Hello from the ${{ values.name }}!",
+        "version": __version__,
+    }
 
 
 @app.get("/health")
@@ -154,7 +163,10 @@ async def info() -> dict:
 async def demo_span() -> dict:
     """Create a custom child span to demonstrate OTEL tracing."""
     with tracer.start_as_current_span("demo-work") as span:
-        span.set_attribute("demo.key", "hello-${{ values.name }}")
+        span.set_attribute(
+            "demo.key",
+            "hello-${{ values.name }}",
+        )
         span.add_event("processing started")
         await asyncio.sleep(0.01)  # Simulate work
         span.add_event("processing finished")

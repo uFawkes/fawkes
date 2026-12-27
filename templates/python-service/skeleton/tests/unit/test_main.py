@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+SERVICE = "${{ values.name }}"
 
 
 @pytest.mark.unit
@@ -13,7 +14,7 @@ def test_root():
     response = client.get("/")
     assert response.status_code == 200
     data = response.json()
-    assert data["message"] == "Hello from the ${{ values.name }}!"
+    assert data["message"] == f"Hello from the {SERVICE}!"
     assert data["version"] == "0.1.7"
 
 
@@ -36,7 +37,7 @@ def test_info():
     response = client.get("/info")
     assert response.status_code == 200
     data = response.json()
-    assert data["service"] == "${{ values.name }}"
+    assert data["service"] == SERVICE
     assert data["version"] == "0.1.7"
 
 
