@@ -1,0 +1,109 @@
+"""The renderer writes this deployment's hosts into platform/ from fawkes.config.yaml (#3078, ADR-045).
+
+First slice: the platform-endpoints ConfigMap and the Tekton webhook Ingress. This deployment's config renders
+both files byte for byte as committed; another domain changes only its host lines; an invalid config writes
+nothing. The renderer validates with check-jsonschema first; without it these tests skip.
+Plan: docs/ai-sdlc/deployment-config/plan.md.
+"""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "render-config.py"
+CONFIG = ROOT / "docs" / "ai-sdlc" / "deployment-config" / "fawkes.config.yaml"
+ENDPOINTS = Path("platform/apps/backstage/platform-endpoints.yaml")
+TEKTON = Path("platform/apps/tekton/eventlistener-github-skeleton.yaml")
+
+pytestmark = pytest.mark.skipif(shutil.which("check-jsonschema") is None, reason="check-jsonschema not installed")
+
+
+def _render(tmp_path: Path, changes: dict[str, Any]) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """Copy the two manifests into a scratch tree and render a config with `changes` (dotted keys) into it."""
+    out = tmp_path / "out"
+    for rel in (ENDPOINTS, TEKTON):
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, out / rel)
+    cfg = yaml.safe_load(CONFIG.read_text())
+    for dotted, value in changes.items():
+        *parents, leaf = dotted.split(".")
+        node = cfg
+        for key in parents:
+            node = node[key]
+        node[leaf] = value
+    path = tmp_path / "fawkes.config.yaml"
+    path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+    cmd = [sys.executable, str(SCRIPT), str(path), "--root", str(out)]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False), out
+
+
+def _changed(out: Path) -> dict[str, list[tuple[str, str]]]:
+    """Each file under `out`, mapped to the (old, new) lines that differ from the committed file."""
+    files = sorted(p.relative_to(out) for p in out.rglob("*") if p.is_file())
+    assert files == sorted([ENDPOINTS, TEKTON]), files
+    result = {}
+    for rel in files:
+        old, new = (ROOT / rel).read_text().splitlines(), (out / rel).read_text().splitlines()
+        assert len(old) == len(new), rel
+        result[str(rel)] = [(a, b) for a, b in zip(old, new, strict=True) if a != b]
+    return result
+
+
+def test_this_deployment_renders_the_committed_files(tmp_path: Path) -> None:
+    proc, out = _render(tmp_path, {})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    for rel in (ENDPOINTS, TEKTON):
+        assert (out / rel).read_bytes() == (ROOT / rel).read_bytes(), rel
+    again = subprocess.run([sys.executable, str(SCRIPT), str(CONFIG), "--root", str(out)], check=False)
+    assert again.returncode == 0
+    assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
+
+
+OLD = "platform.ufawkes.dev"
+ISSUER = "    cert-manager.io/cluster-issuer: "
+SECOND = [
+    (
+        "second-domain",
+        {"domain.base": "example.org"},
+        {
+            str(ENDPOINTS): [(f"  tekton-webhook-url: https://hooks.{OLD}/tekton-webhook", "example.org")],
+            str(TEKTON): [
+                (
+                    f"# https://hooks.{OLD}/tekton-webhook (#3055, owner decision 2026-12-13). It replaced",
+                    "example.org",
+                ),
+                (f"        - hooks.{OLD}", "example.org"),
+                (f"    - host: hooks.{OLD}", "example.org"),
+            ],
+        },
+    ),
+    (
+        "second-issuer",
+        {"domain.tlsIssuer": "letsencrypt-staging"},
+        {str(ENDPOINTS): [], str(TEKTON): [(ISSUER + "letsencrypt-prod", "letsencrypt-staging")]},
+    ),
+]
+
+
+@pytest.mark.parametrize(("changes", "expected"), [s[1:] for s in SECOND], ids=[s[0] for s in SECOND])
+def test_another_config_changes_only_its_values(
+    tmp_path: Path, changes: dict[str, Any], expected: dict[str, list[tuple[str, str]]]
+) -> None:
+    proc, out = _render(tmp_path, changes)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    old_value = OLD if "domain.base" in changes else "letsencrypt-prod"
+    want = {f: [(line, line.replace(old_value, new)) for line, new in pairs] for f, pairs in expected.items()}
+    assert _changed(out) == want
+
+
+def test_an_invalid_config_renders_nothing(tmp_path: Path) -> None:
+    proc, out = _render(tmp_path, {"domain.base": "https://example.org"})
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "$.domain.base" in proc.stdout
+    assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
