@@ -150,16 +150,31 @@ spec:
         !has(object.spec.pipelineSpec) && has(object.spec.pipelineRef) &&
         !has(object.spec.pipelineRef.resolver) && has(object.spec.pipelineRef.name) &&
         object.spec.pipelineRef.name == "python-fawkes-path-pipeline"
-    - message: only golden-path-pipeline-sa, with no pod or task overrides
+    - message: only golden-path-pipeline-sa, with no pod overrides
       expression: >-
-        !has(object.spec.taskRunSpecs) && has(object.spec.taskRunTemplate) &&
+        has(object.spec.taskRunTemplate) &&
         !has(object.spec.taskRunTemplate.podTemplate) &&
         has(object.spec.taskRunTemplate.serviceAccountName) &&
         object.spec.taskRunTemplate.serviceAccountName == "golden-path-pipeline-sa"
-    - message: params are revision (a full commit SHA) or the fixed Java or Node.js values
+    # Tekton takes a task's node only from here. An override can also mount a Secret or swap the account,
+    # so the whole list must equal this one: each build on its own architecture, nothing more (#3506).
+    # dyn() only lets one CEL map hold values of different types; it does not loosen the comparison.
+    - message: the only task override is build-amd64 and build-arm64 on nodes of their architecture
+      expression: >-
+        !has(object.spec.taskRunSpecs) || object.spec.taskRunSpecs == [
+        {"pipelineTaskName": dyn("build-amd64"), "podTemplate": dyn({
+        "nodeSelector": dyn({"kubernetes.io/arch": "amd64"}),
+        "tolerations": dyn([{"key": "fawkes.io/arch", "operator": "Equal", "value": "amd64", "effect": "NoSchedule"}])
+        })},
+        {"pipelineTaskName": dyn("build-arm64"), "podTemplate": dyn({
+        "nodeSelector": dyn({"kubernetes.io/arch": "arm64"}),
+        "tolerations": dyn([{"key": "fawkes.io/arch", "operator": "Equal", "value": "arm64", "effect": "NoSchedule"}])
+        })}]
+    - message: params are revision (a full commit SHA), multi-arch=true or the fixed Java or Node.js values
       expression: >-
         has(object.spec.params) && object.spec.params.all(p, (p.name == "revision" &&
         type(p.value) == string && p.value.matches("^[0-9a-f]{40}$")) ||
+        (p.name == "multi-arch" && p.value == "true") ||
         [{"name": "language", "value": "java"},
         {"name": "repo-url", "value": "https://github.com/uFawkes/java-fawkes-path.git"},
         {"name": "image-name", "value": "ghcr.io/paruff/java-fawkes-path"},
