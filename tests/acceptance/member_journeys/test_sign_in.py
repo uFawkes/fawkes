@@ -5,11 +5,14 @@ Who is signed in comes from the shared steps in conftest.py.
 Runs only when the cluster settings are in the environment; the nightly job reads the test users' passwords from
 the cluster and never prints them:
     FAWKES_ARGOCD_URL, FAWKES_DEX_DEVELOPER_PASSWORD, FAWKES_DEX_APPROVER_PASSWORD, FAWKES_DEX_OUTSIDER_PASSWORD,
-    and FAWKES_GRAFANA_URL for the Grafana steps (Grafana signs in through the same Dex, #3418).
+    FAWKES_GRAFANA_URL for the Grafana steps and FAWKES_BACKSTAGE_URL for the Backstage step (both sign in through
+    the same Dex, #3418).
 
 "Argo CD accepts the sync" is Argo CD's own RBAC answer (`argocd account can-i sync`), so a run changes nothing.
-Backstage does not sign in through Dex yet (#3463), so its step skips and the feature keeps @wip. The Grafana steps
-skip where FAWKES_GRAFANA_URL is not set.
+Backstage signs in through Dex since #3790 (backstage_dex.py). Its step skips where FAWKES_BACKSTAGE_URL is not set,
+and to run live it needs User entities for the Dex test users (its sign-in resolver refuses anyone without one) and
+that variable set in the workflow, so the feature keeps @wip. The Grafana steps skip where FAWKES_GRAFANA_URL is not
+set.
 """
 
 from __future__ import annotations
@@ -24,13 +27,23 @@ from pytest_bdd import parsers, scenarios, then, when
 
 sys.path.insert(0, str(Path(__file__).parent))
 import argocd_dex
+import backstage_dex
 import grafana_dex
 
 PROJECTS = {"staging": "golden-paths-staging", "production": "golden-paths-prod"}
 APP_SUFFIX = {"staging": "staging", "production": "prod"}
-NOT_ON_DEX = "{} does not sign in through Dex on the dev clusters yet"
+NO_BACKSTAGE = "FAWKES_BACKSTAGE_URL is not set: the Backstage step needs it and User entities for the Dex test users"
 NO_GRAFANA = "FAWKES_GRAFANA_URL is not set: the Grafana steps run on AKS only for now (#3418 question 3)"
 DORA_DASHBOARD = "ufawkesobs-dora-metrics"  # platform/apps/grafana-dashboards/dora-metrics-dashboard-configmap.yaml
+
+
+def _backstage(ctx: dict) -> dict:
+    """Who Backstage says the signed-in member is, signed in through Dex; skips where Backstage isn't configured."""
+    url = os.environ.get("FAWKES_BACKSTAGE_URL", "").rstrip("/")
+    if not url:
+        pytest.skip(NO_BACKSTAGE)
+    session = backstage_dex.sign_in(url, ctx["email"], ctx["password"])
+    return backstage_dex.user(session, url)
 
 
 def _grafana(ctx: dict):
@@ -66,8 +79,16 @@ def open_front_door(ctx: dict, front_door: str) -> None:
             "iss": "/api/dex" if grafana_dex.signed_in_through_oauth(info) else "",
         }
         return
-    if front_door != "Argo CD":
-        pytest.skip(NOT_ON_DEX.format(front_door))
+    if front_door == "Backstage":
+        info = _backstage(ctx)
+        identity = (info.get("backstageIdentity") or {}).get("identity") or {}
+        ctx["userinfo"] = {
+            "loggedIn": bool(identity.get("userEntityRef")),
+            "username": identity.get("userEntityRef"),
+            "email": (info.get("profile") or {}).get("email"),
+            "iss": backstage_dex.issuer(info),
+        }
+        return
     ctx["userinfo"] = argocd_dex.userinfo(ctx["session"], ctx["url"])
 
 
