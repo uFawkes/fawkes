@@ -33,6 +33,9 @@ DEVELOPER = "fawkes-test-developer@fawkes.test"
 OUTSIDER = "fawkes-test-outsider@fawkes.test"
 PASSWORDS = {DEVELOPER: "right", OUTSIDER: "right"}
 USERS = {DEVELOPER: "user:default/fawkes-test-developer"}  # User entities in the catalog
+# Dex's authorization codes and Backstage's refresh cookie, fixed per user, so no header echoes a request value.
+CODES = {DEVELOPER: "code-developer", OUTSIDER: "code-outsider"}
+WHO = {code: login for login, code in CODES.items()}
 ISSUER = "https://argocd.example/api/dex"
 NOT_IN_CATALOG = (
     "Failed to sign-in, unable to resolve user identity. Please verify that your catalog contains the expected "
@@ -91,7 +94,7 @@ class FakeBackstageAndDex(BaseHTTPRequestHandler):
             form = '<form method="post" action="/api/dex/auth/local/login?state=n1">'
             self._send(200, form + '<input name="login"><input name="password" type="password"></form>')
         elif url.path == "/api/auth/oidc/handler/frame":
-            who = query["code"][0]
+            who = WHO.get(query["code"][0], "")
             if self._cookie("oidc-nonce") != query["state"][0]:
                 error = {"name": "NotAllowedError", "message": "Auth response is missing cookie nonce"}
                 self._send(200, _frame({"type": "authorization_response", "error": error}))
@@ -99,11 +102,11 @@ class FakeBackstageAndDex(BaseHTTPRequestHandler):
                 error = {"name": "NotFoundError", "message": NOT_IN_CATALOG}
                 self._send(200, _frame({"type": "authorization_response", "error": error}))
             else:
-                cookie = f"oidc-refresh-token={who}; Path=/api/auth/oidc"
+                cookie = f"oidc-refresh-token={CODES[who]}; Path=/api/auth/oidc"
                 body = _frame({"type": "authorization_response", "response": _info(who)})
                 self._send(200, body, {"Set-Cookie": cookie})
         elif url.path == "/api/auth/oidc/refresh":
-            who = self._cookie("oidc-refresh-token")
+            who = WHO.get(self._cookie("oidc-refresh-token"), "")
             if self.headers.get("X-Requested-With") != "XMLHttpRequest" or who not in USERS:
                 self._send(401, json.dumps({"error": {"name": "AuthenticationError", "message": "Refresh failed"}}))
             else:
@@ -114,8 +117,8 @@ class FakeBackstageAndDex(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         form = parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
         login = form.get("login", [""])[0]
-        if PASSWORDS.get(login) == form.get("password", [""])[0]:
-            self._send(303, headers={"Location": f"/api/auth/oidc/handler/frame?code={login}&state=n1"})
+        if login in CODES and PASSWORDS[login] == form.get("password", [""])[0]:
+            self._send(303, headers={"Location": f"/api/auth/oidc/handler/frame?code={CODES[login]}&state=n1"})
         else:
             self._send(200, "<p>Invalid Email Address and password.</p>")
 
