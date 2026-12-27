@@ -36,3 +36,8 @@ legacy_system_pool_enabled = false
 
 # Step 5 of #3506: one tainted arm64 node (4 of the 10 Dpsv6 vCPUs in the quota).
 arm64_node_pool_count = 1
+
+# Step 2 of #3507: an arm64 Spot pool of at most one 2-vCPU node, scaled from zero. The Spot limit is
+# 3 vCPUs; once it is raised to 12, use Standard_D4ps_v6 with up to 3 nodes.
+spot_node_pool_vm_size   = "Standard_D2ps_v6"
+spot_node_pool_max_count = 1

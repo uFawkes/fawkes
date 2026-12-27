@@ -33,6 +33,10 @@ variables {
 run "default_sizes_and_no_spot_pool" {
   command = plan
 
+  variables {
+    spot_node_pool_max_count = 0 # the default; fawkes-dev.auto.tfvars turns the pool on
+  }
+
   assert {
     condition     = local.agent_pools.user.enable_auto_scaling && local.agent_pools.user.min_count == 3
     error_message = "the user pool keeps 3 nodes so the cluster can lose one (KubeCPUOvercommit)"
@@ -313,5 +317,18 @@ run "arm64_pool_is_one_tainted_node_on_the_dev_cluster" {
     condition = (local.agent_pools.arm64.max_pods == var.node_max_pods &&
     !contains(keys(local.agent_pools.arm64), "zones"))
     error_message = "max_pods and (no) zones must match the other pools"
+  }
+}
+
+# Step 2 of #3507 (docs/ai-sdlc/aks-node-pools/plan.md): a small arm64 Spot node on the dev cluster.
+run "dev_spot_pool_is_arm64_and_fits_the_spot_quota" {
+  command = plan
+
+  # The Spot limit in westeurope is 3 vCPUs, so one 2-vCPU node fits and a 4-vCPU one does not.
+  assert {
+    condition = (local.agent_pools.spot.vm_size == "Standard_D2ps_v6" &&
+      local.agent_pools.spot.min_count == 0 &&
+    local.agent_pools.spot.max_count == 1)
+    error_message = "fawkes-dev.auto.tfvars asks for at most one 2-vCPU arm64 Spot node, scaled from zero"
   }
 }
