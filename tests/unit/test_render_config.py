@@ -17,7 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "render-config.py"
-CONFIG = ROOT / "docs" / "ai-sdlc" / "deployment-config" / "fawkes.config.yaml"
+CONFIG = ROOT / "fawkes.config.yaml"
 ENDPOINTS = Path("platform/apps/backstage/platform-endpoints.yaml")
 TEKTON = Path("platform/apps/tekton/eventlistener-github-skeleton.yaml")
 

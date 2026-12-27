@@ -19,7 +19,7 @@
 # OR OTHER DEALINGS IN THE SOFTWARE.
 
 # ============================================================================
-# FILE: docs/ai-sdlc/deployment-config/fawkes.config.yaml
+# FILE: fawkes.config.yaml
 # PURPOSE: This deployment's choices (GitHub, Azure), the worked example in design.md and the
 #          first fixture (ADR-045). scripts/render-config.py writes the values it supplies into
 #          platform/; render after a change here and commit both (#3078).
