@@ -72,6 +72,12 @@ spec:
       type: string
       default: python
       description: Selects the test and scan steps (python, java or nodejs). Later languages add a task.
+    - name: multi-arch
+      type: string
+      default: "false"
+      description: >-
+        "true" builds for amd64 and arm64 and publishes one image for both. The run must also place
+        build-amd64 and build-arm64 on nodes of their architecture, with taskRunSpecs.
     - name: repo-url
       type: string
       description: Git URL of the application repo to build
@@ -153,6 +159,8 @@ spec:
         results:
           - name: short-sha
             description: Short (7 char) commit SHA of the checked-out revision
+          - name: sha
+            description: Full commit SHA of the checked-out revision
         steps:
           - name: clone
             image: docker.io/alpine/git:v2.56.1
@@ -171,6 +179,7 @@ spec:
               git checkout --quiet FETCH_HEAD
               git rev-parse --short=7 HEAD | tr -d '\n' \
                 > "$(results.short-sha.path)"
+              git rev-parse HEAD | tr -d '\n' > "$(results.sha.path)"
               echo "cloned $(params.repo-url)@$(params.revision)"
 
     # ------------------------------------------------------------------
@@ -408,6 +417,9 @@ spec:
         - input: $(params.language)
           operator: in
           values: ["python", "nodejs", "java"]
+        - input: $(params.multi-arch)
+          operator: notin
+          values: ["true"]
       taskRef:
         name: buildpacks-build
       workspaces:
@@ -436,6 +448,97 @@ spec:
             BP_JVM_TYPE=JDK
             BP_RUNTIME_CERT_BINDING_DISABLED=true
 
+    # ------------------------------------------------------------------
+    # 3b. With multi-arch "true", these three replace the build above
+    #     (#3506). The source volume attaches to one node only, so each
+    #     build clones the tested commit itself. Keep build-env the same
+    #     in all three builds. Each task has its own `when`: Tekton then
+    #     still runs the tasks after a skipped one (#3220).
+    # ------------------------------------------------------------------
+    - name: build-amd64
+      runAfter: [lint-and-test, lint-and-test-java, lint-and-test-nodejs, sonar-scan, secrets-scan]
+      when:
+        - input: $(params.language)
+          operator: in
+          values: ["python", "nodejs", "java"]
+        - input: $(params.multi-arch)
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: buildpacks-build
+      workspaces:
+        - name: dockerconfig
+          workspace: dockerconfig
+      params:
+        - name: image
+          value: $(params.image-name):$(tasks.fetch-source.results.short-sha)-amd64
+        - name: repo-url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(tasks.fetch-source.results.sha)
+        - name: arch
+          value: amd64
+        - name: build-env
+          value: |
+            BP_CPYTHON_VERSION=3.13.*
+            BP_NODE_VERSION=24.*
+            BP_JVM_VERSION=21
+            BP_JVM_TYPE=JDK
+            BP_RUNTIME_CERT_BINDING_DISABLED=true
+
+    - name: build-arm64
+      runAfter: [lint-and-test, lint-and-test-java, lint-and-test-nodejs, sonar-scan, secrets-scan]
+      when:
+        - input: $(params.language)
+          operator: in
+          values: ["python", "nodejs", "java"]
+        - input: $(params.multi-arch)
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: buildpacks-build
+      workspaces:
+        - name: dockerconfig
+          workspace: dockerconfig
+      params:
+        - name: image
+          value: $(params.image-name):$(tasks.fetch-source.results.short-sha)-arm64
+        - name: repo-url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(tasks.fetch-source.results.sha)
+        - name: arch
+          value: arm64
+        - name: build-env
+          value: |
+            BP_CPYTHON_VERSION=3.13.*
+            BP_NODE_VERSION=24.*
+            BP_JVM_VERSION=21
+            BP_JVM_TYPE=JDK
+            BP_RUNTIME_CERT_BINDING_DISABLED=true
+
+    - name: join-images
+      when:
+        - input: $(params.multi-arch)
+          operator: in
+          values: ["true"]
+      taskRef:
+        name: image-index
+      workspaces:
+        - name: source
+          workspace: source
+        - name: dockerconfig
+          workspace: dockerconfig
+      params:
+        - name: image
+          value: $(params.image-name):$(tasks.fetch-source.results.short-sha)
+        - name: amd64-digest
+          value: $(tasks.build-amd64.results.digest)
+        - name: arm64-digest
+          value: $(tasks.build-arm64.results.digest)
+        - name: digest-file
+          value: .fawkes-image-digest
+
     - name: build-and-push
       runAfter:
         - lint-and-test
@@ -444,6 +547,7 @@ spec:
         - sonar-scan
         - secrets-scan
         - build-with-buildpacks
+        - join-images
       workspaces:
         - name: source
           workspace: source

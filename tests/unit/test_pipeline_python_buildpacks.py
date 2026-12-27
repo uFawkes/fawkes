@@ -21,8 +21,8 @@ def tasks() -> dict[str, dict]:
 
 
 def languages(task: dict) -> list[str]:
-    (when,) = task["when"]
-    assert when["input"] == "$(params.language)" and when["operator"] == "in"
+    (when,) = [w for w in task["when"] if w["input"] == "$(params.language)"]
+    assert when["operator"] == "in"
     return when["values"]
 
 

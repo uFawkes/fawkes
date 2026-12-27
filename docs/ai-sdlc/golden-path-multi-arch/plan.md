@@ -30,8 +30,8 @@ Building and joining were then tested inside Tekton (step 1). Not tested: Kyvern
    architecture, where the other build would wait for a node until it timed out. It is also the way back.
 
 **Placement needs a security change.** Tekton sets a task's node only through `taskRunSpecs` on the PipelineRun. The
-admission policy `github-listener-pipelineruns` refuses those, because pod overrides could mount Secrets. It would
-allow only the two build tasks, and in them only a node selector on `kubernetes.io/arch` and a toleration for
+admission policy `github-listener-pipelineruns` refuses those, because pod overrides could mount Secrets. It
+allows one fixed value: the two build tasks, each with a node selector on `kubernetes.io/arch` and a toleration for
 `fawkes.io/arch`. Service accounts, volumes and every other override stay refused.
 
 That toleration covers the arm64 pool now and the amd64 build pool after step 7, so the pipeline does not change again
@@ -45,7 +45,9 @@ Each PR is one step, under 400 lines, and edits this file's row.
 |---|------|------|
 | 1 | Let `buildpacks-build` clone its own source, and add an `image-index` Task. The pipeline does not use either yet; its builds still read the source workspace. | Failing tests first (`tests/unit/test_multi_arch_build_tasks.py`); a hand-started run on AKS on 2026-12-27 published a two-platform index under a test tag, and the image answered its health check on both architectures (`k3s-lan`'s arm64 host was out of disk) |
 | 2 | Make scan, SBOM and signing handle an index as well as a single image. Read the index again when the registry is not ready, and limit a build's memory. | Failing tests first (`tests/unit/test_pipeline_handles_an_index.py`); after the merge, a single-image run still passes for one language |
-| 3 | Add the `multi-arch` parameter and both builds to the pipeline, the placement to the trigger templates, and the narrow exception to the admission policy. | **Human security review**; policy tests show every other override is still refused; Node.js publishes both platforms on AKS |
+| 3a | The narrow exception to the admission policy: one fixed placement for the two builds, and `multi-arch=true`. | **Human security review**; `tests/unit/test_listener_policy_placement.py` pins the rule; on a real API server the placement is allowed and every other override is refused |
+| 3b | Add the `multi-arch` parameter and both builds to the pipeline, off by default. | Failing tests first; a hand-started Node.js run publishes both platforms on AKS |
+| 3c | Turn it on for Node.js: the parameter and the placement in its trigger template. Needs 3a and 3b merged. | A push to the Node.js repo publishes both platforms on AKS |
 | 4 | Turn it on for Python and Java. | `golden-path-verification` green for all three languages |
 | 5 | Do the same in the three skeleton pipelines under `templates/`, off by default. | Skeleton tests; one scaffolded service builds |
 | 6 | Remove the amd64 pins from the three GitOps repos and the Python template. | Staging **and production** both run a two-platform tag; one service runs on both architectures |
