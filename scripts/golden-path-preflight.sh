@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # scripts/golden-path-preflight.sh — name every onboarding grant a scaffolded service needs,
 # before its first pipeline run (#2981). Read-only: it never changes the cluster, a repo or ghcr.
+# Images may stay private (#2601 option 2): each environment pulls with its ghcr-pull Secret, so the
+# check is that the ghcr-pull ExternalSecret has synced in staging and prod. It reads the
+# ExternalSecret's status only, never the Secret or its value.
 # Usage: scripts/golden-path-preflight.sh <app-repo> <gitops-repo>    (owner/name)
 # Exit: 0 all pass, 1 a check failed, 2 no failure but a check could not run.
 set -euo pipefail
@@ -11,7 +14,6 @@ set -euo pipefail
 }
 APP="$1"
 GITOPS="$2"
-IMAGE="${APP#*/}"
 SECRET="tekton-gitops-github-token"
 NAMESPACE="fawkes"
 
@@ -63,14 +65,26 @@ else
   check_token token-gitops "$GITOPS"
 fi
 
-pull_token=$(curl -sS "https://ghcr.io/token?scope=repository:${IMAGE}:pull&service=ghcr.io" 2> /dev/null \
-  | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || pull_token=""
-tags_code=$(http_code "https://ghcr.io/v2/${IMAGE}/tags/list" "$pull_token")
-if [[ "$tags_code" == 200 ]]; then
-  report image-public PASS "ghcr package $IMAGE answers an anonymous pull"
-else
-  report image-public FAIL "HTTP $tags_code from ghcr.io/v2/$IMAGE/tags/list — fix: github.com/users/paruff/packages/container/$IMAGE → Package settings → Danger zone → Change visibility → Public"
-fi
+check_pull_secret() { # <namespace>: the ghcr-pull ExternalSecret's Ready condition, never the Secret
+  local ready err
+  if ready=$("${kubectl_cmd[@]}" -n "$1" get externalsecret ghcr-pull \
+    -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2> "$tmp_err"); then
+    if [[ "$ready" == True ]]; then
+      report "pull-secret-$1" PASS "ExternalSecret $1/ghcr-pull has synced, so $1 can pull private images"
+    else
+      report "pull-secret-$1" FAIL "ExternalSecret $1/ghcr-pull is not Ready (${ready:-no status}) — fix: scripts/put-secret.sh key $1/ghcr-pull (a dockerconfigjson for a read:packages token), then kubectl -n $1 describe externalsecret ghcr-pull"
+    fi
+  elif err=$(< "$tmp_err") && [[ "$err" == *NotFound* ]]; then
+    report "pull-secret-$1" FAIL "no ExternalSecret $1/ghcr-pull — fix: sync platform/apps/openbao-secrets, and store key $1/ghcr-pull with scripts/put-secret.sh"
+  else
+    report "pull-secret-$1" UNKNOWN "cannot read ExternalSecret $1/ghcr-pull — fix: check KUBE_CONTEXT and get access on externalsecrets in $1"
+  fi
+}
+
+tmp_err=$(mktemp)
+trap 'rm -f "$tmp_err"' EXIT
+check_pull_secret staging
+check_pull_secret prod
 
 if ! hooks=$(gh api "repos/$APP/hooks" \
   --jq 'any(.[]; .active and ((.config.url // "") | endswith("/tekton-webhook")))' 2> /dev/null); then

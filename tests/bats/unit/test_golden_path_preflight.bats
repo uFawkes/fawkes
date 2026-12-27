@@ -1,6 +1,8 @@
 #!/usr/bin/env bats
 # scripts/golden-path-preflight.sh: one named line per onboarding grant, no token on the wire
-# in an argument (#2981). kubectl, gh and curl are stubbed; nothing real is reached.
+# in an argument (#2981). Images may be private (#2601 option 2): the check is that each environment's
+# ghcr-pull ExternalSecret has synced, read with get on ExternalSecrets only. kubectl, gh and curl are
+# stubbed; nothing real is reached.
 
 bats_require_minimum_version 1.5.0
 
@@ -16,6 +18,15 @@ setup() {
 echo "kubectl $*" >> "$LOG"
 [[ -n "${KUBECTL_FAIL:-}" ]] && { echo "Unable to connect to the server" >&2; exit 1; }
 [[ "$*" == *"get secret tekton-gitops-github-token"* ]] && printf '%s' "$(printf '%s' "$TOKEN" | base64)"
+if [[ "$*" == *"get externalsecret ghcr-pull"* ]]; then
+  ready="${ES_STAGING:-True}"
+  [[ "$*" == *"-n prod "* ]] && ready="${ES_PROD:-True}"
+  if [[ "$ready" == missing ]]; then
+    echo 'Error from server (NotFound): externalsecrets.external-secrets.io "ghcr-pull" not found' >&2
+    exit 1
+  fi
+  printf '%s' "$ready"
+fi
 exit 0
 STUB
 
@@ -51,12 +62,13 @@ STUB
   export APP GITOPS TOKEN LOG
 }
 
-@test "every grant in place: five PASS lines, exit 0, token never leaves stdin" {
+@test "every grant in place: six PASS lines, exit 0, token never leaves stdin" {
   run "$SCRIPT" "$APP" "$GITOPS"
   [ "$status" -eq 0 ]
   grep -qE '^PASS +token-app ' <<< "$output"
   grep -qE '^PASS +token-gitops ' <<< "$output"
-  grep -qE '^PASS +image-public ' <<< "$output"
+  grep -qE '^PASS +pull-secret-staging ' <<< "$output"
+  grep -qE '^PASS +pull-secret-prod ' <<< "$output"
   grep -qE '^PASS +webhook ' <<< "$output"
   grep -qE '^PASS +merge-rules ' <<< "$output"
   [[ "$output" == *"read-only proof"* ]]
@@ -72,11 +84,29 @@ STUB
   [[ "$output" == *"add $GITOPS to the fine-grained token"* ]]
 }
 
-@test "a private ghcr package: exit 1" {
+@test "a private ghcr package is fine: no image check and no advice to make it public" {
   TAGS_CODE=403 run "$SCRIPT" "$APP" "$GITOPS"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"image-public"* ]]
+  [[ "$output" != *"Change visibility"* && "$output" != *"Public"* ]]
+  [ "$(grep -c 'ghcr.io' "$LOG")" -eq 0 ]
+}
+
+@test "a missing pull secret: exit 1, named for its environment, value never read" {
+  ES_PROD=missing run "$SCRIPT" "$APP" "$GITOPS"
   [ "$status" -eq 1 ]
-  grep -qE '^FAIL +image-public ' <<< "$output"
-  [[ "$output" == *"Change visibility"* ]]
+  grep -qE '^PASS +pull-secret-staging ' <<< "$output"
+  grep -qE '^FAIL +pull-secret-prod ' <<< "$output"
+  [[ "$output" == *"prod/ghcr-pull"* ]]
+  grep -q 'kubectl -n staging get externalsecret ghcr-pull' "$LOG"
+  grep -q 'kubectl -n prod get externalsecret ghcr-pull' "$LOG"
+  [ "$(grep -c 'get secret ghcr-pull' "$LOG")" -eq 0 ]
+}
+
+@test "a pull secret that has not synced: exit 1" {
+  ES_STAGING=False run "$SCRIPT" "$APP" "$GITOPS"
+  [ "$status" -eq 1 ]
+  grep -qE '^FAIL +pull-secret-staging ' <<< "$output"
 }
 
 @test "no push webhook: exit 1" {
@@ -90,4 +120,6 @@ STUB
   [ "$status" -eq 2 ]
   grep -qE '^UNKNOWN +token-app ' <<< "$output"
   grep -qE '^UNKNOWN +token-gitops ' <<< "$output"
+  grep -qE '^UNKNOWN +pull-secret-staging ' <<< "$output"
+  grep -qE '^UNKNOWN +pull-secret-prod ' <<< "$output"
 }

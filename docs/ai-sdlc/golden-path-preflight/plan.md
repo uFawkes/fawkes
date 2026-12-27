@@ -10,7 +10,7 @@ per check, `PASS`, `FAIL` or `UNKNOWN`, with the place to fix it:
 | Check | How | Fails when |
 | --- | --- | --- |
 | `token-app`, `token-gitops` | `GET /repos/<repo>/pulls` and `/contents` with the cluster's token | Any answer but 200 |
-| `image-public` | Anonymous `ghcr.io/token` pull token, then `GET /v2/<app>/tags/list` | Any answer but 200 |
+| `pull-secret-staging`, `pull-secret-prod` | `kubectl -n <env> get externalsecret ghcr-pull`, its `Ready` condition (#2601 option 2: images may stay private) | Not `True`, or no such ExternalSecret; `UNKNOWN` when the cluster can't be read |
 | `webhook` | `gh api repos/<app>/hooks` | No active `push` hook ending in `/tekton-webhook` |
 | `merge-rules` | `gh api repos/<app>/rules/branches/main` | Never; it reports whether a review is required |
 
@@ -39,3 +39,16 @@ pre-commit run shellcheck --files scripts/golden-path-preflight.sh
   (exit 1), no webhook (exit 1), an unreachable cluster (exit 2, two `UNKNOWN` lines).
 - The bats file stubs `kubectl`, `gh` and `curl`; no cluster, Secret or real API was reached.
   shellcheck and shfmt (pre-commit's pinned hooks) pass.
+
+## Private images (#2601, option 2)
+
+The owner decided on #2601 that golden-path images stay private and each environment pulls them with its
+`ghcr-pull` Secret, synced from OpenBao (`platform/apps/openbao-secrets/externalsecrets.yaml`). So the
+`image-public` check and its advice to make the package public are gone. In their place, one line per
+environment reads the `ghcr-pull` ExternalSecret's `Ready` condition in `staging` and `prod`. It needs `get`
+on ExternalSecrets only and never reads the Secret or its value.
+
+- Red first: with the new bats cases and the old script, 5 of 7 failed. Now 7 of 7 pass: all in place (exit 0),
+  a private package (no image line, no "make it public", no call to ghcr.io), a missing prod ExternalSecret
+  (exit 1, `FAIL pull-secret-prod`, names `prod/ghcr-pull`, and only `get externalsecret` was called), one not
+  synced (exit 1), and an unreachable cluster (exit 2, `UNKNOWN` for both).
