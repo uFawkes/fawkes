@@ -3,7 +3,9 @@
 # Script: validate-golden-path-dora.sh
 # Purpose: Validate the DORA plane of the python-fawkes-path golden path:
 #          Prometheus has a value for the service from Fawkes's own recording
-#          rules (ADR-038), not merely that the rules exist.
+#          rules (ADR-038), not merely that the rules exist. Since #3115 the service's Argo CD
+#          apps are <service>-staging and <service>-prod: each rule must have a -staging
+#          value; the -prod value is printed but never fails the plane (#3671).
 # Usage: ./scripts/validate-golden-path-dora.sh [--namespace NS] [--service NAME]
 # Requires: kubectl (cluster access), jq
 # Exit Codes: 0=success, 1=validation failed
@@ -52,7 +54,7 @@ Validate the DORA plane: Prometheus has per-service DORA values for '$SERVICE_NA
 
 OPTIONS:
     -n, --namespace NAMESPACE   Namespace Prometheus runs in (default: $NAMESPACE)
-    -s, --service NAME          Argo CD application name (default: $SERVICE_NAME)
+    -s, --service NAME          service name; its Argo CD apps are NAME-staging and NAME-prod (default: $SERVICE_NAME)
     -e, --expect-sha SHA        Also require a successful GitHub Deployment on $APP_REPO
                                 for this commit (7-40 hex characters)
     -h, --help                  Show this help message
@@ -73,20 +75,36 @@ record_test() {
 }
 
 # Query through the API server's service proxy: no port-forward to clean up.
-check_rule() {
-  local rule="$1" response count query
-  query=$(jq -rn --arg q "${rule}{name=\"${SERVICE_NAME}\"}" '$q|@uri')
+# Prints the rule's value for one Argo CD app; returns 1 with no value and 2 if the query failed.
+query_rule() {
+  local rule="$1" app="$2" response count query
+  query=$(jq -rn --arg q "${rule}{name=\"${app}\"}" '$q|@uri')
   if ! response=$(kubectl get --raw "/api/v1/namespaces/${NAMESPACE}/services/${PROMETHEUS_SERVICE}:9090/proxy/api/v1/query?query=${query}" 2>&1); then
-    record_test "$rule" "FAIL" "Prometheus query failed: ${response:0:200}"
-    return 1
+    echo "${response:0:200}"
+    return 2
   fi
   count=$(echo "$response" | jq '.data.result | length' 2> /dev/null || true)
-  if [ "${count:-0}" -gt 0 ]; then
-    record_test "$rule" "PASS" "value for '$SERVICE_NAME': $(echo "$response" | jq -r '.data.result[0].value[1]')"
-  else
-    record_test "$rule" "FAIL" "no value for '$SERVICE_NAME'"
-    return 1
-  fi
+  [ "${count:-0}" -gt 0 ] || return 1
+  echo "$response" | jq -r '.data.result[0].value[1]'
+}
+
+# The -staging app must have a value; the -prod value is shown only, since prod may not have deployed yet.
+check_rule() {
+  local rule="$1" staging="${SERVICE_NAME}-staging" prod="${SERVICE_NAME}-prod" value rc=0 staging_rc=0
+  value=$(query_rule "$rule" "$staging") || staging_rc=$?
+  case "$staging_rc" in
+    0) record_test "$rule" "PASS" "value for '$staging': $value" ;;
+    1) record_test "$rule" "FAIL" "no value for '$staging'" ;;
+    *) record_test "$rule" "FAIL" "Prometheus query failed: $value" ;;
+  esac
+  rc=0
+  value=$(query_rule "$rule" "$prod") || rc=$?
+  case "$rc" in
+    0) log_info "$rule: value for '$prod': $value (not checked)" ;;
+    1) log_info "$rule: no value for '$prod' (not checked)" ;;
+    *) log_info "$rule: Prometheus query for '$prod' failed (not checked): $value" ;;
+  esac
+  [ "$staging_rc" -eq 0 ]
 }
 
 # With --expect-sha: the deployment event the pipeline records for that commit exists and its newest

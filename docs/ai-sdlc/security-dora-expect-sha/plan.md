@@ -27,3 +27,15 @@ scripts/validate-golden-path-dora.sh --expect-sha zzz; echo "exit $?"   # 2
 - `kubectl`, `gh` and `cosign` are stubs; nothing touches a cluster or GitHub.
 - Not covered: the real deployment `ref` format. The pipeline sets it to its `new-tag` parameter; the test assumes
   that is the short SHA. Step 4's canary run is the first real check.
+
+## Follow-up: the DORA plane reads the -staging and -prod apps (#3671)
+
+Since #3115 each service has two Argo CD apps, `<service>-staging` and `<service>-prod`, so the `dora:*_by_app`
+series carry those names and the plane's query for `name="<service>"` found nothing (red nightly #3813). Each rule
+now needs a value for `<service>-staging`; the `<service>-prod` value is printed, marked "not checked", and never fails
+the plane, because prod may not have deployed yet. No recording rule or workflow changes.
+
+- Red first: `tests/unit/test_golden_path_dora_plane.py` stubs Prometheus with only the -staging and -prod series.
+  Before the change all 3 new cases fail (the -staging-only and both cases exit 1); after it, 5 of 5 pass.
+- A service with no -staging value still fails (the prod-only case exits 1 and names the -staging app).
+- Not covered: the live series. The next nightly golden-path run is the real check.

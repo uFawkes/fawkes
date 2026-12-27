@@ -26,3 +26,39 @@ def test_plane_follows_prometheus(tmp_path: Path, result: list, exit_code: int) 
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     run = subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
     assert run.returncode == exit_code, run.stdout + run.stderr
+
+
+# Since #3115 the Argo CD apps are <service>-staging and <service>-prod, so the series carry those names (#3671).
+STUB = """#!/bin/sh
+case "$*" in
+  *{svc}-staging%22*) [ -n "$STAGING" ] && echo '{{"data":{{"result":[{{"value":[0,"'"$STAGING"'"]}}]}}}}' && exit 0 ;;
+  *{svc}-prod%22*) [ -n "$PROD" ] && echo '{{"data":{{"result":[{{"value":[0,"'"$PROD"'"]}}]}}}}' && exit 0 ;;
+esac
+echo '{{"data":{{"result":[]}}}}'
+"""
+
+
+@pytest.mark.parametrize(
+    ("staging", "prod", "exit_code", "shown"),
+    [
+        ("0.5", "0.25", 0, "0.25"),
+        ("0.5", "", 0, "no value for 'python-fawkes-path-prod'"),
+        ("", "0.25", 1, "no value for 'python-fawkes-path-staging'"),
+    ],
+    ids=["staging-and-prod", "staging-only", "prod-only"],
+)
+def test_plane_reads_the_staging_and_prod_apps(
+    tmp_path: Path, staging: str, prod: str, exit_code: int, shown: str
+) -> None:
+    """A -staging value is required from both rules; the -prod value is shown but never fails the plane."""
+    (tmp_path / "scripts" / "lib").mkdir(parents=True)
+    script = tmp_path / "scripts" / "validate-golden-path-dora.sh"
+    shutil.copy(ROOT / "scripts" / script.name, script)
+    shutil.copy(ROOT / "scripts" / "lib" / "expect-sha.sh", tmp_path / "scripts" / "lib" / "expect-sha.sh")
+    kubectl = tmp_path / "kubectl"
+    kubectl.write_text(STUB.format(svc="python-fawkes-path"))
+    kubectl.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "STAGING": staging, "PROD": prod}
+    run = subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
+    assert run.returncode == exit_code, run.stdout + run.stderr
+    assert shown in run.stdout
