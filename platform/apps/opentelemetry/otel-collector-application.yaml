@@ -700,6 +700,11 @@ spec:
             operator: Equal
             value: spot
             effect: NoSchedule
+          # infra/azure puts this taint on the arm64 pool (#3506).
+          - key: fawkes.io/arch
+            operator: Equal
+            value: arm64
+            effect: NoSchedule
 
         # ============================================================
         # Pod Monitoring for self-metrics

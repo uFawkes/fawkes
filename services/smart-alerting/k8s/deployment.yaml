@@ -49,6 +49,31 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: smart-alerting
+      # Runs on fawkes-dev-aks's tainted arm64 pool when there is one (#3506).
+      tolerations:
+        - key: fawkes.io/arch
+          operator: Equal
+          value: arm64
+          effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: nodepool-type
+                    operator: In
+                    values: ["arm64"]
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                # Ignore the outgoing pods, or a rollout avoids the node they are on.
+                matchLabelKeys: ["pod-template-hash"]
+                labelSelector:
+                  matchLabels:
+                    app: smart-alerting
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

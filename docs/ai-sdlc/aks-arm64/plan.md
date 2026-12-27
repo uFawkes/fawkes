@@ -39,6 +39,13 @@ small tainted amd64 user pool that scales to zero stays for the amd64 build, as 
 "every node is arm64". The pipeline's source volume attaches to one node at a time, so the two builds cannot share it:
 each needs its own copy of the source.
 
+**How services use the arm64 node (step 5b).** The three services tolerate the pool's taint,
+`fawkes.io/arch=arm64:NoSchedule`, and prefer its label, `nodepool-type: arm64`, so clusters without the pool schedule
+them as before. Replicas prefer different nodes, because the pool has one. The collector tolerates the taint too, or the
+node's logs never reach Loki. Scheduling preferences apply only when a pod starts, so apply the pool first and merge 5b
+after it: the rollout then places the pods. In the other order, restart the three Deployments once the node is Ready.
+Checked by `tests/unit/test_arm64_pool_opt_in.py`, red first.
+
 ## Risks
 
 - **Rolling back past `89922f7`.** Older tags of the three services may be amd64 only. Without the pins, one that lands

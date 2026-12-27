@@ -46,6 +46,21 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: dora-metrics
+      # Runs on fawkes-dev-aks's tainted arm64 pool when there is one (#3506).
+      tolerations:
+        - key: fawkes.io/arch
+          operator: Equal
+          value: arm64
+          effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: nodepool-type
+                    operator: In
+                    values: ["arm64"]
       # dora-metrics-github-token: created live on the cluster (kubectl
       # create secret generic), not committed - same pattern as
       # tekton-gitops-github-token (#1797). gh CLI reads GH_TOKEN directly,
