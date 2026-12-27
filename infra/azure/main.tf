@@ -254,6 +254,27 @@ locals {
         tags        = merge(var.tags, { nodepool = "spot" })
       }
     } : {},
+    # Optional arm64 pool beside the amd64 pools (#3506). The taint keeps golden-path builds off it:
+    # they build for the node they run on, and amd64 nodes cannot run an arm64-only image.
+    var.arm64_node_pool_count > 0 ? {
+      arm64 = {
+        name                 = "arm64"
+        mode                 = "User"
+        type                 = "VirtualMachineScaleSets"
+        orchestrator_version = var.kubernetes_version
+        vm_size              = var.arm64_node_pool_vm_size
+        count_of             = var.arm64_node_pool_count
+        vnet_subnet_id       = module.network.subnet_id
+        os_disk_size_gb      = 128
+        max_pods             = var.node_max_pods
+        node_labels = {
+          "nodepool-type" = "arm64"
+          "environment"   = var.environment
+        }
+        node_taints = ["fawkes.io/arch=arm64:NoSchedule"]
+        tags        = merge(var.tags, { nodepool = "arm64" })
+      }
+    } : {},
     # Pools that replace the ones above (#3495). Same labels, max_pods and (no) zones, so
     # workloads land on either set. A pool's VM size cannot change in place, so these come up
     # first and the old pools are removed in a separate change. Names are at most 12 characters.

@@ -33,3 +33,6 @@ legacy_user_pool_enabled = false
 
 # Step 4b of #3495: sysv6 is the default pool; the old D4ads_v6 system pool was deleted with az.
 legacy_system_pool_enabled = false
+
+# Step 5 of #3506: one tainted arm64 node (4 of the 10 Dpsv6 vCPUs in the quota).
+arm64_node_pool_count = 1

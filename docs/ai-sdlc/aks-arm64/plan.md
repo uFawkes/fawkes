@@ -28,9 +28,10 @@ Each PR is one step, under 400 lines, and edits this file's row.
 | 2 | Remove the amd64 pins from the three services, and replace `tests/unit/test_amd64_images_pinned.py`, which required them, with `test_own_images_not_pinned_to_arch.py`, which forbids them. Only after step 1's image-tag PRs have merged: until then the deployed tags are amd64 only. | Deployed tags list arm64 |
 | 3 | Turn off ingress-nginx's custom default backend; the controller answers unmatched requests with its own 404. Update the pin test, the smoke test and `validate.sh`, which look for the backend. | Owner approved 2026-12-26 |
 | 4 | Run the Sonar scan on a multi-arch image (owner decision 2026-12-26). SonarSource publishes no arm64 image under any tag, so run its Java scanner, pinned and checksummed, in the multi-arch Maven image the pipeline already uses. | `golden-path-verification` green for all three languages |
-| 5 | Add a one-node arm64 user pool **with a taint**, and run the step 2 services there with a toleration. Without the taint a golden-path build could land on it and publish an arm64 image that the amd64 nodes cannot run. | Quota raised; `terraform plan` shows only adds; second human reviewer |
+| 5a | Add a one-node arm64 user pool **with a taint**, `fawkes.io/arch=arm64:NoSchedule`, behind `arm64_node_pool_count` (0 by default, 1 for `fawkes-dev-aks`). Without the taint a golden-path build could land on it and publish an arm64 image that the amd64 nodes cannot run. It does not wait for the quota: one node needs 4 vCPUs, and the Dpsv6 limit is 10. The owner applies it by hand, as in step 3 of the D4as_v6 plan. | `terraform plan` shows only the pool added; second human reviewer |
+| 5b | Let the step 2 services onto that node with a toleration and a preference for arm64. Give the log and metrics collector the same toleration, or the node reports no logs. This can merge before 5a is applied. | The services run Ready on the arm64 node and its logs are in Loki |
 | 6 | Golden-path services: build for amd64 **and** arm64 (owner decision 2026-12-26), then drop their amd64 pins (GitOps repos and the template). Buildpacks builds only for the node it runs on, so this needs one build per architecture and an index that joins them. | The step 5 pool exists; one service runs on both architectures |
-| 7 | Swap the pools to `Standard_D4ps_v6`: add beside, apply by hand, drain, remove, as in the D4as_v6 plan. Add the amd64 build pool (below). | Second human reviewer; approval before old pools are removed |
+| 7 | Swap the pools to `Standard_D4ps_v6`: add beside, apply by hand, drain, remove, as in the D4as_v6 plan. Add the amd64 build pool (below). | Quota raised; second human reviewer; approval before old pools are removed |
 
 Do not change the VM size in place in tfvars: the plan destroys the pool first.
 
@@ -49,6 +50,8 @@ each needs its own copy of the source.
 - **The scan downloads its scanner on every run** (step 4). Maven Central answered 429 (rate limited) through every
   retry in one of two trial runs from the shared authoring network. The step then fails, which stops the pipeline. If
   that happens on AKS, publish our own multi-arch scanner image instead.
+- **The arm64 node is an extra cost** until step 7 removes amd64 nodes: about $123 a month at list price (0.168 USD per
+  hour, 730 hours). Set `arm64_node_pool_count = 0` and apply to remove it.
 - **OpenBao restarts** in step 7. Never delete Secret `openbao/openbao-unseal-key` or OpenBao's volume.
 
 ## Verification Strategy
@@ -69,6 +72,8 @@ each needs its own copy of the source.
   1000 up to its first call to SonarCloud, which the authoring session cannot reach. The amd64 trial stopped at the 429
   above, so no full scan has run on either architecture. JavaScript analysis needs a Node.js runtime, which this image
   lacks: check that the nodejs leg gets one from the analyzer.
-- Step 5: the services run Ready on the arm64 node.
+- Step 5a: `terraform test` in `infra/azure` was red without the pool and is green with it. After the apply, the node is
+  Ready and carries the taint.
+- Step 5b: the services run Ready on the arm64 node.
 - Step 7: every node outside the amd64 build pool is arm64, that pool is at zero nodes between builds, all apps are Synced and Healthy, OpenBao is unsealed, and a rerun of the audit shows
   every running image lists arm64 or is a recorded exception. `golden-path-verification` is green, run linked on #3506.

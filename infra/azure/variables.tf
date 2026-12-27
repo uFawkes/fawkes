@@ -226,6 +226,19 @@ variable "spot_node_pool_max_count" {
   default     = 0
 }
 
+# arm64 node pool configuration (#3506, docs/ai-sdlc/aks-arm64/plan.md)
+variable "arm64_node_pool_vm_size" {
+  description = "VM size for the optional arm64 node pool"
+  type        = string
+  default     = "Standard_D4ps_v6"
+}
+
+variable "arm64_node_pool_count" {
+  description = "Nodes in the tainted arm64 pool. 0 means no pool. Needs vCPU quota for the arm64 VM family."
+  type        = number
+  default     = 0
+}
+
 # Private cluster configuration
 variable "private_cluster_enabled" {
   description = "Enable private cluster mode (no public endpoint)"
