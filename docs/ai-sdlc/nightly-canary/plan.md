@@ -28,7 +28,7 @@ Each nightly `golden-path-verification` run pushes one canary commit through `py
 
 | # | Task | Effort | Executor | Depends on |
 |---|---|---|---|---|
-| 1 | Mark canary runs (commit trailer → PipelineRun label) and emit the two `fawkes_canary_*` series; failing promtool or unit test first | M | Claude Code Sonnet (Cluster, staging) | — |
+| 1 | Mark canary runs (commit trailer → PipelineRun label) and emit the two `fawkes_canary_*` series; failing promtool or unit test first. First half built: `scripts/send-canary-metrics.py` sends both series over OTLP/HTTP as deltas, with the real app (`<service>-staging`), pipeline and Tekton v1.18.0's buckets (`tests/unit/test_send_canary_metrics.py`). Left: the workflow step that runs it with the canary run's app, pipeline and duration | M | Claude Code Sonnet (Cluster, staging) | — |
 | 2 | Workflow: create the empty canary commit, wait on each stage with explicit deadlines, pass the SHA to every plane; keep DORA job timestamps and `timeout-minutes` ≤ 20 (`github-actions` skill) | M | Claude Code Sonnet (Cluster, staging) | 1 |
 | 3 | `docs/golden-path-verification-planes.md` and the README badge | S | Claude Code Haiku | 2 |
 | 4 | Watch three scheduled runs after merge; record durations and the DORA panels | S | Claude Code Sonnet (Cluster, staging) | 2 |
