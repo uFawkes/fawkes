@@ -34,9 +34,10 @@ def test_sbom_is_generated_then_signed_and_attested() -> None:
     """The three steps use the mounted key and keep digests out of the public log."""
     steps = {s["name"]: s for s in tasks()["sign-and-sbom"]["taskSpec"]["steps"]}
     assert list(steps) == ["sbom", "sign", "attest"]
-    assert "cyclonedx" in steps["sbom"]["args"]
-    for name in ("sign", "attest"):
-        args = steps[name]["args"]
+    assert "--format cyclonedx" in steps["sbom"]["script"]
+    # attest loops over the images in a script (#3506); sign passes its arguments straight to cosign.
+    commands = {"sign": steps["sign"]["args"], "attest": steps["attest"]["script"].split("cosign ")[1].split()}
+    for name, args in commands.items():
         assert args[0] == name
         assert "env://COSIGN_PRIVATE_KEY" in args
         assert "--tlog-upload=false" in args

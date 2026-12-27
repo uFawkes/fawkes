@@ -486,6 +486,10 @@ spec:
         results:
           - name: ignored-cves
             description: JSON list of ignored (unfixed) CRITICAL/HIGH CVEs
+          - name: images
+            description: >-
+              The images to check, by digest, separated by spaces: every image
+              in an index, or the image itself when it is not one
         workspaces:
           - name: dockerconfig
             optional: true
@@ -495,6 +499,44 @@ spec:
           - name: trivy-ignore
             emptyDir: {}
         steps:
+          # Trivy reads one platform of an index, so list the images in it (#3506).
+          - name: list-images
+            # crane 0.22.1. The :debug tag is the one with a shell.
+            image: gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
+            timeout: 5m
+            computeResources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+            env:
+              - name: DOCKER_CONFIG
+                value: $(workspaces.dockerconfig.path)
+              - name: IMAGE
+                value: $(params.image)
+            script: |
+              #!/busybox/sh
+              set -eu
+              # GHCR can answer "not found" for a few seconds after a push.
+              tries=1
+              until manifest=$(crane manifest "$IMAGE"); do
+                [ "$tries" -lt 6 ] || { echo "cannot read $IMAGE after $tries tries" >&2; exit 1; }
+                tries=$((tries + 1))
+                sleep 5
+              done
+              manifest=$(printf '%s' "$manifest" | tr -d ' \n\t')
+              case "$manifest" in
+                *'"manifests":['*)
+                  images=$(printf '%s' "$manifest" | grep -o '"digest":"sha256:[0-9a-f]*"' \
+                    | cut -d'"' -f4 | sed "s|^|${IMAGE%@*}@|" | tr '\n' ' ')
+                  ;;
+                *) images="$IMAGE" ;;
+              esac
+              [ -n "$images" ] || { echo "no images in the index $IMAGE" >&2; exit 1; }
+              printf '%s' "$images" > "$(results.images.path)"
+              echo "to check: $images"
           - name: trivy-scan
             image: docker.io/aquasec/trivy:0.77.0
             env:
@@ -627,12 +669,17 @@ spec:
               IGNORE
               # Fail the pipeline on CRITICAL/HIGH that HAVE fixes.
               # --ignore-unfixed: don't block on unfixed CVEs (KL-13).
-              trivy image --quiet --no-progress \
-                --severity CRITICAL,HIGH \
-                --ignore-unfixed \
-                --ignorefile /trivy-ignore/accepted.yaml \
-                --exit-code 1 \
-                "$(params.image)"
+              failed=""
+              for image in $(cat "$(results.images.path)"); do
+                echo "scanning $image"
+                trivy image --quiet --no-progress \
+                  --severity CRITICAL,HIGH \
+                  --ignore-unfixed \
+                  --ignorefile /trivy-ignore/accepted.yaml \
+                  --exit-code 1 \
+                  "$image" || failed="$failed $image"
+              done
+              [ -z "$failed" ] || { echo "scan failed for:$failed" >&2; exit 1; }
 
           - name: trivy-ignored-cves
             image: docker.io/aquasec/trivy:0.77.0
@@ -662,10 +709,15 @@ spec:
       params:
         - name: image
           value: $(params.image-name)@$(tasks.build-and-push.results.digest)
+        - name: images
+          value: $(tasks.scan-image.results.images)
       taskSpec:
         params:
           - name: image
             type: string
+          - name: images
+            type: string
+            description: The images to describe, by digest, as scan-image listed them
         workspaces:
           - name: dockerconfig
             optional: true
@@ -683,14 +735,15 @@ spec:
             env:
               - name: DOCKER_CONFIG
                 value: $(workspaces.dockerconfig.path)
-            args:
-              - image
-              - --quiet
-              - --format
-              - cyclonedx
-              - --output
-              - /sbom/sbom.cdx.json
-              - $(params.image)
+              - name: IMAGES
+                value: $(params.images)
+            script: |
+              #!/bin/sh
+              set -eu
+              [ -n "$IMAGES" ] || { echo "no images to describe" >&2; exit 1; }
+              for image in $IMAGES; do
+                trivy image --quiet --format cyclonedx --output "/sbom/${image##*:}.cdx.json" "$image"
+              done
           - name: sign
             image: ghcr.io/sigstore/cosign/cosign:v3.1.6
             env:
@@ -718,9 +771,12 @@ spec:
               # cosign 3's default bundle format, so verify-golden-path-images flagged signed images (#3058).
               # Remove once the Kyverno in use reads cosign bundles.
               - --new-bundle-format=false
+              # Signs an index and each image in it. A single image is signed as before.
+              - --recursive
               - $(params.image)
           - name: attest
-            image: ghcr.io/sigstore/cosign/cosign:v3.1.6
+            # The same release as the sign step; the -dev image has a shell.
+            image: ghcr.io/sigstore/cosign/cosign:v3.1.6-dev@sha256:92c6e36fa840ec72f6c54a2c064a9de5c64fd6f489ce7eaa04641c8ee84cca58
             env:
               - name: DOCKER_CONFIG
                 value: $(workspaces.dockerconfig.path)
@@ -734,19 +790,21 @@ spec:
                   secretKeyRef:
                     name: cosign-signing-key
                     key: cosign.password
-            args:
-              - attest
-              - --yes
-              - --key
-              - env://COSIGN_PRIVATE_KEY
-              # Keeps image digests out of the public transparency log.
-              - --use-signing-config=false
-              - --tlog-upload=false
-              - --type
-              - cyclonedx
-              - --predicate
-              - /sbom/sbom.cdx.json
-              - $(params.image)
+              - name: IMAGES
+                value: $(params.images)
+            script: |
+              #!/busybox/sh
+              set -eu
+              # --tlog-upload=false keeps image digests out of the public transparency log.
+              for image in $IMAGES; do
+                cosign attest --yes \
+                  --key env://COSIGN_PRIVATE_KEY \
+                  --use-signing-config=false \
+                  --tlog-upload=false \
+                  --type cyclonedx \
+                  --predicate "/sbom/${image##*:}.cdx.json" \
+                  "$image"
+              done
 
     # ------------------------------------------------------------------
     # 5. GitOps promotion: raise a PR bumping the image tag in the

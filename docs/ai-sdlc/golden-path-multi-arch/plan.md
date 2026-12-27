@@ -14,7 +14,7 @@ On 2026-12-27, on an arm64 Mac with a throwaway registry:
 - The arm64 images passed the pipeline's Trivy gate, with its accepted-findings list.
 - `cosign sign --recursive`, with the pipeline's other flags, signed the index and both images, and all three verified.
 
-Not tested: any of this inside Tekton, or Kyverno admitting a Pod from a signed index.
+Building and joining were then tested inside Tekton (step 1). Not tested: Kyverno admitting a Pod from a signed index.
 
 ## Design
 
@@ -25,7 +25,7 @@ Not tested: any of this inside Tekton, or Kyverno admitting a Pod from a signed 
 3. **An index task joins the two by digest**, not by tag, and pushes the short-SHA tag that is promoted today. It writes
    the index digest where the single build writes its digest now, so promotion does not change.
 4. **Scan both, describe both, sign all.** Trivy reads one platform of an index unless told otherwise, so it runs once
-   per platform and either can stop the pipeline. Each image gets its own SBOM attestation. Signing is recursive.
+   per image in the index, and either can stop the pipeline. Each image gets its own SBOM attestation. Signing is recursive.
 5. **Behind a `multi-arch` parameter, off by default.** Off keeps today's single build, for clusters with one
    architecture, where the other build would wait for a node until it timed out. It is also the way back.
 
@@ -43,8 +43,8 @@ Each PR is one step, under 400 lines, and edits this file's row.
 
 | # | Step | Gate |
 |---|------|------|
-| 1 | Let `buildpacks-build` clone its own source, and add an `image-index` Task. The pipeline does not use either yet; its builds still read the source workspace. | Failing tests first (`tests/unit/test_multi_arch_build_tasks.py`); after the merge, a hand-started run on `k3s-lan` publishes a two-platform index under a test tag |
-| 2 | Make scan, SBOM and signing handle an index as well as a single image. | A single-image run still passes for one language |
+| 1 | Let `buildpacks-build` clone its own source, and add an `image-index` Task. The pipeline does not use either yet; its builds still read the source workspace. | Failing tests first (`tests/unit/test_multi_arch_build_tasks.py`); a hand-started run on AKS on 2026-12-27 published a two-platform index under a test tag, and the image answered its health check on both architectures (`k3s-lan`'s arm64 host was out of disk) |
+| 2 | Make scan, SBOM and signing handle an index as well as a single image. Read the index again when the registry is not ready, and limit a build's memory. | Failing tests first (`tests/unit/test_pipeline_handles_an_index.py`); after the merge, a single-image run still passes for one language |
 | 3 | Add the `multi-arch` parameter and both builds to the pipeline, the placement to the trigger templates, and the narrow exception to the admission policy. | **Human security review**; policy tests show every other override is still refused; Node.js publishes both platforms on AKS |
 | 4 | Turn it on for Python and Java. | `golden-path-verification` green for all three languages |
 | 5 | Do the same in the three skeleton pipelines under `templates/`, off by default. | Skeleton tests; one scaffolded service builds |
