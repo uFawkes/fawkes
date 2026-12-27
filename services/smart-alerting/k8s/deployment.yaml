@@ -48,9 +48,6 @@ spec:
         prometheus.io/port: "8000"
         prometheus.io/path: "/metrics"
     spec:
-      # Image is amd64 only; k3s-lan's control plane is arm64 (ADR-041).
-      nodeSelector:
-        kubernetes.io/arch: amd64
       serviceAccountName: smart-alerting
       securityContext:
         runAsNonRoot: true

@@ -25,7 +25,7 @@ Each PR is one step, under 400 lines, and edits this file's row.
 | # | Step | Gate |
 |---|------|------|
 | 1 | Publish the three service images for amd64 and arm64: drop `platforms: linux/amd64` from their workflows and set up QEMU in the shared golden path. | Failing test first; after merge, all three tags list arm64 |
-| 2 | Remove the amd64 pins from the three services, and replace `tests/unit/test_amd64_images_pinned.py`, which requires them. Only after step 1's image-tag PRs have merged: until then the deployed tags are amd64 only. | Deployed tags list arm64 |
+| 2 | Remove the amd64 pins from the three services, and replace `tests/unit/test_amd64_images_pinned.py`, which required them, with `test_own_images_not_pinned_to_arch.py`, which forbids them. Only after step 1's image-tag PRs have merged: until then the deployed tags are amd64 only. | Deployed tags list arm64 |
 | 3 | Turn off ingress-nginx's custom default backend; the controller answers unmatched requests with its own 404. Update the pin test, the smoke test and `validate.sh`, which look for the backend. | Owner approved 2026-12-26 |
 | 4 | Run the Sonar scan on a multi-arch image (owner decision 2026-12-26). SonarSource publishes no arm64 image under any tag, so run its Java scanner, pinned and checksummed, in the multi-arch Maven image the pipeline already uses. | `golden-path-verification` green for all three languages |
 | 5 | Add a one-node arm64 user pool **with a taint**, and run the step 2 services there with a toleration. Without the taint a golden-path build could land on it and publish an arm64 image that the amd64 nodes cannot run. | Quota raised; `terraform plan` shows only adds; second human reviewer |
@@ -41,6 +41,8 @@ each needs its own copy of the source.
 
 ## Risks
 
+- **Rolling back past `89922f7`.** Older tags of the three services may be amd64 only. Without the pins, one that lands
+  on an arm64 node fails to start. Check the tag lists arm64 first, or restore the pin with the rollback.
 - **The publish scan covers one architecture.** Trivy and the SBOM attestation read the amd64 variant on an amd64
   runner, so an arm64-only finding would not fail the build. Both variants come from the same Dockerfile and pins.
 - **Slower publish.** arm64 `RUN` steps are emulated. Locally the slowest image took 2 minutes, against the job's 15.
@@ -56,6 +58,9 @@ each needs its own copy of the source.
   `apk upgrade` (its package host was blocked), so the first run on `main` is the proof of the full build.
 - After step 1 merges: `docker buildx imagetools inspect` on each new tag lists `linux/amd64` and `linux/arm64`.
 - Steps 2 and 3: unit tests, and Argo CD shows the apps Synced and Healthy.
+- Step 2: the new test was red with the pins and is green without them. The deployed tag `89922f7` lists both
+  architectures for all three images, and its arm64 variants passed `scripts/smoke-service-image.sh` on an arm64 Mac.
+  k3s-lan already has an arm64 node, so the pods may land there after merge. `fawkes-dev-aks` has none until step 5.
 - Step 3: with the Application's values, chart 4.15.1 renders without the backend's Deployment, Service and
   ServiceAccount and without the controller's `--default-backend-service` flag; nothing else changes. After merge, an
   unknown host gets a 404 from the controller. `values.yaml` and `values-azure.yaml`, used only for manual installs,

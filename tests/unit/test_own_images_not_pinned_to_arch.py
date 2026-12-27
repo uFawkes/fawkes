@@ -1,7 +1,7 @@
-"""Workloads on Fawkes's own images run only on amd64 nodes (ADR-041).
+"""Workloads on Fawkes's own images run on amd64 and arm64 nodes (#3506).
 
-The images in ghcr.io/paruff are built for amd64 only. On k3s-lan the control plane is an
-arm64 Mac mini, so an unpinned workload can land there and never pull its image.
+The images are published for both architectures (test_golden_path_builds_arm64.py), and the
+dev cluster is moving to arm64 nodes, where a pod pinned to amd64 would stay Pending.
 """
 
 from pathlib import Path
@@ -37,5 +37,5 @@ def test_some_workloads_are_found() -> None:
 
 
 @pytest.mark.parametrize(("where", "pod"), own_image_workloads(), ids=lambda v: v if isinstance(v, str) else "")
-def test_own_image_workload_is_pinned_to_amd64(where: str, pod: dict) -> None:
-    assert (pod.get("nodeSelector") or {}).get("kubernetes.io/arch") == "amd64", where
+def test_own_image_workload_has_no_architecture_pin(where: str, pod: dict) -> None:
+    assert "kubernetes.io/arch" not in (pod.get("nodeSelector") or {}), where
