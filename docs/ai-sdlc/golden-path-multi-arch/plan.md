@@ -43,7 +43,7 @@ Each PR is one step, under 400 lines, and edits this file's row.
 
 | # | Step | Gate |
 |---|------|------|
-| 1 | Let `buildpacks-build` clone its own source, and add an `image-index` Task. The pipeline does not use either yet. | Failing tests first; a hand-started run on `k3s-lan` publishes a two-platform index under a test tag |
+| 1 | Let `buildpacks-build` clone its own source, and add an `image-index` Task. The pipeline does not use either yet; its builds still read the source workspace. | Failing tests first (`tests/unit/test_multi_arch_build_tasks.py`); after the merge, a hand-started run on `k3s-lan` publishes a two-platform index under a test tag |
 | 2 | Make scan, SBOM and signing handle an index as well as a single image. | A single-image run still passes for one language |
 | 3 | Add the `multi-arch` parameter and both builds to the pipeline, the placement to the trigger templates, and the narrow exception to the admission policy. | **Human security review**; policy tests show every other override is still refused; Node.js publishes both platforms on AKS |
 | 4 | Turn it on for Python and Java. | `golden-path-verification` green for all three languages |

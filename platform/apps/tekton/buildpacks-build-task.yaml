@@ -66,9 +66,28 @@ spec:
         `pack build --env` passes them, because the lifecycle does not read an
         app's project.toml. Empty: the buildpacks' defaults.
       default: ""
+    - name: repo-url
+      type: string
+      description: >-
+        Clone this repository instead of using the source workspace. That
+        volume attaches to one node, so a build that must run on a node of
+        another architecture cannot mount it (#3506). Empty: use the workspace.
+      default: ""
+    - name: revision
+      type: string
+      description: Full commit SHA to clone. Needed with repo-url.
+      default: ""
+    - name: arch
+      type: string
+      description: >-
+        Architecture this build is for, amd64 or arm64. Buildpacks builds for
+        the node it runs on, so the build stops at once on any other. Empty:
+        build for whichever node this is.
+      default: ""
   workspaces:
     - name: source
-      description: The cloned application source
+      description: The cloned application source. Not needed with repo-url.
+      optional: true
     - name: dockerconfig
       description: >-
         Registry credentials, mounted as config.json (the pipeline's registry
@@ -80,6 +99,8 @@ spec:
   volumes:
     - name: layers
       emptyDir: {}
+    - name: app-source
+      emptyDir: {}
   stepTemplate:
     env:
       - name: CNB_PLATFORM_API
@@ -89,6 +110,8 @@ spec:
     volumeMounts:
       - name: layers
         mountPath: /layers
+      - name: app-source
+        mountPath: /app-source
   steps:
     # The source is cloned as root; the lifecycle runs as the builder's
     # non-root CNB user and must be able to write to it.
@@ -96,10 +119,41 @@ spec:
       image: docker.io/paketobuildpacks/ubuntu-noble-builder:0.0.255@sha256:96c9346e313b70bad563ab88522d755c81922b721437c2a747ac6eec923bb2a4
       securityContext:
         runAsUser: 0
+      env:
+        - name: REPO_URL
+          value: $(params.repo-url)
+        - name: REVISION
+          value: $(params.revision)
+        - name: WANT_ARCH
+          value: $(params.arch)
       script: |
         #!/bin/bash
         set -euo pipefail
-        chown -R "$CNB_USER_ID:$CNB_GROUP_ID" "$(workspaces.source.path)" /layers
+        case "$(uname -m)" in
+          x86_64) node_arch=amd64 ;;
+          aarch64) node_arch=arm64 ;;
+          *) node_arch=$(uname -m) ;;
+        esac
+        if [ -n "$WANT_ARCH" ] && [ "$WANT_ARCH" != "$node_arch" ]; then
+          echo "this build wants $WANT_ARCH but runs on a $node_arch node" >&2
+          exit 1
+        fi
+        if [ -n "$REPO_URL" ]; then
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] \
+            || { echo "revision must be a full commit SHA, not '$REVISION'" >&2; exit 1; }
+          app=/app-source
+          git init --quiet "$app"
+          git -C "$app" remote add origin "$REPO_URL"
+          git -C "$app" fetch --depth 1 origin "$REVISION"
+          git -C "$app" checkout --quiet FETCH_HEAD
+          echo "cloned $REPO_URL@$REVISION for $node_arch"
+        elif [ "$(workspaces.source.bound)" = "true" ]; then
+          app="$(workspaces.source.path)"
+        else
+          echo "no source: bind the source workspace or set repo-url" >&2
+          exit 1
+        fi
+        chown -R "$CNB_USER_ID:$CNB_GROUP_ID" "$app" /layers
     # No -cache-dir or -cache-image: every build starts clean (#2951).
     - name: create
       image: docker.io/paketobuildpacks/ubuntu-noble-builder:0.0.255@sha256:96c9346e313b70bad563ab88522d755c81922b721437c2a747ac6eec923bb2a4
@@ -119,8 +173,12 @@ spec:
         done <<'BUILD_ENV'
         $(params.build-env)
         BUILD_ENV
+        app="$(workspaces.source.path)"
+        if [ -n "$(params.repo-url)" ]; then
+          app=/app-source
+        fi
         /cnb/lifecycle/creator \
-          -app="$(workspaces.source.path)" \
+          -app="$app" \
           -platform=/tmp/platform \
           -layers=/layers \
           -run-image="$(params.run-image)" \

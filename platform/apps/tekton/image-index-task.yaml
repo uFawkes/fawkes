@@ -1,0 +1,111 @@
+# Copyright (c) 2025  Philip Ruff
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+# OR OTHER DEALINGS IN THE SOFTWARE.
+
+# ============================================================================
+# FILE: platform/apps/tekton/image-index-task.yaml
+# PURPOSE: #3506 - join an amd64 and an arm64 image into one tag, so any node
+#          pulls the image built for it. The golden-path pipeline does not use
+#          it yet: docs/ai-sdlc/golden-path-multi-arch/plan.md.
+# ============================================================================
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: image-index
+  namespace: fawkes
+  labels:
+    app: tekton
+    component: cicd
+spec:
+  description: >-
+    Join two images of one repository into an image index, push it under a tag,
+    and return its digest.
+  params:
+    - name: image
+      type: string
+      description: Tag to push, as repository:tag. Both images are already in this repository.
+    - name: amd64-digest
+      type: string
+      description: Digest of the amd64 image
+    - name: arm64-digest
+      type: string
+      description: Digest of the arm64 image
+    - name: digest-file
+      type: string
+      description: >-
+        Also write the index digest to this file in the source workspace, as
+        buildpacks-build does. Empty: write only the result.
+      default: ""
+  workspaces:
+    - name: source
+      description: Where digest-file is written
+      optional: true
+    - name: dockerconfig
+      description: Registry credentials, mounted as config.json
+      optional: true
+  results:
+    - name: digest
+      description: Digest of the index that was pushed
+  steps:
+    - name: index
+      # crane 0.22.1. The :debug tag is the one with a shell.
+      image: gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
+      timeout: 5m
+      computeResources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+      env:
+        - name: DOCKER_CONFIG
+          value: $(workspaces.dockerconfig.path)
+        - name: IMAGE
+          value: $(params.image)
+        - name: AMD64
+          value: $(params.amd64-digest)
+        - name: ARM64
+          value: $(params.arm64-digest)
+        - name: DIGEST_FILE
+          value: $(params.digest-file)
+      script: |
+        #!/busybox/sh
+        set -eu
+        repo="${IMAGE%:*}"
+        is_digest() { printf '%s' "$1" | grep -Eqx 'sha256:[0-9a-f]{64}'; }
+        for digest in "$AMD64" "$ARM64"; do
+          is_digest "$digest" || { echo "not an image digest: '$digest'" >&2; exit 1; }
+        done
+        # Two images of one architecture would leave the other's nodes with nothing to run.
+        check() {
+          config=$(crane config "$repo@$2")
+          arch=$(printf '%s' "$config" | sed -n 's/.*"architecture": *"\([a-z0-9]*\)".*/\1/p')
+          [ "$arch" = "$1" ] || { echo "$repo@$2 is $arch, not $1" >&2; exit 1; }
+        }
+        check amd64 "$AMD64"
+        check arm64 "$ARM64"
+        pushed=$(crane index append -m "$repo@$AMD64" -m "$repo@$ARM64" -t "$IMAGE")
+        digest="${pushed##*@}"
+        is_digest "$digest" || { echo "crane returned no digest: '$pushed'" >&2; exit 1; }
+        printf '%s' "$digest" > "$(results.digest.path)"
+        if [ -n "$DIGEST_FILE" ]; then
+          printf '%s' "$digest" > "$(workspaces.source.path)/$DIGEST_FILE"
+        fi
+        echo "pushed $IMAGE as $digest"
