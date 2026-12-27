@@ -86,3 +86,17 @@ def test_provisioned_dashboard_reads_the_configmap(monkeypatch: pytest.MonkeyPat
     assert calls == [
         ["kubectl", "get", "configmap", "grafana-dashboard-dora-metrics", "-n", "monitoring", "-o", "json"]
     ]
+
+
+def test_time_to_restore_needs_the_recovery_time_rule_not_outage_age() -> None:
+    """#3671: the age of an open outage is not recovery time; only dora:fdrt_hours:avg30d_by_app counts."""
+    assert dora.METRICS["time to restore"] == "dora:fdrt_hours:avg30d_by_app"
+    four = [
+        _panel("DF", 'dora:deployment_frequency:rate30d_by_app{name=~"$app"}'),
+        _panel("LT", 'dora:lead_time_hours:p50_30d_by_app{name=~"$app"}'),
+        _panel("CFR", 'dora:change_failure_rate:ratio30d_by_app{name=~"$app"}'),
+    ]
+    outage_only = {"panels": [*four, _panel("Age", 'dora:outage_age_hours:current_by_app{name=~"$app"}')]}
+    assert dora.missing_metrics(outage_only) == ["time to restore"]
+    recovery = {"panels": [*four, _panel("FDRT", 'dora:fdrt_hours:avg30d_by_app{name=~"$app"}')]}
+    assert dora.missing_metrics(recovery) == []

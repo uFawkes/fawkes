@@ -33,10 +33,57 @@ A cluster whose state follows git, where a broken change shows up at sync time, 
 | # | Task | Effort | Executor | Depends on |
 |---|---|---|---|---|
 | 1 | Item 4: `pod-security.kubernetes.io/warn: restricted` and `audit: restricted` on `fawkes` through GitOps; render test first | S | Claude Code Sonnet (Cluster, staging) | — |
-| 2 | Item 5: `scripts/cluster-inventory.sh` printing versions, nodes, PSA labels, policy engines, leftover PVCs, Argo CD app status; bats test with a stub `kubectl`; doc of its output | M | Claude Code Sonnet | — |
+| 2 | Item 5: `scripts/cluster-inventory.sh` printing versions, nodes, PSA labels, policy engines, leftover PVCs, Argo CD app status; bats test with a stub `kubectl`; doc of its output. **Built** (see Cluster inventory below); the run against `fawkes-dev-aks` is still to paste | M | Claude Code Sonnet | — |
 | 3 | Check whether any of the 20 PVCs outlives its run; if so, fix the prune selection; failing test first | S | Claude Code Sonnet (Cluster, staging) | — |
 | 4 | Owner answers D1 | S | owner | — |
 | 5 | Item 3: root-pod policy in Warn/Audit for `fawkes`, then Deny after a clean week | M | Claude Code Sonnet (Cluster, staging) | 4, 1 |
+
+## Cluster inventory (task 2)
+
+`scripts/cluster-inventory.sh <kube-context>` prints the context first, then six sections. It calls only
+`kubectl config get-contexts`, `kubectl --context <ctx> version` and `kubectl --context <ctx> get`, and reads no
+Secret. A section it cannot read prints `cannot read <section>: <first error line>`, the others still print, and the
+exit is 1; an unknown context exits 2 before any cluster call.
+
+- **policy engines:** every ValidatingAdmissionPolicy, then any Deployment named like Kyverno or Gatekeeper (their
+  own CRDs may not exist, so they are found by name).
+- **leftover pvcs:** every PVC with its first owner's kind; one with no owner outlives whatever made it (task 3).
+
+Test: `tests/bats/unit/test_cluster_inventory.bats` (7 cases, all failing before the script existed). Sample output,
+**from the bats stub, not a cluster**; the real run against `fawkes-dev-aks` (criterion 4) is still to paste:
+
+```text
+context: fawkes-dev-aks
+
+== versions ==
+Client Version: v1.34.1
+Server Version: v1.33.3
+
+== nodes ==
+NAME   VERSION   OS-IMAGE   ARCH
+aks-system-1   v1.33.3   Ubuntu 22.04   amd64
+
+== pod security labels ==
+NAME   ENFORCE   WARN   AUDIT
+fawkes   <none>   restricted   restricted
+staging   restricted   <none>   <none>
+
+== policy engines ==
+NAME
+github-listener-pipelineruns
+NAMESPACE   NAME
+kyverno   kyverno-admission-controller
+
+== leftover pvcs ==
+NAMESPACE   NAME   STATUS   OWNER   CREATED
+fawkes   pvc-0a1b   Bound   <none>   2026-12-01T00:00:00Z
+
+== argo cd applications ==
+NAME   SYNC   HEALTH
+python-fawkes-path-staging   Synced   Healthy
+
+every section read
+```
 
 ## Acceptance criteria
 

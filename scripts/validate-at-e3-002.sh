@@ -42,16 +42,48 @@ log_warning() {
   echo -e "${YELLOW}[WARNING]${NC} $1"
 }
 
+# ((x++)) returns 1 when x was 0, which set -e takes as a failure and ends the script on the first check.
 check_pass() {
-  ((CHECKS_PASSED++))
-  ((CHECKS_TOTAL++))
+  CHECKS_PASSED=$((CHECKS_PASSED + 1))
+  CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
   log_info "✓ $1"
 }
 
 check_fail() {
-  ((CHECKS_FAILED++))
-  ((CHECKS_TOTAL++))
+  CHECKS_FAILED=$((CHECKS_FAILED + 1))
+  CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
   log_error "✗ $1"
+}
+
+# The images have no curl (#2965), so each call runs the image's own Python in the pod. It sends the
+# token the pod holds in SPACE_METRICS_TOKEN (writes only), so the token is never printed and never an
+# argument. Output: the HTTP status on the first line (000 when nothing answered), then the body.
+# shellcheck disable=SC2016
+POD_HTTP_PY='
+import os, sys, urllib.error, urllib.request
+method, path = sys.argv[1], sys.argv[2]
+data = sys.argv[3].encode() if len(sys.argv) > 3 else None
+req = urllib.request.Request("http://localhost:8000" + path, data=data, method=method)
+if data is not None:
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Authorization", "Bearer " + os.environ.get("SPACE_METRICS_TOKEN", ""))
+try:
+    with urllib.request.urlopen(req, timeout=10) as r:
+        print(r.status)
+        print(r.read().decode(errors="replace"))
+except urllib.error.HTTPError as e:
+    print(e.code)
+    print(e.read().decode(errors="replace"))
+except Exception:
+    print("000")
+'
+
+pod_http() { # <pod> <method> <path> [json body] -> status line, then body
+  kubectl exec -n "$NAMESPACE" "$1" -- python -c "$POD_HTTP_PY" "${@:2}" 2> /dev/null || echo 000
+}
+
+pod_ok() { # <pod> <path>: the route answers 2xx
+  [[ "$(pod_http "$1" GET "$2" | head -n 1)" == 2?? ]]
 }
 
 # Validation functions
@@ -113,21 +145,21 @@ validate_api_endpoints() {
   fi
 
   # Test health endpoint
-  if kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s -f http://localhost:8000/health &> /dev/null; then
+  if pod_ok "$POD_NAME" /health; then
     check_pass "Health endpoint responding"
   else
     check_fail "Health endpoint not responding"
   fi
 
   # Test metrics endpoint
-  if kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s http://localhost:8000/metrics | grep -q "space_devex_health_score"; then
+  if grep -q "space_devex_health_score" <<< "$(pod_http "$POD_NAME" GET /metrics)"; then
     check_pass "Prometheus metrics endpoint working"
   else
     check_fail "Prometheus metrics endpoint not working"
   fi
 
   # Test SPACE metrics endpoint
-  if kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s -f http://localhost:8000/api/v1/metrics/space &> /dev/null; then
+  if pod_ok "$POD_NAME" /api/v1/metrics/space; then
     check_pass "SPACE metrics API endpoint responding"
   else
     check_fail "SPACE metrics API endpoint not responding"
@@ -148,7 +180,7 @@ validate_space_dimensions() {
   dimensions=("satisfaction" "performance" "activity" "communication" "efficiency")
 
   for dimension in "${dimensions[@]}"; do
-    if kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s -f "http://localhost:8000/api/v1/metrics/space/$dimension" &> /dev/null; then
+    if pod_ok "$POD_NAME" "/api/v1/metrics/space/$dimension"; then
       check_pass "Dimension '$dimension' endpoint working"
     else
       check_fail "Dimension '$dimension' endpoint not working"
@@ -166,16 +198,11 @@ validate_survey_integration() {
     return 1
   fi
 
-  # Test pulse survey endpoint
-  # The pod expands its own token, so it never leaves the pod.
-  # shellcheck disable=SC2016
-  PULSE_RESPONSE=$(kubectl exec -n "$NAMESPACE" "$POD_NAME" -- sh -c 'curl -s -X POST \
-    -H "Authorization: Bearer $SPACE_METRICS_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d "$1" http://localhost:8000/api/v1/surveys/pulse/submit' \
-    sh '{"valuable_work_percentage":70.0,"flow_state_days":3.0,"cognitive_load":3.0}')
+  # Test pulse survey endpoint (the pod sends its own token)
+  PULSE_RESPONSE=$(pod_http "$POD_NAME" POST /api/v1/surveys/pulse/submit \
+    '{"valuable_work_percentage":70.0,"flow_state_days":3.0,"cognitive_load":3.0}')
 
-  if echo "$PULSE_RESPONSE" | grep -q "success"; then
+  if grep -q "success" <<< "$PULSE_RESPONSE"; then
     check_pass "Pulse survey submission working"
   else
     check_fail "Pulse survey submission not working"
@@ -192,16 +219,11 @@ validate_friction_logging() {
     return 1
   fi
 
-  # Test friction logging endpoint
-  # The pod expands its own token, so it never leaves the pod.
-  # shellcheck disable=SC2016
-  FRICTION_RESPONSE=$(kubectl exec -n "$NAMESPACE" "$POD_NAME" -- sh -c 'curl -s -X POST \
-    -H "Authorization: Bearer $SPACE_METRICS_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d "$1" http://localhost:8000/api/v1/friction/log' \
-    sh '{"title":"Test friction","description":"Test description","severity":"low"}')
+  # Test friction logging endpoint (the pod sends its own token)
+  FRICTION_RESPONSE=$(pod_http "$POD_NAME" POST /api/v1/friction/log \
+    '{"title":"Test friction","description":"Test description","severity":"low"}')
 
-  if echo "$FRICTION_RESPONSE" | grep -q "success"; then
+  if grep -q "success" <<< "$FRICTION_RESPONSE"; then
     check_pass "Friction logging working"
   else
     check_fail "Friction logging not working"
@@ -222,7 +244,7 @@ validate_prometheus_integration() {
   POD_NAME=$(kubectl get pods -n "$NAMESPACE" -l app=space-metrics --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2> /dev/null)
 
   if [[ -n "$POD_NAME" ]]; then
-    METRICS=$(kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s http://localhost:8000/metrics)
+    METRICS=$(pod_http "$POD_NAME" GET /metrics)
 
     # Check for key SPACE metrics
     metrics_to_check=(
@@ -235,7 +257,7 @@ validate_prometheus_integration() {
     )
 
     for metric in "${metrics_to_check[@]}"; do
-      if echo "$METRICS" | grep -q "$metric"; then
+      if grep -q "$metric" <<< "$METRICS"; then
         check_pass "Metric '$metric' exposed"
       else
         check_fail "Metric '$metric' not found"
@@ -261,10 +283,10 @@ validate_privacy_compliance() {
 
   if [[ -n "$POD_NAME" ]]; then
     # Query metrics and ensure no individual identifiers
-    METRICS_RESPONSE=$(kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s http://localhost:8000/api/v1/metrics/space)
+    METRICS_RESPONSE=$(pod_http "$POD_NAME" GET /api/v1/metrics/space)
 
     # Check that response doesn't contain individual user IDs or names
-    if ! echo "$METRICS_RESPONSE" | grep -qiE "(user_id|username|email|developer_name)"; then
+    if ! grep -qiE "(user_id|username|email|developer_name)" <<< "$METRICS_RESPONSE"; then
       check_pass "No individual identifiers in API response"
     else
       check_fail "Individual identifiers found in API response"
@@ -289,7 +311,7 @@ validate_database_connection() {
     # Check pod logs for database connection errors
     LOGS=$(kubectl logs -n "$NAMESPACE" "$POD_NAME" --tail=50 2> /dev/null)
 
-    if ! echo "$LOGS" | grep -qi "database.*error\|connection.*failed"; then
+    if ! grep -qi "database.*error\|connection.*failed" <<< "$LOGS"; then
       check_pass "No database connection errors in logs"
     else
       check_fail "Database connection errors found in logs"
@@ -339,11 +361,11 @@ validate_cognitive_load_tool() {
   fi
 
   # Test NASA-TLX assessment endpoint
-  if kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s -f http://localhost:8000/api/v1/assessment/nasa-tlx &> /dev/null; then
+  if pod_ok "$POD_NAME" /api/v1/assessment/nasa-tlx; then
     check_pass "NASA-TLX assessment endpoint accessible"
   else
     # Try alternative endpoint structure
-    if kubectl exec -n "$NAMESPACE" "$POD_NAME" -- curl -s -f http://localhost:8000/health &> /dev/null; then
+    if pod_ok "$POD_NAME" /health; then
       check_pass "DevEx Survey Automation service healthy (NASA-TLX integrated)"
     else
       check_fail "NASA-TLX assessment endpoint not accessible"

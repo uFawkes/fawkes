@@ -36,18 +36,18 @@ Once running, visit:
 
 ## Deployment
 
-This service is deployed via GitOps using ArgoCD. Push to main branch to trigger deployment.
+This service is deployed via GitOps using Argo CD. Push to the main branch to trigger deployment.
+Argo CD runs it as two apps, one per environment: `${{ (values.repoUrl | parseRepoUrl).repo }}-staging` and
+`${{ (values.repoUrl | parseRepoUrl).repo }}-prod`.
 
 ```bash
 # Check deployment status
-argocd app get ${{ values.name }}
-
-# Manual sync
-argocd app sync ${{ values.name }}
+argocd app get ${{ (values.repoUrl | parseRepoUrl).repo }}-staging
+argocd app get ${{ (values.repoUrl | parseRepoUrl).repo }}-prod
 ```
 
 ## Monitoring
 
-- Metrics: https://grafana.fawkes.idp/d/${{ values.name }}
-- Logs: https://grafana.fawkes.idp/explore?ds=loki
-- Traces: https://grafana.fawkes.idp/explore?ds=tempo
+- Metrics: the `${{ values.name }}` dashboard in your platform's Grafana
+- Logs: Grafana's Explore view, with the Loki data source
+- Traces: Grafana's Explore view, with the Tempo data source

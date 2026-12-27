@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from hypothesis import example, given
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 _path = Path(__file__).resolve().parents[2] / "charts" / "score-transformer" / "generator.py"
@@ -36,6 +36,7 @@ def _gen(name, env, team=None, replicas=None):
     return g
 
 
+@settings(deadline=None)  # time per example varies with the machine; the assertions are what matter (#3808)
 @given(name=label, env=envs, team=st.one_of(st.none(), label))
 def test_namespace_is_never_the_kubernetes_default(name, env, team):
     """A workload lands in its environment's golden-path namespace, never 'default', with or without a team."""
@@ -44,6 +45,7 @@ def test_namespace_is_never_the_kubernetes_default(name, env, team):
     assert ns == env
 
 
+@settings(deadline=None)  # time per example varies with the machine; the assertions are what matter (#3808)
 @given(name=label, env=envs, team=st.one_of(st.none(), label), replicas=st.one_of(st.none(), st.integers(1, 50)))
 @example(name="no", env="staging", team="yes", replicas=None)  # YAML 1.1 reads bare no/yes as booleans
 def test_deployment_renders_valid_yaml_matching_the_spec(name, env, team, replicas):
@@ -57,6 +59,7 @@ def test_deployment_renders_valid_yaml_matching_the_spec(name, env, team, replic
     assert doc["metadata"]["labels"]["managed-by"] == "score"
 
 
+@settings(deadline=None)  # time per example varies with the machine; the assertions are what matter (#3808)
 @given(name=label, env=envs)
 def test_ingress_host_has_no_unreplaced_environment_placeholder(name, env):
     """${ENVIRONMENT} in a route host is always substituted."""

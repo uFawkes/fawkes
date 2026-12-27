@@ -183,7 +183,7 @@ The CI/CD pipeline includes:
 
 ## Getting Help
 
-- Check the [Fawkes documentation](https://backstage.fawkes.idp/docs)
+- Check the Fawkes documentation in your platform's Backstage
 - Ask in the team Slack channel
 - Create an issue in the repository
 - Contact the platform team
