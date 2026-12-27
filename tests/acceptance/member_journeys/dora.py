@@ -3,7 +3,8 @@
 Grafana's own API needs a Grafana sign-in (#3052), so the dashboard is read as Grafana loads it: from the
 ConfigMap its dashboard sidecar provisions (platform/apps/grafana-dashboards). The values come from the DORA plane
 (scripts/validate-golden-path-dora.sh), which the nightly verification already runs, so the journey and the plane
-judge a service the same way.
+judge a service the same way. A new deployment is counted when the service's staging sync count, read from the
+same recording rule its deployment frequency comes from, rises after the journey's own commit reaches staging.
 """
 
 from __future__ import annotations
@@ -11,10 +12,18 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
+import urllib.parse
+from collections.abc import Callable
 from pathlib import Path
+
+import journey_delivery
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIGMAP = ("monitoring", "grafana-dashboard-dora-metrics", "dora-metrics.json")
+PROMETHEUS = "/api/v1/namespaces/monitoring/services/prometheus-prometheus:9090/proxy/api/v1/query"
+# Successful syncs in 30 days: dora:deployment_frequency:rate30d_by_app is this summed per app, over 30.
+SYNCS = 'sum(dora:argocd_syncs:increase30d{{name="{app}",phase="Succeeded"}})'
 # The four DORA metrics and the per-service recording rule (ADR-038) each one's panel must query.
 METRICS = {
     "deployment frequency": "dora:deployment_frequency:rate30d_by_app",
@@ -81,3 +90,24 @@ def dora_plane(service: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", str(script), "--service", service], capture_output=True, text=True, cwd=ROOT, env=env, check=False
     )
+
+
+def staging_sync_count(service: str) -> float:
+    """Successful syncs of <service>-staging in 30 days, as the recording rules see them; 0 before the first."""
+    query = urllib.parse.quote(SYNCS.format(app=f"{service}-staging"), safe="")
+    out = subprocess.run(
+        ["kubectl", "get", "--raw", f"{PROMETHEUS}?query={query}"], capture_output=True, text=True, check=True
+    ).stdout
+    result = json.loads(out)["data"]["result"]
+    return float(result[0]["value"][1]) if result else 0.0
+
+
+def count_rises(
+    count: Callable[[], float],
+    before: float,
+    timeout: float,
+    interval: float,
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
+    """True once count() is above before; False after timeout seconds (the rules run every 3 minutes)."""
+    return journey_delivery.wait_for(lambda: count() > before, timeout, interval, sleep)

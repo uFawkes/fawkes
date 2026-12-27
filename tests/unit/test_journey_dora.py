@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "tests" / "acceptance" / "member_journeys" / "dora.py"
+sys.path.insert(0, str(MODULE.parent))  # dora.py reuses journey_delivery's wait
 _spec = importlib.util.spec_from_file_location("dora", MODULE)
 assert _spec is not None and _spec.loader is not None
 dora = importlib.util.module_from_spec(_spec)
@@ -100,3 +102,54 @@ def test_time_to_restore_needs_the_recovery_time_rule_not_outage_age() -> None:
     assert dora.missing_metrics(outage_only) == ["time to restore"]
     recovery = {"panels": [*four, _panel("FDRT", 'dora:fdrt_hours:avg30d_by_app{name=~"$app"}')]}
     assert dora.missing_metrics(recovery) == []
+
+
+def _prometheus(value: str | None) -> str:
+    result = [] if value is None else [{"metric": {}, "value": [1798400000, value]}]
+    return json.dumps({"status": "success", "data": {"result": result}})
+
+
+def test_staging_sync_count_queries_the_services_staging_syncs(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    def fake_run(cmd: list[str], **kwargs: object) -> object:
+        calls.append(cmd)
+        return type("R", (), {"stdout": _prometheus("7.5")})()
+
+    monkeypatch.setattr(dora.subprocess, "run", fake_run)
+    assert dora.staging_sync_count("journey-svc") == 7.5
+    (cmd,) = calls
+    assert cmd[:3] == ["kubectl", "get", "--raw"]
+    path = cmd[3]
+    assert path.startswith(
+        "/api/v1/namespaces/monitoring/services/prometheus-prometheus:9090/proxy/api/v1/query?query="
+    )
+    query = urllib.parse.unquote(path.split("query=", 1)[1])
+    assert query == 'sum(dora:argocd_syncs:increase30d{name="journey-svc-staging",phase="Succeeded"})'
+
+
+def test_no_staging_syncs_yet_counts_as_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dora.subprocess, "run", lambda cmd, **kw: type("R", (), {"stdout": _prometheus(None)})())
+    assert dora.staging_sync_count("journey-svc") == 0.0
+
+
+def test_count_rises_once_the_rules_see_the_new_sync() -> None:
+    counts = iter([3.0, 3.0, 4.0])
+    sleeps: list[float] = []
+    assert dora.count_rises(lambda: next(counts), 3.0, timeout=600, interval=60, sleep=sleeps.append)
+    assert sleeps == [60, 60]
+
+
+def test_a_count_that_never_rises_fails_in_bounded_time() -> None:
+    import time
+
+    reads = []
+
+    def flat() -> float:
+        reads.append(1)
+        return 3.0
+
+    start = time.monotonic()
+    assert not dora.count_rises(flat, 3.0, timeout=0.2, interval=0.05)
+    assert time.monotonic() - start < 1
+    assert 1 <= len(reads) <= 6
