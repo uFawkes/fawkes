@@ -11,7 +11,7 @@
 | Track | `duet`. No cluster access needed: design document (Goal 1). |
 | Planned by | Claude Code, Opus 5.5: decomposition, drafting, format check and approval recommendation |
 | ready-for-factory | **yes**: D1 and D2 answered on #3076 (2026-12-18) |
-| ready-for-build | **yes** for #3077: ADR-045 accepted 2026-12-24, field table decided 2026-12-26; verified by `tests/unit/test_validate_config.py`. #3078 first slice: `scripts/render-config.py` writes the Tekton webhook Ingress host and issuer and `platform-endpoints` from the repo-root `fawkes.config.yaml` (moved there per ADR-045, owner 2026-12-27), verified by `tests/unit/test_render_config.py` (zero-line diff for this deployment). #3080 and #3081 follow it |
+| ready-for-build | **yes** for #3077: ADR-045 accepted 2026-12-24, field table decided 2026-12-26; verified by `tests/unit/test_validate_config.py`. #3078 first slice: `scripts/render-config.py` writes the Tekton webhook Ingress host and issuer and `platform-endpoints` from the repo-root `fawkes.config.yaml` (moved there per ADR-045, owner 2026-12-27), verified by `tests/unit/test_render_config.py` (zero-line diff for this deployment). #3078 second slice: the same Ingress's source allowlist is rendered from `gitHost.kind` (owner, 2026-12-27). #3080 and #3081 follow it |
 | Sign-off | @paruff: ADR-045 accepted 2026-12-24 |
 
 ## Objective

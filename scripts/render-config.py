@@ -2,7 +2,8 @@
 """Write this deployment's values from fawkes.config.yaml into the manifests that hold them (#3078, ADR-045).
 
 First slice: the Tekton webhook Ingress (host hooks.<domain.base> and issuer domain.tlsIssuer) and the
-platform-endpoints ConfigMap that points Backstage at it. Only the lines below are rewritten; each must match
+platform-endpoints ConfigMap that points Backstage at it. Second slice: that Ingress's source allowlist, the
+webhook ranges of gitHost.kind. Only the lines below are rewritten; each must match
 exactly once, so a manifest that drifts from them stops the render. The config is checked first with
 scripts/validate-config.py and an invalid one writes nothing. A second run changes nothing.
 
@@ -20,6 +21,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = "hooks.{base}"
+# Webhook source ranges per gitHost.kind, for the Ingress allowlist. GitHub's come from `gh api meta --jq .hooks`;
+# refresh them here, then render, if deliveries start returning 403. The HMAC check still authenticates each push.
+WEBHOOK_RANGES = {
+    "github": "9.234.106.48/28,9.234.98.160/28,9.234.98.176/28,192.30.252.0/22,185.199.108.0/22,140.82.112.0/20,"
+    "143.55.64.0/20,2a0a:a440::/29,2606:50c0::/32",
+}
 # file -> (pattern, value); groups 1 and 2 are kept and the text between them becomes the rendered value.
 TARGETS: dict[str, list[tuple[str, str]]] = {
     "platform/apps/backstage/platform-endpoints.yaml": [
@@ -28,6 +35,7 @@ TARGETS: dict[str, list[tuple[str, str]]] = {
     "platform/apps/tekton/eventlistener-github-skeleton.yaml": [
         (r"^(# https://)[^/\s]+(/tekton-webhook \(#3055, )", HOOKS),
         (r"^(    cert-manager\.io/cluster-issuer: )\S+()$", "{issuer}"),
+        (r'^(    nginx\.ingress\.kubernetes\.io/whitelist-source-range: ")[^"\n]*(")$', "{ranges}"),
         (r"^(  tls:\n    - hosts:\n        - )\S+()$", HOOKS),
         (r"^(    - host: )\S+()$", HOOKS),
     ],
@@ -54,8 +62,13 @@ def main() -> int:
     if check.returncode != 0:
         print(f"render-config: {args.config} is not valid; nothing rendered", file=sys.stderr)
         return check.returncode
-    domain = yaml.safe_load(args.config.read_text())["domain"]
-    values = {"base": domain["base"], "issuer": domain["tlsIssuer"]}
+    config = yaml.safe_load(args.config.read_text())
+    domain = config["domain"]
+    values = {
+        "base": domain["base"],
+        "issuer": domain["tlsIssuer"],
+        "ranges": WEBHOOK_RANGES[config["gitHost"]["kind"]],
+    }
     try:
         rendered = {rel: render((args.root / rel).read_text(), rules, values, rel) for rel, rules in TARGETS.items()}
     except (OSError, ValueError) as err:

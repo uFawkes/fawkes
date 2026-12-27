@@ -526,8 +526,8 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    # GitHub's webhook ranges (`gh api meta --jq .hooks`); refresh if
-    # deliveries start returning 403. Any GitHub user can send from these, so
+    # GitHub's webhook ranges, rendered from scripts/render-config.py (gitHost.kind);
+    # refresh them there if deliveries start returning 403. Any GitHub user can send from these, so
     # the HMAC check is still what authenticates.
     nginx.ingress.kubernetes.io/whitelist-source-range: "9.234.106.48/28,9.234.98.160/28,9.234.98.176/28,192.30.252.0/22,185.199.108.0/22,140.82.112.0/20,143.55.64.0/20,2a0a:a440::/29,2606:50c0::/32"
     # Per source address, per controller replica.

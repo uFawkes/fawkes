@@ -2,10 +2,12 @@
 
 First slice: the platform-endpoints ConfigMap and the Tekton webhook Ingress. This deployment's config renders
 both files byte for byte as committed; another domain changes only its host lines; an invalid config writes
-nothing. The renderer validates with check-jsonschema first; without it these tests skip.
+nothing. Second slice: the webhook Ingress allowlist comes from gitHost.kind. The renderer validates with check-jsonschema first; without it these tests skip.
 Plan: docs/ai-sdlc/deployment-config/plan.md.
 """
 
+import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -107,3 +109,33 @@ def test_an_invalid_config_renders_nothing(tmp_path: Path) -> None:
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "$.domain.base" in proc.stdout
     assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
+
+
+ALLOW = '    nginx.ingress.kubernetes.io/whitelist-source-range: "'
+
+
+def test_the_webhook_allowlist_comes_from_the_git_host_kind(tmp_path: Path) -> None:
+    """A drifted allowlist is put back to the ranges for gitHost.kind, and nothing else changes (#3078)."""
+    committed = next(line for line in (ROOT / TEKTON).read_text().splitlines() if line.startswith(ALLOW))
+    out = tmp_path / "out"
+    for rel in (ENDPOINTS, TEKTON):
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, out / rel)
+    drifted = (out / TEKTON).read_text().replace(committed, ALLOW + '0.0.0.0/0"')
+    (out / TEKTON).write_text(drifted)
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), str(CONFIG), "--root", str(out)], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
+
+
+def test_every_git_host_kind_the_schema_accepts_has_ranges() -> None:
+    """When #3079 adds a kind to the schema, the renderer must know its webhook ranges too."""
+    schema = json.loads((ROOT / "schemas" / "fawkes-config.v1alpha1.schema.json").read_text())
+    kinds = schema["properties"]["gitHost"]["properties"]["kind"]["enum"]
+    spec = importlib.util.spec_from_file_location("render_config", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert sorted(module.WEBHOOK_RANGES) == sorted(kinds)
