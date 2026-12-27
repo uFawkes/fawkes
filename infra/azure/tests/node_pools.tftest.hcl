@@ -279,3 +279,39 @@ run "dropping_the_legacy_system_pool_without_its_replacement_is_refused" {
 
   expect_failures = [var.legacy_system_pool_enabled]
 }
+
+# Step 5 of #3506 (docs/ai-sdlc/aks-arm64/plan.md): one arm64 node beside the amd64 pools, for
+# services whose images support both architectures.
+run "arm64_pool_is_off_when_the_count_is_zero" {
+  command = plan
+
+  variables {
+    arm64_node_pool_count = 0
+  }
+
+  assert {
+    condition     = !contains(keys(local.agent_pools), "arm64")
+    error_message = "other clusters must not grow an arm64 pool unless they opt in"
+  }
+}
+
+run "arm64_pool_is_one_tainted_node_on_the_dev_cluster" {
+  command = plan
+
+  assert {
+    condition = (local.agent_pools.arm64.vm_size == "Standard_D4ps_v6" &&
+      local.agent_pools.arm64.mode == "User" &&
+    local.agent_pools.arm64.count_of == 1)
+    error_message = "fawkes-dev.auto.tfvars asks for one arm64 user node"
+  }
+  # A golden-path build on this node would publish an arm64-only image, which amd64 nodes cannot run.
+  assert {
+    condition     = contains(local.agent_pools.arm64.node_taints, "fawkes.io/arch=arm64:NoSchedule")
+    error_message = "only workloads that tolerate arm64 may land there"
+  }
+  assert {
+    condition = (local.agent_pools.arm64.max_pods == var.node_max_pods &&
+    !contains(keys(local.agent_pools.arm64), "zones"))
+    error_message = "max_pods and (no) zones must match the other pools"
+  }
+}
