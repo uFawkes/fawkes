@@ -90,6 +90,15 @@ spec:
         repoVisibility: public
         repoUrl: github.com?owner=${{ (parameters.repoUrl | parseRepoUrl).owner }}&repo=${{ (parameters.repoUrl | parseRepoUrl).repo }}-gitops
         sourcePath: ./gitops
+        # Production needs an approver (#3053): the skeleton's CODEOWNERS gives overlays/prod/ to the approvers
+        # team, and the default branch needs a code owner's review but no other approval, so the pipeline's
+        # staging bump merges unreviewed and its prod PR waits. A code owner's approval counts only with write
+        # access; publish:github logs and skips a grant it cannot make, so check the team's access after a run.
+        requireCodeOwnerReviews: true
+        requiredApprovingReviewCount: 0
+        collaborators:
+          - team: approvers
+            access: push
 
     # Onboarding: a PR adding platform/apps/golden-paths/<repo>/config.yaml, from which the
     # golden-paths ApplicationSet deploys the gitops repo. A person reviews and merges it (#2599).

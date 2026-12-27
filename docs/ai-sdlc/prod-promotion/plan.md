@@ -31,7 +31,7 @@ Still open, read from `main` and GitHub: the promote step in `platform/apps/tekt
 | 1 | Promote step: staging bump merges as today but without `--admin`; the prod bump opens a PR and stops. Failing unit test over the rendered task first (built: `tests/unit/test_promote_opens_production_pr.py`) | M | Claude Code Sonnet (Cluster, staging) | — |
 | 2 | Owner adds CODEOWNERS (`@uFawkes/approvers` on `overlays/prod/`) and a ruleset with no bypass actors on each `-gitops` repo; the agent drafts the files and the exact settings | S | owner | — |
 | 3 | DORA: production deployment events labelled by environment; promtool cases first | M | Claude Code Sonnet | — |
-| 4 | Golden-path templates scaffold both environments and the CODEOWNERS file | M | Claude Code Sonnet | 1, 2 |
+| 4 | Golden-path templates scaffold both environments and the CODEOWNERS file. Python built: the gitops skeleton's `.github/CODEOWNERS` gives `/overlays/prod/` to `@<owner>/approvers`; `publish-gitops` sets `requireCodeOwnerReviews: true`, `requiredApprovingReviewCount: 0` and push access for the team (`tests/unit/test_python_template_creates_gitops_repo.py`). Java and Node.js follow | M | Claude Code Sonnet | 1, 2 |
 | 5 | Live walk-through: a developer's prod PR is blocked, then an approver merges it | S | Claude Code Sonnet (Cluster, staging) with owner | 1, 2 |
 
 ## Acceptance criteria

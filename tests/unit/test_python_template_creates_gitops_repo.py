@@ -99,3 +99,24 @@ def test_promote_step_can_bump_the_image_in_base_deployment():
 
 def test_pull_secret_is_set_by_the_overlays_not_the_base():
     assert "imagePullSecrets" not in (SKELETON / "base" / "deployment.yaml").read_text()
+
+
+# Production needs an approver (#3053, task 4 of docs/ai-sdlc/prod-promotion/plan.md). The pipeline's staging bump
+# (base/deployment.yaml) merges with no review; its prod PR (overlays/prod/) waits for the owner org's approvers.
+def test_gitops_repo_requires_a_code_owner_only_for_production():
+    publish = _step("publish-gitops")["input"]
+    assert publish["requireCodeOwnerReviews"] is True
+    assert publish["requiredApprovingReviewCount"] == 0
+    assert publish.get("protectDefaultBranch", True) is True
+    # A code owner's approval counts only with write access, so the template grants it to the team.
+    assert {"team": "approvers", "access": "push"} in publish["collaborators"]
+
+
+def test_codeowners_gives_only_overlays_prod_to_the_approvers_team(tmp_path):
+    _render(tmp_path)
+    rules = [
+        line.split()
+        for line in (tmp_path / ".github" / "CODEOWNERS").read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert rules == [["/overlays/prod/", "@paruff/approvers"]]
