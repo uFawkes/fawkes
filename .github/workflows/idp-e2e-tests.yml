@@ -3,9 +3,23 @@ name: IDP E2E Tests
 on:
   push:
     branches: [main]
+    # The same list as pull_request below (#3770). The daily schedule still runs
+    # everything, so a fault outside the list shows within a day.
+    paths:
+      - "services/mcp-k8s-server/**"
+      - "services/friction-bot/**"
+      - "platform/apps/storage/**"
+      - "platform/apps-deferred/friction-bot/**"
+      - "infra/kubernetes/**"
+      - "tests/smoke/**"
+      - "tests/conftest.py"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".github/workflows/idp-e2e-tests.yml"
   pull_request:
-    # Only what this job builds, applies or runs (#2397). Add a path here when
-    # the job starts using it. Every push to main still runs.
+    # Only what this job builds, applies or runs (#2397). Add a path here, and in
+    # push above, when the job starts using it. tests/unit/test_idp_e2e_paths.py
+    # fails if a step reads a path that isn't listed.
     paths:
       - "services/mcp-k8s-server/**"
       - "services/friction-bot/**"
