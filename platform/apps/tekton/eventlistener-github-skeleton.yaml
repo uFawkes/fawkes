@@ -746,6 +746,30 @@ spec:
             value: $(tt.params.gitops-repo)
           - name: app-repo
             value: $(tt.params.app-repo)
+          # One image for amd64 and arm64 (#3506). A push then needs a node of each, so a cluster
+          # with one architecture must drop this and taskRunSpecs.
+          - name: multi-arch
+            value: "true"
+        # The only override the admission policy allows: each build on its own architecture.
+        taskRunSpecs:
+          - pipelineTaskName: build-amd64
+            podTemplate:
+              nodeSelector:
+                kubernetes.io/arch: amd64
+              tolerations:
+                - key: fawkes.io/arch
+                  operator: Equal
+                  value: amd64
+                  effect: NoSchedule
+          - pipelineTaskName: build-arm64
+            podTemplate:
+              nodeSelector:
+                kubernetes.io/arch: arm64
+              tolerations:
+                - key: fawkes.io/arch
+                  operator: Equal
+                  value: arm64
+                  effect: NoSchedule
         pipelineRef:
           name: python-fawkes-path-pipeline
         taskRunTemplate:
@@ -812,6 +836,30 @@ spec:
             value: $(tt.params.app-repo)
           - name: language
             value: $(tt.params.language)
+          # One image for amd64 and arm64 (#3506). A push then needs a node of each, so a cluster
+          # with one architecture must drop this and taskRunSpecs.
+          - name: multi-arch
+            value: "true"
+        # The only override the admission policy allows: each build on its own architecture.
+        taskRunSpecs:
+          - pipelineTaskName: build-amd64
+            podTemplate:
+              nodeSelector:
+                kubernetes.io/arch: amd64
+              tolerations:
+                - key: fawkes.io/arch
+                  operator: Equal
+                  value: amd64
+                  effect: NoSchedule
+          - pipelineTaskName: build-arm64
+            podTemplate:
+              nodeSelector:
+                kubernetes.io/arch: arm64
+              tolerations:
+                - key: fawkes.io/arch
+                  operator: Equal
+                  value: arm64
+                  effect: NoSchedule
         pipelineRef:
           name: python-fawkes-path-pipeline
         taskRunTemplate:

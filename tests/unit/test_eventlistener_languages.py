@@ -93,7 +93,14 @@ def test_the_scaffolded_trigger_leaves_the_nodejs_repo_to_its_own_trigger():
 
 
 @pytest.mark.parametrize(
-    "template", ["github-push-template", "github-push-java-template", "github-push-nodejs-template"]
+    "template",
+    [
+        "github-push-template",
+        "github-push-java-template",
+        "github-push-nodejs-template",
+        "github-push-scaffolded-template",
+        "github-push-scaffolded-language-template",
+    ],
 )
 def test_golden_path_pushes_build_for_both_architectures(template):
     run = _doc("TriggerTemplate", template)["spec"]["resourcetemplates"][0]

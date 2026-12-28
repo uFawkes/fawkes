@@ -49,7 +49,7 @@ Each PR is one step, under 400 lines, and edits this file's row.
 | 3b | Add the `multi-arch` parameter and both builds to the pipeline, off by default. | Failing tests first; a hand-started Node.js run publishes both platforms on AKS |
 | 3c | Turn it on for Node.js: the parameter and the placement in its trigger template. Needs 3a and 3b merged. A cluster that runs this trigger needs a node of each architecture. | `tests/unit/test_eventlistener_languages.py`; a server-side dry run on AKS admits the run; after the merge, a push to the Node.js repo publishes both platforms on AKS |
 | 4 | Turn it on for Python and Java. Merge after 3c has published both platforms. | `tests/unit/test_eventlistener_languages.py`; a server-side dry run on AKS admits both runs; after the merge, `golden-path-verification` green for all three languages |
-| 5 | Do the same in the three skeleton pipelines under `templates/`, off by default. | Skeleton tests; one scaffolded service builds |
+| 5 | Turn it on for scaffolded services: their two trigger templates. The skeleton pipelines under `templates/` are not changed, because no trigger starts them (owner decision, 2026-12-28). Merge after 4. | `tests/unit/test_eventlistener_languages.py`; a server-side dry run on AKS admits both runs; after the merge, a push to one scaffolded service publishes both platforms |
 | 6 | Remove the amd64 pins from the three GitOps repos and the Python template. | Staging **and production** both run a two-platform tag; one service runs on both architectures |
 
 **Do not remove a pin before production has a two-platform tag.** Production pins its own image tag in `overlays/prod`
