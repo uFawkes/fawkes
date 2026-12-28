@@ -15,7 +15,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-FORMS = ["python-service", "java-service", "nodejs-service"]
+# java-service names end in -java-fawkes-path (#3804); test_java_template_opens_golden_path_pr.py checks its rule.
+FORMS = ["python-service", "nodejs-service"]
 
 
 def _trigger_pattern() -> str:
