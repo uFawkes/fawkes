@@ -36,6 +36,7 @@ A design note and an ADR, Accepted by the owner, that say what `fawkes.config.ya
 | 3 | Worked example: this deployment (GitHub + Azure) as `fawkes.config.yaml`, one row per hardcoded item above with the key that supplies it | S | Claude Sonnet (Duet) | 2 |
 | 4 | ADR in `docs/adr/` with the `adr-writer` skill, status Proposed until the owner accepts | S | Claude Sonnet (Duet) | 2 |
 | 5 | Comment on #3077 to #3081 naming the ADR decision each depends on | S | Claude Haiku (Duet) | 4 |
+| 6 | #3081: example configs in `examples/` (GitHub + Azure, GitHub + AWS, GitHub + self-hosted), each stating what is verified, and the how-to `docs/how-to/configure-a-deployment.md`; GitLab waits for #3079 | S | Claude Opus (Duet) | #3078 |
 
 ## Acceptance criteria
 
@@ -46,6 +47,8 @@ A design note and an ADR, Accepted by the owner, that say what `fawkes.config.ya
 ## Verification Strategy
 
 Docs only: `mkdocs build --strict` passes (pre-push hook), the ADR lint passes, and the reviewer ticks the mapping table. No cluster check: nothing deploys.
+
+Task 6 (#3081): `tests/unit/test_example_configs.py` validates each example with `scripts/validate-config.py` and renders it with `scripts/render-config.py` into a scratch copy of the files the renderer writes. The Azure example matches the reference deployment; the AWS and self-hosted examples are verified by that test only, not deployed.
 
 ## Factory spec block
 
