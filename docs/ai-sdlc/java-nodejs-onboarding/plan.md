@@ -94,7 +94,7 @@ Answered by @paruff in Slack on 28 December 2026, 12:55 UTC: option 1 for both.
 | 1 | This plan; the owner answers Q1 and Q2 (done: option 1 each) | S | owner | — |
 | 2 | Java: failing tests, then `gitops-skeleton/`, `golden-path-config/` and the four steps in `templates/java-service/template.yaml` | M | Claude (Duet) | 1 |
 | 3 | Node.js: the same for `templates/nodejs-service/` | M | Claude (Duet) | 1 |
-| 4 | Pipeline: the Q1 change to the scaffolded trigger and the admission policy, with its tests | M | Claude (Duet), owner reviews `platform/` | 1 |
+| 4 | Pipeline: the Q1 change to the scaffolded trigger and the admission policy, with its tests (in review: `test_scaffolded_language.py`) | M | Claude (Duet), owner reviews `platform/` | 1 |
 | 5 | Runbook: `docs/runbooks/scaffold-a-service-by-hand.md` says which steps are automatic for each language | S | Claude (Duet) | 2, 3 |
 | 6 | Live: scaffold one Java and one Node.js service; each reaches staging and gets its hostname and certificate | M | owner or Cluster session | 2, 3, 4 |
 
@@ -110,5 +110,7 @@ One PR per task; each stays under 5 files (plus this plan) and 400 lines.
   the gitops repo step keeps `requireCodeOwnerReviews` and the approvers team. Each test is seen failing first.
 - Task 4: unit tests on the trigger's CEL filter and overlays and on the admission policy: a scaffolded Java
   name gets `language: java`, a Python name gets none, and a mismatched pair is refused.
+  The policy rule was also run through `cel-python` locally (not in CI): a Python name asking for `java`, a
+  Java name asking for `nodejs` or `python`, and a Java name with no language are refused; the fixed repos still pass.
 - Task 6: a live scaffold per language, with the PipelineRun, the Argo CD sync to staging and the
   certificate linked on #3804. Not claimed until then.

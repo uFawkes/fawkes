@@ -170,27 +170,32 @@ spec:
         "nodeSelector": dyn({"kubernetes.io/arch": "arm64"}),
         "tolerations": dyn([{"key": "fawkes.io/arch", "operator": "Equal", "value": "arm64", "effect": "NoSchedule"}])
         })}]
-    - message: params are revision (a full commit SHA), multi-arch=true or the fixed Java or Node.js values
+    # language is java or nodejs only with the app-repo that names it: the fixed java-fawkes-path or
+    # nodejs-fawkes-path, or a scaffolded <name>-java-fawkes-path or <name>-nodejs-fawkes-path, which must carry it.
+    # Any other name carries none, so it builds as Python (#3804, owner decision Q1 2026-12-28).
+    - message: params are revision (a full commit SHA), multi-arch=true, the fixed Java or Node.js values, or the language the app-repo names
       expression: >-
         has(object.spec.params) && object.spec.params.all(p, (p.name == "revision" &&
         type(p.value) == string && p.value.matches("^[0-9a-f]{40}$")) ||
         (p.name == "multi-arch" && p.value == "true") ||
-        [{"name": "language", "value": "java"},
-        {"name": "repo-url", "value": "https://github.com/uFawkes/java-fawkes-path.git"},
+        [{"name": "repo-url", "value": "https://github.com/uFawkes/java-fawkes-path.git"},
         {"name": "image-name", "value": "ghcr.io/paruff/java-fawkes-path"},
         {"name": "gitops-repo", "value": "uFawkes/java-fawkes-path-gitops"},
         {"name": "app-repo", "value": "uFawkes/java-fawkes-path"}]
         .exists(a, a.name == p.name && a.value == p.value) ||
-        [{"name": "language", "value": "nodejs"},
-        {"name": "repo-url", "value": "https://github.com/uFawkes/nodejs-fawkes-path.git"},
+        [{"name": "repo-url", "value": "https://github.com/uFawkes/nodejs-fawkes-path.git"},
         {"name": "image-name", "value": "ghcr.io/paruff/nodejs-fawkes-path"},
         {"name": "gitops-repo", "value": "uFawkes/nodejs-fawkes-path-gitops"},
         {"name": "app-repo", "value": "uFawkes/nodejs-fawkes-path"}]
         .exists(a, a.name == p.name && a.value == p.value) ||
+        (p.name == "language" && p.value in ["java", "nodejs"] && object.spec.params.exists(q,
+        q.name == "app-repo" && (q.value == "uFawkes/" + p.value + "-fawkes-path" ||
+        q.value.endsWith("-" + p.value + "-fawkes-path")))) ||
         (p.name in ["repo-url", "image-name", "gitops-repo", "app-repo"] &&
         object.spec.params.exists(q, q.name == "app-repo" &&
         q.value.matches("^uFawkes/[a-z0-9]+(-[a-z0-9]+)*-fawkes-path$") &&
-        (p.name == "app-repo" ||
+        ((p.name == "app-repo" && (!p.value.matches("-(java|nodejs)-fawkes-path$") ||
+        object.spec.params.exists(l, l.name == "language" && p.value.endsWith("-" + l.value + "-fawkes-path")))) ||
         (p.name == "repo-url" && p.value == "https://github.com/" + q.value + ".git") ||
         (p.name == "image-name" && p.value == "ghcr.io/paruff/" + q.value.substring(8)) ||
         (p.name == "gitops-repo" && p.value == q.value + "-gitops")))))
@@ -511,7 +516,8 @@ spec:
               value: >-
                 body.ref == 'refs/heads/main' &&
                 body.repository.full_name.matches('^uFawkes/[a-z0-9]+(-[a-z0-9]+)*-fawkes-path$') &&
-                !(body.repository.full_name in ['uFawkes/python-fawkes-path', 'uFawkes/java-fawkes-path', 'uFawkes/nodejs-fawkes-path'])
+                !(body.repository.full_name in ['uFawkes/python-fawkes-path', 'uFawkes/java-fawkes-path', 'uFawkes/nodejs-fawkes-path']) &&
+                !body.repository.name.matches('-(java|nodejs)-fawkes-path$')
             - name: overlays
               value:
                 # Images stay under ghcr.io/paruff (lowercase, with its push token and the Kyverno image pattern);
@@ -524,6 +530,42 @@ spec:
         - ref: github-push-scaffolded-binding
       template:
         ref: github-push-scaffolded-template
+    - name: github-push-scaffolded-language-trigger
+      # A scaffolded <name>-java-fawkes-path or <name>-nodejs-fawkes-path repo: the same run with the language
+      # its name ends in (#3804). The fixed java-fawkes-path and nodejs-fawkes-path repos have no <name>- part.
+      interceptors:
+        - ref:
+            kind: ClusterInterceptor
+            name: "github"
+          params:
+            - name: secretRef
+              value:
+                secretName: github-webhook-secret
+                secretKey: secretToken
+            - name: eventTypes
+              value: ["push"]
+        - ref:
+            kind: ClusterInterceptor
+            name: "cel"
+          params:
+            - name: filter
+              value: >-
+                body.ref == 'refs/heads/main' &&
+                body.repository.full_name.matches('^uFawkes/[a-z0-9]+(-[a-z0-9]+)*-(java|nodejs)-fawkes-path$')
+            - name: overlays
+              value:
+                - key: image_name
+                  expression: "'ghcr.io/paruff/' + body.repository.name"
+                - key: gitops_repo
+                  expression: "body.repository.full_name + '-gitops'"
+                - key: language
+                  expression: "body.repository.name.endsWith('-java-fawkes-path') ? 'java' : 'nodejs'"
+      bindings:
+        - ref: github-push-scaffolded-binding
+        - name: language
+          value: $(extensions.language)
+      template:
+        ref: github-push-scaffolded-language-template
 ---
 # Ingress for GitHub to reach the EventListener over HTTPS, at
 # https://hooks.platform.ufawkes.dev/tekton-webhook (#3055, owner decision 2026-12-13). It replaced
@@ -632,6 +674,72 @@ spec:
             value: $(tt.params.gitops-repo)
           - name: app-repo
             value: $(tt.params.app-repo)
+        pipelineRef:
+          name: python-fawkes-path-pipeline
+        taskRunTemplate:
+          serviceAccountName: golden-path-pipeline-sa
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                resources:
+                  requests:
+                    storage: 2Gi
+          - name: dockerconfig
+            secret:
+              secretName: ghcr-push-creds
+              items:
+                - key: .dockerconfigjson
+                  path: config.json
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: github-push-scaffolded-language-template
+  namespace: fawkes
+  labels:
+    app: tekton
+    component: cicd
+spec:
+  params:
+    - name: git-revision
+      description: Commit SHA the push landed on
+    - name: repo-url
+      description: Clone URL of the pushed repo
+    - name: app-repo
+      description: owner/repo of the pushed repo
+    - name: image-name
+      description: ghcr.io/<owner>/<repo>
+    - name: gitops-repo
+      description: owner/<repo>-gitops
+    - name: language
+      description: java or nodejs, from the repo name
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: scaffolded-fawkes-path-
+        namespace: fawkes
+        labels:
+          app: tekton
+          component: cicd
+          version: v1
+          managed-by: fawkes
+      spec:
+        params:
+          - name: revision
+            value: $(tt.params.git-revision)
+          - name: repo-url
+            value: $(tt.params.repo-url)
+          - name: image-name
+            value: $(tt.params.image-name)
+          - name: gitops-repo
+            value: $(tt.params.gitops-repo)
+          - name: app-repo
+            value: $(tt.params.app-repo)
+          - name: language
+            value: $(tt.params.language)
         pipelineRef:
           name: python-fawkes-path-pipeline
         taskRunTemplate:

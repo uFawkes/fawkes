@@ -29,7 +29,7 @@ def listener_docs(kind: str) -> list[dict]:
 def test_trigger_starts_the_golden_path_pipeline() -> None:
     assert docs("golden-path-pipeline.yaml")["Pipeline"]["metadata"]["name"] == PIPELINE_NAME
     templates = listener_docs("TriggerTemplate")
-    assert len(templates) == 4  # Python, Java, Node.js and scaffolded services
+    assert len(templates) == 5  # Python, Java, Node.js, scaffolded, and scaffolded Java or Node.js services
     for template in templates:
         (run,) = template["spec"]["resourcetemplates"]
         assert run["kind"] == "PipelineRun"
