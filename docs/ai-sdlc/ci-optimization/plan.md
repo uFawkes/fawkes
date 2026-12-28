@@ -23,6 +23,7 @@ Savings are estimates in runner minutes per 30 days, from the baseline.
 | 10 | Delete `golden-path-acceptance-tests.yml` as part of #2439 | 0 | Do it with #2439, not before |
 | 11 | Python Service Coverage only when `services/**` or another file its tests read changes, on PRs and main (#3677) | up to ~1,100 per 14 days, as #3677 estimates | Medium. Merge gate passes a skipped job, so `tests/unit/test_service_coverage_filter.py` checks the path list. Verify as items 1, 3 and 4 |
 | 12 | Pre-commit Validation runs on PRs and by hand, not on pushes to main ([#3769](https://github.com/uFawkes/fawkes/issues/3769), from #3677) | ~950 per 14 days, as #3677 estimates | Low. Two PRs that pass apart and break a hook together show on the next PR that touches those files. PRs share the hook caches saved on main, so start the workflow by hand on main after `.pre-commit-config.yaml` changes |
+| 13 | Detect Bootstrap Drift runs daily and by hand, not on pushes to main ([#3809](https://github.com/uFawkes/fawkes/issues/3809); owner approved the workflow edit, 2026-12-28). A push run compared Git with the cluster before Argo CD had synced and went red on the change itself | a few per week | Low. Real drift shows on the next daily run, a day later at most. `tests/unit/test_detect_bootstrap_drift_triggers.py` keeps the triggers |
 
 Items 1, 3 and 4 save about 1,100 of 5,389 minutes (20%). Median PR feedback is
 set by the slowest check, now the security job, E2E, CodeQL and Code Quality
