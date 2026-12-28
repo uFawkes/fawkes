@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,7 +37,7 @@ def test_java_template_starts_the_shared_pipeline_with_java_values():
     assert run["spec"]["pipelineRef"] == {"name": "python-fawkes-path-pipeline"}
     params = {p["name"]: p["value"] for p in run["spec"]["params"]}
     assert params.pop("revision") == "$(tt.params.git-revision)"
-    assert params == JAVA_PARAMS
+    assert params == JAVA_PARAMS | {"multi-arch": "true"}
 
 
 def test_the_admission_policy_allows_exactly_the_java_values():
@@ -91,8 +92,11 @@ def test_the_scaffolded_trigger_leaves_the_nodejs_repo_to_its_own_trigger():
     assert "uFawkes/nodejs-fawkes-path" in cel["params"][0]["value"]
 
 
-def test_nodejs_pushes_build_for_both_architectures():
-    run = _doc("TriggerTemplate", "github-push-nodejs-template")["spec"]["resourcetemplates"][0]
+@pytest.mark.parametrize(
+    "template", ["github-push-template", "github-push-java-template", "github-push-nodejs-template"]
+)
+def test_golden_path_pushes_build_for_both_architectures(template):
+    run = _doc("TriggerTemplate", template)["spec"]["resourcetemplates"][0]
     params = {p["name"]: p["value"] for p in run["spec"]["params"]}
     assert params.get("multi-arch") == "true"
     # The exact value the admission policy allows: each build on a node of its own architecture (#3506).

@@ -48,7 +48,7 @@ Each PR is one step, under 400 lines, and edits this file's row.
 | 3a | The narrow exception to the admission policy: one fixed placement for the two builds, and `multi-arch=true`. | **Human security review**; `tests/unit/test_listener_policy_placement.py` pins the rule; on a real API server the placement is allowed and every other override is refused |
 | 3b | Add the `multi-arch` parameter and both builds to the pipeline, off by default. | Failing tests first; a hand-started Node.js run publishes both platforms on AKS |
 | 3c | Turn it on for Node.js: the parameter and the placement in its trigger template. Needs 3a and 3b merged. A cluster that runs this trigger needs a node of each architecture. | `tests/unit/test_eventlistener_languages.py`; a server-side dry run on AKS admits the run; after the merge, a push to the Node.js repo publishes both platforms on AKS |
-| 4 | Turn it on for Python and Java. | `golden-path-verification` green for all three languages |
+| 4 | Turn it on for Python and Java. Merge after 3c has published both platforms. | `tests/unit/test_eventlistener_languages.py`; a server-side dry run on AKS admits both runs; after the merge, `golden-path-verification` green for all three languages |
 | 5 | Do the same in the three skeleton pipelines under `templates/`, off by default. | Skeleton tests; one scaffolded service builds |
 | 6 | Remove the amd64 pins from the three GitOps repos and the Python template. | Staging **and production** both run a two-platform tag; one service runs on both architectures |
 
