@@ -100,6 +100,12 @@ Answered by @paruff in Slack on 28 December 2026, 12:55 UTC: option 1 for both.
 
 One PR per task; each stays under 5 files (plus this plan) and 400 lines.
 
+Task 2 does not fit one PR (the Python skeleton alone is 8 files and about 500 lines), so it goes in three:
+2a `gitops-skeleton/base/` (`deployment.yaml`, `ingress.yaml`, `kustomization.yaml`) and its test; 2b
+`base/analysis.yaml`, `overlays/beta`, `overlays/prod` and `.github/CODEOWNERS`, with the overlay builds
+added to the test; 2c `golden-path-config/` and the four steps in `template.yaml`, with the onboarding PR
+test. Task 3 is split the same way.
+
 ## Verification Strategy
 
 - Tasks 2 and 3: for each language, a unit test like `tests/unit/test_python_template_creates_gitops_repo.py`
