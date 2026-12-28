@@ -1,11 +1,16 @@
-# The sign_in member journey (AC-BETA-04) against AKS, nightly (owner's pick on #3418 question 4, 2026-12-24).
+# The sign_in (AC-BETA-04) and self_serve_delivery (AC-BETA-01) member journeys against AKS, nightly (owner's pick on
+# #3418 question 4, 2026-12-24; delivery added 2026-12-28, #3416).
 #
 # Signs in to Argo CD and Grafana through Dex's dev-only test login and asks Argo CD's own RBAC whether each user may
-# sync, so a run changes nothing. The test users' passwords come from the cluster's argocd-dex-test-users Secret,
+# sync, so that part changes nothing. The test users' passwords come from the cluster's argocd-dex-test-users Secret,
 # synced from OpenBao, and are masked before any test runs. Grafana runs on AKS only (#3418 question 3).
 #
 # Needs the GOLDEN_PATH_KUBECONFIG secret, the same one the AKS smoke tests use. Its account must be able to read
 # that one Secret; the "Check permissions" step names the grant if it can't, so a red run says what is missing.
+#
+# The delivery journey does change something: each run pushes one marker commit to the journey service, and the golden
+# path builds it, deploys it to staging and opens a production PR that nobody merges. It runs once the repository
+# variable JOURNEY_SERVICE is set, and needs the JOURNEY_GITHUB_TOKEN secret. Unset the variable to turn it off.
 name: Member Journeys (AKS)
 
 on:
@@ -22,9 +27,9 @@ concurrency:
 
 jobs:
   sign-in:
-    name: sign_in journey on AKS
+    name: Member journeys on AKS
     runs-on: [self-hosted, fawkes-lan]
-    timeout-minutes: 15
+    timeout-minutes: 100 # the delivery journey waits up to 25 minutes for each of three stages
     permissions:
       contents: read
     steps:
@@ -83,6 +88,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install pytest
+        id: tools
         run: python -m pip install --quiet pytest==9.2.0 pytest-bdd==9.0.1 requests==2.34.2 PyYAML==6.0.5
 
       - name: Run the sign_in journey
@@ -92,6 +98,22 @@ jobs:
         run: |
           cd tests
           python -m pytest -o addopts="" -p no:cacheprovider -rs acceptance/member_journeys/test_sign_in.py
+
+      # Runs after a red sign_in too, so one failure does not hide the other, but only once the setup steps passed.
+      - name: Run the self_serve_delivery journey
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && vars.JOURNEY_SERVICE != '' }}
+        env:
+          FAWKES_ARGOCD_URL: https://argocd.platform.ufawkes.dev
+          JOURNEY_SERVICE: ${{ vars.JOURNEY_SERVICE }}
+          JOURNEY_GITHUB_TOKEN: ${{ secrets.JOURNEY_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "${JOURNEY_GITHUB_TOKEN:-}" ]; then
+            echo "::error::JOURNEY_SERVICE is set but the JOURNEY_GITHUB_TOKEN secret is not, so nothing can be delivered (#3416)"
+            exit 1
+          fi
+          cd tests
+          python -m pytest -o addopts="" -p no:cacheprovider -rs acceptance/member_journeys/test_self_serve_delivery.py
 
       - name: job-finish
         if: always()

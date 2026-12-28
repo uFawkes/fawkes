@@ -59,4 +59,5 @@ Bound so far:
   Each run pushes one marker commit (`.journey/last-run.txt`) and waits for the plane checks
   (`validate-golden-path-<plane>.sh --expect-sha`) to see that commit built, signed and running in staging.
   Scaffolding and promotion to production skip, so the feature keeps `@wip`. Settings: `JOURNEY_SERVICE`,
-  `JOURNEY_GITHUB_TOKEN` (push to that repository only), `JOURNEY_TIMEOUT`.
+  `JOURNEY_GITHUB_TOKEN` (push to that repository only), `JOURNEY_TIMEOUT`. `member-journeys-aks.yml` runs it nightly
+  once the repository variable `JOURNEY_SERVICE` and the secret `JOURNEY_GITHUB_TOKEN` are set.
