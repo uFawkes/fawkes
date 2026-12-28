@@ -156,3 +156,61 @@ def test_every_git_host_kind_the_schema_accepts_has_ranges() -> None:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert sorted(module.WEBHOOK_RANGES) == sorted(kinds)
+
+
+BUILD_LINES = ("name: multi-arch", "taskRunSpecs:", "pipelineTaskName: build-")
+
+
+def _architectures(tmp_path: Path, architectures: list[str]) -> tuple[subprocess.CompletedProcess[str], Path]:
+    return _render(tmp_path, {"cluster": {"architectures": architectures}})
+
+
+@pytest.mark.parametrize("only", ["amd64", "arm64"])
+def test_a_single_architecture_cluster_builds_only_its_own(tmp_path: Path, only: str) -> None:
+    """A build that waits for a node the cluster does not have times out (#3506)."""
+    proc, out = _architectures(tmp_path, [only])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    text = (out / TEKTON).read_text()
+    for line in BUILD_LINES:
+        assert line not in text
+    # The admission policy and everything around the removed lines stay.
+    assert "kind: ValidatingAdmissionPolicy" in text
+    assert text.count("kind: TriggerTemplate") == (ROOT / TEKTON).read_text().count("kind: TriggerTemplate")
+    for doc in yaml.safe_load_all(text):
+        if doc and doc["kind"] == "TriggerTemplate":
+            spec = doc["spec"]["resourcetemplates"][0]["spec"]
+            assert "taskRunSpecs" not in spec
+            assert spec["pipelineRef"] == {"name": "python-fawkes-path-pipeline"}
+
+
+def test_a_cluster_that_gains_the_second_architecture_gets_the_committed_file_back(tmp_path: Path) -> None:
+    proc, out = _architectures(tmp_path, ["arm64"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (out / TEKTON).read_bytes() != (ROOT / TEKTON).read_bytes()
+    cfg = tmp_path / "both.yaml"
+    cfg.write_text(CONFIG.read_text() + "cluster:\n  architectures: [arm64, amd64]\n")
+    cmd = [sys.executable, str(SCRIPT), str(cfg), "--root", str(out)]
+    assert subprocess.run(cmd, check=False).returncode == 0
+    assert (out / TEKTON).read_bytes() == (ROOT / TEKTON).read_bytes()
+
+
+def test_a_hand_edited_build_block_stops_the_render(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    for rel in FILES:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, out / rel)
+    drifted = (out / TEKTON).read_text().replace("value: arm64\n", "value: anything\n", 1)
+    (out / TEKTON).write_text(drifted)
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), str(CONFIG), "--root", str(out)], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert (out / TEKTON).read_text() == drifted
+
+
+@pytest.mark.parametrize("bad", [[], ["ppc64le"], ["amd64", "amd64"]], ids=["empty", "unknown", "twice"])
+def test_architectures_the_builds_cannot_use_are_refused(tmp_path: Path, bad: list[str]) -> None:
+    proc, out = _architectures(tmp_path, bad)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "$.cluster.architectures" in proc.stdout
+    assert _changed(out) == UNCHANGED

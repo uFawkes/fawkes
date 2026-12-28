@@ -74,6 +74,15 @@
         {"if": {"properties": {"provider": {"const": "aws"}}, "required": ["provider"]}, "then": {"properties": {"azure": {"not": {}}}}}
       ]
     },
+    "cluster": {
+      "type": "object", "additionalProperties": false, "required": ["architectures"],
+      "properties": {
+        "architectures": {
+          "type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["amd64", "arm64"]},
+          "description": "CPU architectures of this cluster's nodes. Both (the default): the golden path builds one image for amd64 and arm64. One: it builds only for that one."
+        }
+      }
+    },
     "gitHost": {
       "type": "object", "additionalProperties": false, "required": ["kind", "org", "secretRefs"],
       "properties": {
