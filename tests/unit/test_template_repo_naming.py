@@ -19,15 +19,20 @@ ROOT = Path(__file__).resolve().parents[2]
 FORMS = ["python-service", "nodejs-service"]
 
 
-def _trigger_pattern() -> str:
+def _trigger_pattern(form: str = "python-service") -> str:
     docs = yaml.safe_load_all((ROOT / "platform/apps/tekton/eventlistener-github-skeleton.yaml").read_text())
     listener = next(d for d in docs if d and d["kind"] == "EventListener")
-    trigger = next(t for t in listener["spec"]["triggers"] if t["name"] == "github-push-scaffolded-trigger")
+    name = "github-push-scaffolded-language-trigger" if SUFFIX[form] else "github-push-scaffolded-trigger"
+    trigger = next(t for t in listener["spec"]["triggers"] if t["name"] == name)
     params = [p for i in trigger["interceptors"] for p in i.get("params", [])]
     cel_filter = next(p["value"] for p in params if p["name"] == "filter")
     match = re.search(r"full_name\.matches\('([^']+)'\)", cel_filter)
     assert match, "the trigger no longer selects repositories by a name pattern"
-    return match.group(1)
+    return match.group(1).replace("-(java|nodejs)-fawkes-path", f"{SUFFIX[form]}-fawkes-path")
+
+
+def _name(form: str, repo: str) -> str:
+    return repo.replace("-fawkes-path", f"{SUFFIX[form]}-fawkes-path", 1)
 
 
 def _repo_url(form: str) -> dict:
@@ -47,7 +52,7 @@ def _accepts(form: str, owner: str, repo: str, host: str = "github.com") -> bool
 
 @pytest.mark.parametrize("form", FORMS)
 def test_form_rule_is_the_triggers_pattern(form: str) -> None:
-    owner, name = _trigger_pattern().removeprefix("^").split("/", 1)
+    owner, name = _trigger_pattern(form).removeprefix("^").split("/", 1)
     field = _repo_url(form)
     assert field.get("pattern") == rf"^github\.com\?owner={owner}&repo={name}"
     assert field.get("ui:options", {}).get("allowedOwners") == [owner]
@@ -56,7 +61,8 @@ def test_form_rule_is_the_triggers_pattern(form: str) -> None:
 @pytest.mark.parametrize("form", FORMS)
 @pytest.mark.parametrize("repo", ["orders-fawkes-path", "order-api-2-fawkes-path"])
 def test_form_accepts_a_name_the_pipeline_builds(form: str, repo: str) -> None:
-    assert re.search(_trigger_pattern(), f"uFawkes/{repo}")
+    repo = _name(form, repo)
+    assert re.search(_trigger_pattern(form), f"uFawkes/{repo}")
     assert _accepts(form, "uFawkes", repo)
 
 
@@ -75,17 +81,23 @@ def test_form_accepts_a_name_the_pipeline_builds(form: str, repo: str) -> None:
     ],
 )
 def test_form_refuses_a_repository_the_pipeline_ignores(form: str, owner: str, repo: str) -> None:
-    assert not re.search(_trigger_pattern(), f"{owner}/{repo}")
+    repo = _name(form, repo)
+    assert not re.search(_trigger_pattern(form), f"{owner}/{repo}")
     assert not _accepts(form, owner, repo)
+
+
+@pytest.mark.parametrize("repo", ["orders-fawkes-path", "orders-java-fawkes-path"])
+def test_nodejs_form_refuses_a_name_built_as_another_language(repo: str) -> None:
+    assert not _accepts("nodejs-service", "uFawkes", repo)
 
 
 @pytest.mark.parametrize("form", FORMS)
 def test_form_refuses_another_host(form: str) -> None:
-    assert not _accepts(form, "uFawkes", "orders-fawkes-path", host="gitlab.com")
+    assert not _accepts(form, "uFawkes", _name(form, "orders-fawkes-path"), host="gitlab.com")
 
 
 @pytest.mark.parametrize("form", FORMS)
 def test_help_text_says_the_rule(form: str) -> None:
     text = _repo_url(form).get("description", "")
-    for part in ("uFawkes", "-fawkes-path", "lower-case letters", "digits", "single dashes"):
+    for part in ("uFawkes", f"{SUFFIX[form]}-fawkes-path", "lower-case letters", "digits", "single dashes"):
         assert part in text, f"the help text does not mention {part!r}"

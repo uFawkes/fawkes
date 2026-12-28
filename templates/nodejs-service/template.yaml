@@ -61,10 +61,12 @@ spec:
           title: Repository Location
           type: string
           description: >-
-            The pipeline builds only `uFawkes/<name>-fawkes-path`, so the owner is uFawkes and the name ends in
-            `-fawkes-path`. Use lower-case letters, digits and single dashes, for example `orders-fawkes-path`.
-          # The same rule as github-push-scaffolded-trigger in platform/apps/tekton/eventlistener-github-skeleton.yaml.
-          pattern: '^github\.com\?owner=uFawkes&repo=[a-z0-9]+(-[a-z0-9]+)*-fawkes-path$'
+            The pipeline builds `uFawkes/<name>-nodejs-fawkes-path` as Node.js, so the owner is uFawkes and the name
+            ends in `-nodejs-fawkes-path`. Use lower-case letters, digits and single dashes, for example
+            `orders-nodejs-fawkes-path`.
+          # The Node.js half of github-push-scaffolded-language-trigger in
+          # platform/apps/tekton/eventlistener-github-skeleton.yaml (#3804).
+          pattern: '^github\.com\?owner=uFawkes&repo=[a-z0-9]+(-[a-z0-9]+)*-nodejs-fawkes-path$'
           ui:field: RepoUrlPicker
           ui:options:
             allowedOwners:
@@ -87,7 +89,70 @@ spec:
       action: publish:github
       input:
         description: ${{ parameters.description }}
+        # The pipeline's fetch-source clones anonymously, so the repo must be public.
+        repoVisibility: public
         repoUrl: ${{ parameters.repoUrl }}
+
+    # The same onboarding steps as python-service (#2599, #3804). The port is fixed at 3000 in the
+    # skeletons, so no port value is passed.
+    - id: fetch-gitops
+      name: Fetch the GitOps config
+      action: fetch:template
+      input:
+        url: ./gitops-skeleton
+        targetPath: ./gitops
+        values:
+          name: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+          owner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
+
+    - id: publish-gitops
+      name: Publish the GitOps repo
+      action: publish:github
+      input:
+        description: GitOps config for ${{ parameters.name }}
+        # Argo CD has no repository credentials, so it can only read a public repo.
+        repoVisibility: public
+        repoUrl: github.com?owner=${{ (parameters.repoUrl | parseRepoUrl).owner }}&repo=${{ (parameters.repoUrl | parseRepoUrl).repo }}-gitops
+        sourcePath: ./gitops
+        # Production needs an approver (#3053): CODEOWNERS gives overlays/prod/ to the approvers team.
+        requireCodeOwnerReviews: true
+        requiredApprovingReviewCount: 0
+        collaborators:
+          - team: approvers
+            access: push
+
+    # Onboarding PR adding platform/apps/golden-paths/<repo>/config.yaml. A person reviews and merges it.
+    - id: fetch-golden-path
+      name: Fetch the golden-path config
+      action: fetch:template
+      input:
+        url: ./golden-path-config
+        targetPath: ./golden-path
+        values:
+          name: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+          owner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
+
+    - id: golden-path-pr
+      name: Open the golden-path config PR
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=uFawkes&repo=fawkes
+        branchName: golden-path/${{ (parameters.repoUrl | parseRepoUrl).repo }}
+        title: "feat(golden-paths): onboard ${{ (parameters.repoUrl | parseRepoUrl).repo }}"
+        description: Deploys ${{ (parameters.repoUrl | parseRepoUrl).repo }}-gitops to staging and prod. Opened by the nodejs-service template.
+        sourcePath: ./golden-path
+        targetPath: platform/apps/golden-paths/${{ (parameters.repoUrl | parseRepoUrl).repo }}
+
+    - id: webhook
+      name: Create the push webhook that starts the pipeline
+      action: github:webhook
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        webhookUrl: ${{ environment.parameters.webhookUrl }}
+        webhookSecret: ${{ environment.secrets.webhookSecret }}
+        events:
+          - push
+        contentType: json
 
     - id: register
       name: Register Component
@@ -100,5 +165,9 @@ spec:
     links:
       - title: Repository
         url: ${{ steps.publish.output.remoteUrl }}
+      - title: GitOps repository
+        url: ${{ steps['publish-gitops'].output.remoteUrl }}
+      - title: Golden-path config PR
+        url: ${{ steps['golden-path-pr'].output.remoteUrl }}
       - title: View in Catalog
         url: ${{ steps.register.output.catalogInfoUrl }}
