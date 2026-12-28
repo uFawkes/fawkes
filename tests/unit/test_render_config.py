@@ -2,7 +2,9 @@
 
 First slice: the platform-endpoints ConfigMap and the Tekton webhook Ingress. This deployment's config renders
 both files byte for byte as committed; another domain changes only its host lines; an invalid config writes
-nothing. Second slice: the webhook Ingress allowlist comes from gitHost.kind. The renderer validates with check-jsonschema first; without it these tests skip.
+nothing. Second slice: the webhook Ingress allowlist comes from gitHost.kind. Third slice: the Backstage and
+Grafana hosts (their Ingress and the URLs each app serves itself at) come from domain.base. The renderer
+validates with check-jsonschema first; without it these tests skip.
 Plan: docs/ai-sdlc/deployment-config/plan.md.
 """
 
@@ -22,14 +24,18 @@ SCRIPT = ROOT / "scripts" / "render-config.py"
 CONFIG = ROOT / "fawkes.config.yaml"
 ENDPOINTS = Path("platform/apps/backstage/platform-endpoints.yaml")
 TEKTON = Path("platform/apps/tekton/eventlistener-github-skeleton.yaml")
+BACKSTAGE = Path("platform/apps/backstage/backstage-application.yaml")
+GRAFANA = Path("platform/apps/prometheus/prometheus-application.yaml")
+FILES = (ENDPOINTS, TEKTON, BACKSTAGE, GRAFANA)
+UNCHANGED: dict[str, list[tuple[str, str]]] = {str(rel): [] for rel in FILES}
 
 pytestmark = pytest.mark.skipif(shutil.which("check-jsonschema") is None, reason="check-jsonschema not installed")
 
 
 def _render(tmp_path: Path, changes: dict[str, Any]) -> tuple[subprocess.CompletedProcess[str], Path]:
-    """Copy the two manifests into a scratch tree and render a config with `changes` (dotted keys) into it."""
+    """Copy the rendered manifests into a scratch tree and render a config with `changes` (dotted keys) into it."""
     out = tmp_path / "out"
-    for rel in (ENDPOINTS, TEKTON):
+    for rel in FILES:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, out / rel)
     cfg = yaml.safe_load(CONFIG.read_text())
@@ -48,7 +54,7 @@ def _render(tmp_path: Path, changes: dict[str, Any]) -> tuple[subprocess.Complet
 def _changed(out: Path) -> dict[str, list[tuple[str, str]]]:
     """Each file under `out`, mapped to the (old, new) lines that differ from the committed file."""
     files = sorted(p.relative_to(out) for p in out.rglob("*") if p.is_file())
-    assert files == sorted([ENDPOINTS, TEKTON]), files
+    assert files == sorted(FILES), files
     result = {}
     for rel in files:
         old, new = (ROOT / rel).read_text().splitlines(), (out / rel).read_text().splitlines()
@@ -60,11 +66,11 @@ def _changed(out: Path) -> dict[str, list[tuple[str, str]]]:
 def test_this_deployment_renders_the_committed_files(tmp_path: Path) -> None:
     proc, out = _render(tmp_path, {})
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    for rel in (ENDPOINTS, TEKTON):
+    for rel in FILES:
         assert (out / rel).read_bytes() == (ROOT / rel).read_bytes(), rel
     again = subprocess.run([sys.executable, str(SCRIPT), str(CONFIG), "--root", str(out)], check=False)
     assert again.returncode == 0
-    assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
+    assert _changed(out) == UNCHANGED
 
 
 OLD = "platform.ufawkes.dev"
@@ -83,12 +89,23 @@ SECOND = [
                 (f"        - hooks.{OLD}", "example.org"),
                 (f"    - host: hooks.{OLD}", "example.org"),
             ],
+            str(BACKSTAGE): [
+                (f"              baseUrl: https://backstage.{OLD}", "example.org"),
+                (f"              baseUrl: https://backstage.{OLD}", "example.org"),
+                (f"                origin: https://backstage.{OLD}", "example.org"),
+                (f"          host: backstage.{OLD}", "example.org"),
+            ],
+            str(GRAFANA): [
+                (f"              - grafana.{OLD}", "example.org"),
+                (f"                  - grafana.{OLD}", "example.org"),
+                (f"              root_url: https://grafana.{OLD}", "example.org"),
+            ],
         },
     ),
     (
         "second-issuer",
         {"domain.tlsIssuer": "letsencrypt-staging"},
-        {str(ENDPOINTS): [], str(TEKTON): [(ISSUER + "letsencrypt-prod", "letsencrypt-staging")]},
+        {**UNCHANGED, str(TEKTON): [(ISSUER + "letsencrypt-prod", "letsencrypt-staging")]},
     ),
 ]
 
@@ -108,7 +125,7 @@ def test_an_invalid_config_renders_nothing(tmp_path: Path) -> None:
     proc, out = _render(tmp_path, {"domain.base": "https://example.org"})
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "$.domain.base" in proc.stdout
-    assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
+    assert _changed(out) == UNCHANGED
 
 
 ALLOW = '    nginx.ingress.kubernetes.io/whitelist-source-range: "'
@@ -118,7 +135,7 @@ def test_the_webhook_allowlist_comes_from_the_git_host_kind(tmp_path: Path) -> N
     """A drifted allowlist is put back to the ranges for gitHost.kind, and nothing else changes (#3078)."""
     committed = next(line for line in (ROOT / TEKTON).read_text().splitlines() if line.startswith(ALLOW))
     out = tmp_path / "out"
-    for rel in (ENDPOINTS, TEKTON):
+    for rel in FILES:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, out / rel)
     drifted = (out / TEKTON).read_text().replace(committed, ALLOW + '0.0.0.0/0"')
@@ -127,7 +144,7 @@ def test_the_webhook_allowlist_comes_from_the_git_host_kind(tmp_path: Path) -> N
         [sys.executable, str(SCRIPT), str(CONFIG), "--root", str(out)], capture_output=True, text=True, check=False
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert _changed(out) == {str(ENDPOINTS): [], str(TEKTON): []}
+    assert _changed(out) == UNCHANGED
 
 
 def test_every_git_host_kind_the_schema_accepts_has_ranges() -> None:
