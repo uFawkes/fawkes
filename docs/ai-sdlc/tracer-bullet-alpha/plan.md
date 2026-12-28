@@ -5,7 +5,7 @@
 This plan lists no tasks. The sequence is
 [Phase 6 of the suite plan](https://github.com/paruff/uFawkes.dev/blob/main/docs/ai-sdlc/suite-release/plan.md#phase-6--fawkes-alpha--dojo-06-gate-ac-fawkes-0104),
 and the tasks are the Alpha epic's children (paruff/fawkes#1804) on
-[Project #7](https://github.com/users/paruff/projects/7).
+[the suite board](https://github.com/orgs/uFawkes/projects/1) (uFawkes org Project 1).
 The findings of the 2026-11-13 suite audit are the sub-issues of
 paruff/fawkes#2314, which sits beside the Alpha epic; only paruff/fawkes#2310
 bears on an Alpha criterion.

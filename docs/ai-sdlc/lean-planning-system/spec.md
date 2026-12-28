@@ -39,7 +39,7 @@
 
 | Artifact | Must Reference |
 |---|---|
-| `uFawkes.dev/VISION.md` | — (root) |
+| `uFawkes.dev` suite intent | — (root) |
 | `suite-release/plan.md` | `VISION.md` phase gates |
 | `fawkes/docs/prd/active.md` | `VISION.md` → `suite-release` Phase N (Release Name) |
 | `docs/ai-sdlc/<feature>/intent.md` | `prd/active.md` goal + `suite-release` plane |

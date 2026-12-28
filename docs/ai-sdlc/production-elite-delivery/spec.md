@@ -1,7 +1,7 @@
 # Spec (provisional): production-grade progressive delivery, portal-gated promotion
 
 **Epic:** #1806 | **Parent plan:** [`../client-scale-delivery/plan.md`](../client-scale-delivery/plan.md) (Goal 2, #2356)
-| **Status:** approved by the owner on 2026-12-12, with decisions P1 to P4 below. Work waits for Beta (#1805) to close. Status lives on [Project #7](https://github.com/users/paruff/projects/7), not here.
+| **Status:** approved by the owner on 2026-12-12, with decisions P1 to P4 below. Work waits for Beta (#1805) to close. Status lives on [the suite board](https://github.com/orgs/uFawkes/projects/1) (uFawkes org Project 1), not here.
 
 This spec is a draft of #1806's scope. It is **not approved** and creates no issues. The
 owner approves it, or replaces it, once Beta (AC-BETA-01 to 07) closes and #2355 teaches

@@ -1,7 +1,7 @@
 # Plan: production-grade progressive delivery
 
 **Traces to:** [`intent.md`](intent.md) → [`spec.md`](spec.md) | **Epic:** #1806
-| **Status:** lives on [Project #7](https://github.com/users/paruff/projects/7), not here.
+| **Status:** lives on [the suite board](https://github.com/orgs/uFawkes/projects/1) (uFawkes org Project 1), not here.
 
 Nothing starts until Beta (#1805) closes. Each issue holds its own files, steps and exit
 criteria. The rollout, rule and gate issues are small; none is over two days of agent work.
