@@ -193,9 +193,20 @@ jobs:
         run: |
           set -euo pipefail
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
-          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict -
+          # A download can arrive bad now and then (#3889), so try three times
+          # before failing. Each attempt is checked against the pinned checksum.
+          for attempt in 1 2 3; do
+            if curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
+              "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}" &&
+              echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict -; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::gitleaks download failed its checksum 3 times"
+              exit 1
+            fi
+            sleep 10
+          done
           mkdir -p "${RUNNER_TEMP}/bin"
           tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/bin" gitleaks
           echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
