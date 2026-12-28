@@ -44,23 +44,26 @@ def test_a_template_ingress_uses_only_reserved_hosts(where: str) -> None:
     assert not wrong, f"{where}: {wrong} must end in .invalid; the deployment's configuration sets the real host"
 
 
-# #3805: the Python skeleton's docs linked to fawkes.idp, a domain nobody owns, and named one Argo CD app.
+# #3805: the skeletons' docs linked to fawkes.idp, a domain nobody owns, and named one Argo CD app.
 # A scaffolded service gets its hosts from the deployment's configuration (ADR-045), and since #3115 its apps are
-# <repo>-staging and <repo>-prod.
-PYTHON_DOCS = [
-    f"templates/python-service/skeleton/{name}"
+# <repo>-staging and <repo>-prod. Python was fixed in #3839; Java follows.
+DOC_SKELETONS = ["python-service", "java-service"]
+SKELETON_DOCS = [
+    f"templates/{skeleton}/skeleton/{name}"
+    for skeleton in DOC_SKELETONS
     for name in ("README.md", "docs/api.md", "docs/development.md", "docs/index.md")
 ]
 REPO = "${{ (values.repoUrl | parseRepoUrl).repo }}"
 
 
-@pytest.mark.parametrize("where", PYTHON_DOCS)
-def test_python_skeleton_docs_link_to_no_made_up_domain(where: str) -> None:
+@pytest.mark.parametrize("where", SKELETON_DOCS)
+def test_skeleton_docs_link_to_no_made_up_domain(where: str) -> None:
     assert "fawkes.idp" not in (ROOT / where).read_text(), f"{where}: name the tool, or use a value the template has"
 
 
-def test_python_readme_names_the_real_argo_cd_apps() -> None:
-    readme = (ROOT / "templates/python-service/skeleton/README.md").read_text()
+@pytest.mark.parametrize("skeleton", DOC_SKELETONS)
+def test_skeleton_readme_names_the_real_argo_cd_apps(skeleton: str) -> None:
+    readme = (ROOT / f"templates/{skeleton}/skeleton/README.md").read_text()
     assert f"{REPO}-staging" in readme
     assert f"{REPO}-prod" in readme
     assert "argocd app get ${{ values.name }}\n" not in readme
