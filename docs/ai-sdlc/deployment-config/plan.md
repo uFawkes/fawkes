@@ -11,7 +11,7 @@
 | Track | `duet`. No cluster access needed: design document (Goal 1). |
 | Planned by | Claude Code, Opus 5.5: decomposition, drafting, format check and approval recommendation |
 | ready-for-factory | **yes**: D1 and D2 answered on #3076 (2026-12-18) |
-| ready-for-build | **yes** for #3077: ADR-045 accepted 2026-12-24, field table decided 2026-12-26; verified by `tests/unit/test_validate_config.py`. #3078 first slice: `scripts/render-config.py` writes the Tekton webhook Ingress host and issuer and `platform-endpoints` from the repo-root `fawkes.config.yaml` (moved there per ADR-045, owner 2026-12-27), verified by `tests/unit/test_render_config.py` (zero-line diff for this deployment). #3078 second slice: the same Ingress's source allowlist is rendered from `gitHost.kind` (owner, 2026-12-27). #3080 and #3081 follow it |
+| ready-for-build | **yes** for #3077: ADR-045 accepted 2026-12-24, field table decided 2026-12-26; verified by `tests/unit/test_validate_config.py`. #3078 first slice: `scripts/render-config.py` writes the Tekton webhook Ingress host and issuer and `platform-endpoints` from the repo-root `fawkes.config.yaml` (moved there per ADR-045, owner 2026-12-27), verified by `tests/unit/test_render_config.py` (zero-line diff for this deployment). #3078 second slice: the same Ingress's source allowlist is rendered from `gitHost.kind` (owner, 2026-12-27). #3078 third slice: the Backstage and Grafana hosts are rendered from `domain.base`, in their Ingress and in the URLs each app serves itself at (owner, 2026-12-28); zero-line diff for this deployment. Not yet rendered: the Argo CD host and the Dex URLs that point at it, the Dex redirect URIs in `infra/azure-argocd/values-aks.yaml`, and the issuer on the Backstage and Grafana Ingresses. #3080 and #3081 follow it |
 | Sign-off | @paruff: ADR-045 accepted 2026-12-24 |
 
 ## Objective
@@ -36,6 +36,7 @@ A design note and an ADR, Accepted by the owner, that say what `fawkes.config.ya
 | 3 | Worked example: this deployment (GitHub + Azure) as `fawkes.config.yaml`, one row per hardcoded item above with the key that supplies it | S | Claude Sonnet (Duet) | 2 |
 | 4 | ADR in `docs/adr/` with the `adr-writer` skill, status Proposed until the owner accepts | S | Claude Sonnet (Duet) | 2 |
 | 5 | Comment on #3077 to #3081 naming the ADR decision each depends on | S | Claude Haiku (Duet) | 4 |
+| 6 | #3081: example configs in `examples/` (GitHub + Azure, GitHub + AWS, GitHub + self-hosted), each stating what is verified, and the how-to `docs/how-to/configure-a-deployment.md`; GitLab waits for #3079 | S | Claude Opus (Duet) | #3078 |
 
 ## Acceptance criteria
 
@@ -46,6 +47,8 @@ A design note and an ADR, Accepted by the owner, that say what `fawkes.config.ya
 ## Verification Strategy
 
 Docs only: `mkdocs build --strict` passes (pre-push hook), the ADR lint passes, and the reviewer ticks the mapping table. No cluster check: nothing deploys.
+
+Task 6 (#3081): `tests/unit/test_example_configs.py` validates each example with `scripts/validate-config.py` and renders it with `scripts/render-config.py` into a scratch copy of the files the renderer writes. The Azure example matches the reference deployment; the AWS and self-hosted examples are verified by that test only, not deployed.
 
 ## Factory spec block
 

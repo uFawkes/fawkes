@@ -301,6 +301,7 @@ footprint claim has a number, and the Beta bar from Phase 0 has evidence.
 | A stale generator path cannot merge               | Guard test fails on a missing path                                        | `pytest tests/unit/test_applicationset_generator_paths.py`          |
 | Golden paths have their own ApplicationSet and AppProject | Structure test green; refused sync outside the project            | `pytest tests/unit/test_golden_paths_applicationset.py`; live sync  |
 | Each environment has its own namespace            | Three Applications Healthy; plane scripts pass                            | `scripts/validate-golden-path-*.sh` with `NAMESPACE` set            |
+| The unused per-environment ApplicationSets are gone (#3833) | The three files are deleted; none is live on either cluster (owner's read-only check, 2026-12-28, on #3833) | `pytest tests/unit/test_agent_write_scope.py`; `kubectl get applicationset -n argocd` |
 | Java onboards with no ApplicationSet edit         | Its PR's file list                                                        | Phase 6 exit criteria                                               |
 | Each service runs inside its monolith             | Monolith test suites green, test-file counts equal                        | `service-python-tests.yml` on each PR                               |
 | The monoliths are deployed from git               | Applications Synced and Healthy                                           | `scripts/render-all-applications.sh`; live check                    |

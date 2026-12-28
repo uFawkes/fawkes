@@ -65,6 +65,7 @@ nav:
     - Dojo Learning: dojo/README.md
   - How-To Guides:
     - Overview: how-to/index.md
+    - Configure a Deployment from an Example: how-to/configure-a-deployment.md
     - GitOps:
       - Onboard Service to ArgoCD: how-to/gitops/onboard-service-argocd.md
       - Sync ArgoCD Application: how-to/gitops/sync-argocd-app.md

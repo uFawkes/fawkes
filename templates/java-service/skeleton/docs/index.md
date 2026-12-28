@@ -56,7 +56,7 @@ For issues and questions:
 
 - Create an issue in the GitHub repository
 - Contact the platform team via Backstage
-- Check the [Fawkes documentation](https://backstage.fawkes.idp/docs)
+- Check the Fawkes documentation in your platform's Backstage
 
 ## Owner
 

@@ -101,22 +101,22 @@ kubectl get deployment ${{ values.name }}
 kubectl get pods -l app=${{ values.name }}
 ```
 
-### ArgoCD
+### Argo CD
+
+Argo CD runs this service as two apps, one per environment: `${{ (values.repoUrl | parseRepoUrl).repo }}-staging` and `${{ (values.repoUrl | parseRepoUrl).repo }}-prod`.
 
 ```bash
-# Sync with ArgoCD
-argocd app sync ${{ values.name }}
-
 # Check status
-argocd app get ${{ values.name }}
+argocd app get ${{ (values.repoUrl | parseRepoUrl).repo }}-staging
+argocd app get ${{ (values.repoUrl | parseRepoUrl).repo }}-prod
 ```
 
 ## Monitoring
 
-- **Metrics**: https://grafana.fawkes.idp/d/${{ values.name }}
-- **Logs**: https://grafana.fawkes.idp/explore?ds=loki
-- **Traces**: https://grafana.fawkes.idp/explore?ds=tempo
-- **Health**: https://${{ values.name }}.fawkes.idp/actuator/health
+- **Metrics**: the `${{ values.name }}` dashboard in your platform's Grafana
+- **Logs**: Grafana's Explore view, with the Loki data source
+- **Traces**: Grafana's Explore view, with the Tempo data source
+- **Health**: `/actuator/health` on the host your platform's deployment configuration gives this service
 
 ## CI/CD Pipeline
 
@@ -163,5 +163,5 @@ The Tekton golden-path pipeline runs on every commit to `main`:
 ## Support
 
 - **Mattermost**: #platform-support
-- **Documentation**: https://fawkes.idp/docs
+- **Documentation**: the Fawkes documentation in your platform's Backstage
 - **Issues**: https://github.com/paruff/fawkes/issues

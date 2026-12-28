@@ -15,7 +15,7 @@ python-fawkes-path — was extracted out of the monorepo into its own repo pair:
 Tekton `golden-path` pipeline definition it runs against —
 `platform/apps/tekton/golden-path-pipeline.yaml`, in-cluster, not GitHub Actions) and
 [`paruff/python-fawkes-path-gitops`](https://github.com/paruff/python-fawkes-path-gitops) (desired
-state, watched by `platform/apps/python-fawkes-path/python-fawkes-path-application.yaml`). All
+state, watched by the `golden-paths` ApplicationSet in `platform/bootstrap/golden-paths-applicationset.yaml`, which reads `platform/apps/golden-paths/python-fawkes-path/config.yaml`). All
 seven planes were exercised live on a local kind cluster this session against this real
 pipeline run. That live run surfaced 4 concrete bugs in the plane scripts themselves,
 filed as [#1909](https://github.com/paruff/fawkes/issues/1909): the Pipeline script

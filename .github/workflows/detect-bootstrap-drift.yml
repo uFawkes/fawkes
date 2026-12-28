@@ -19,17 +19,14 @@
 # OF OR OTHER DEALINGS IN THE SOFTWARE.
 
 # Detect drift between live Kubernetes state and Git for platform/bootstrap/
-# Runs on cron (daily) and on changes to platform/bootstrap/**
+# Runs on cron (daily) and by hand. Not on push: a push run compared Git with the
+# cluster before Argo CD had applied the change, and went red on it (#3809).
 
 name: Detect Bootstrap Drift
 
 on:
   schedule:
     - cron: "0 6 * * *"  # daily at 06:00 UTC
-  push:
-    branches: [main]
-    paths:
-      - "platform/bootstrap/**"
   workflow_dispatch: {}
 
 permissions:

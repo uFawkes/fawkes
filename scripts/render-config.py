@@ -3,7 +3,9 @@
 
 First slice: the Tekton webhook Ingress (host hooks.<domain.base> and issuer domain.tlsIssuer) and the
 platform-endpoints ConfigMap that points Backstage at it. Second slice: that Ingress's source allowlist, the
-webhook ranges of gitHost.kind. Only the lines below are rewritten; each must match
+webhook ranges of gitHost.kind. Third slice: the Backstage and Grafana hosts, backstage.<domain.base> and
+grafana.<domain.base>, in their Ingress and in the URLs each app serves itself at. Only the lines below are
+rewritten; each must match
 exactly once, so a manifest that drifts from them stops the render. The config is checked first with
 scripts/validate-config.py and an invalid one writes nothing. A second run changes nothing.
 
@@ -21,6 +23,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = "hooks.{base}"
+BACKSTAGE = "backstage.{base}"
+GRAFANA = "grafana.{base}"
 # Webhook source ranges per gitHost.kind, for the Ingress allowlist. GitHub's come from `gh api meta --jq .hooks`;
 # refresh them here, then render, if deliveries start returning 403. The HMAC check still authenticates each push.
 WEBHOOK_RANGES = {
@@ -31,6 +35,17 @@ WEBHOOK_RANGES = {
 TARGETS: dict[str, list[tuple[str, str]]] = {
     "platform/apps/backstage/platform-endpoints.yaml": [
         (r"^(  tekton-webhook-url: https://)[^/\s]+(/tekton-webhook)$", HOOKS),
+    ],
+    "platform/apps/backstage/backstage-application.yaml": [
+        (r"^(            app:\n              baseUrl: https://)\S+()$", BACKSTAGE),
+        (r"^(            backend:\n              baseUrl: https://)\S+()$", BACKSTAGE),
+        (r"^(                origin: https://)\S+()$", BACKSTAGE),
+        (r"^(          host: )\S+()$", BACKSTAGE),
+    ],
+    "platform/apps/prometheus/prometheus-application.yaml": [
+        (r"^(            hosts:\n              - )\S+()$", GRAFANA),
+        (r"^(                hosts:\n                  - )\S+()$", GRAFANA),
+        (r"^(              root_url: https://)\S+()$", GRAFANA),
     ],
     "platform/apps/tekton/eventlistener-github-skeleton.yaml": [
         (r"^(# https://)[^/\s]+(/tekton-webhook \(#3055, )", HOOKS),

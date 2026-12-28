@@ -170,7 +170,7 @@ def denying_repo(tmp_path: Path) -> Path:
         "platform/bootstrap/project-default.yaml",
         "platform/apps/loki/loki-application.yaml",
         "platform/apps/postgresql-application.yaml",
-        "platform/apps/python-fawkes-path/python-fawkes-path-prod-applicationset.yaml",
+        "platform/apps/example/example-applicationset.yaml",
         "platform/apps/../bootstrap/x.yaml",
     ],
 )
@@ -215,9 +215,10 @@ def test_the_repos_builder_cannot_write_argocd_application_manifests() -> None:
         "platform/bootstrap/platform-applications.yaml",
         "platform/apps/tekton/tekton-application.yaml",
         "platform/apps/kyverno/kyverno-policies-audit-application.yaml",
-        "platform/apps/python-fawkes-path/python-fawkes-path-beta-applicationset.yaml",
+        "platform/bootstrap/golden-paths-applicationset.yaml",
         "platform/networking/external-dns/helm-release.yaml",
         "extensions/ai/rag-service-application.yaml",
     ]:
+        assert (ROOT / path).exists(), f"{path} is not in the repo; pick a manifest that is"
         assert scope.decide(ROOT, "builder", path), path
     assert scope.decide(ROOT, "builder", "platform/apps/tekton/values.yaml") is None

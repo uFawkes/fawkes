@@ -13,7 +13,7 @@ Savings are estimates in runner minutes per 30 days, from the baseline.
 |--:|---|--:|---|
 | 1 | On PRs and pushes to main, run Terraform Checks only when a `*.tf` file, `infra/**`, `.tflint.hcl` or the workflow changes; also nightly. [#3677](https://github.com/uFawkes/fawkes/issues/3677) reverses the earlier "always on main" | ~350 on PRs, plus ~1,900 on main (#3677's estimate) | Low. The nightly run catches faults no path shows; Merge gate stops a red PR |
 | 2 | ~~CodeQL: drop `java-kotlin` and `ruby`~~ **Not doing** (maintainer, 2026-11-28): the `java-service` template skeleton ships to new services, and the minutes are free and parallel | 0 | – |
-| 3 | IDP E2E on PRs only when what it deploys changes; schedule daily, not every 6 h | ~650 | Medium. The path list must be complete; push to main stays unfiltered as the net |
+| 3 | IDP E2E on PRs only when what it deploys changes; schedule daily, not every 6 h. On pushes to main too, with the same path list ([#3770](https://github.com/uFawkes/fawkes/issues/3770)) | ~650, plus every push to main that touches none of its paths | Medium. The path list must be complete: `tests/unit/test_idp_e2e_paths.py` fails if a step builds, applies or runs a path it doesn't list. The daily run is the net. Not a required check, and Merge gate runs on PRs only, so nothing waits for it |
 | 4 | Service tests: only changed services (all when `common` or the workflow changes); drop the per-service Ruff steps | ~80 | Low. Main runs all |
 | 5 | Pin uFawkesPipe `v2.0.1` by SHA in four workflow calls and the hook `rev`; fix `AGENTS.md` and `docs/PR_STANDARD.md` | 0 | Low (see the mapping) |
 | 6 | Remove the DORA wrapper jobs around policy enforcement; keep those around the CI guard until [uFawkesPipe#329](https://github.com/paruff/uFawkesPipe/issues/329) | ~5 | Low |
@@ -23,7 +23,8 @@ Savings are estimates in runner minutes per 30 days, from the baseline.
 | 10 | Delete `golden-path-acceptance-tests.yml` as part of #2439 | 0 | Do it with #2439, not before |
 | 11 | Python Service Coverage only when `services/**` or another file its tests read changes, on PRs and main (#3677) | up to ~1,100 per 14 days, as #3677 estimates | Medium. Merge gate passes a skipped job, so `tests/unit/test_service_coverage_filter.py` checks the path list. Verify as items 1, 3 and 4 |
 | 12 | Pre-commit Validation runs on PRs and by hand, not on pushes to main ([#3769](https://github.com/uFawkes/fawkes/issues/3769), from #3677) | ~950 per 14 days, as #3677 estimates | Low. Two PRs that pass apart and break a hook together show on the next PR that touches those files. PRs share the hook caches saved on main, so start the workflow by hand on main after `.pre-commit-config.yaml` changes |
-| 13 | A new push to a PR cancels that PR's older run of Service Python Tests, Security & Terraform Validation and Platform Policy Enforcement; runs on main, schedule and by hand each get a group of their own and always finish ([#3771](https://github.com/uFawkes/fawkes/issues/3771)) | Minutes of superseded PR runs | Low. Merge gate reads only the PR's current head commit, so a cancelled older run never counts; none of the three is a required check |
+| 13 | Detect Bootstrap Drift runs daily and by hand, not on pushes to main ([#3809](https://github.com/uFawkes/fawkes/issues/3809); owner approved the workflow edit, 2026-12-28). A push run compared Git with the cluster before Argo CD had synced and went red on the change itself | a few per week | Low. Real drift shows on the next daily run, a day later at most. `tests/unit/test_detect_bootstrap_drift_triggers.py` keeps the triggers |
+| 14 | A new push to a PR cancels that PR's older run of Service Python Tests, Security & Terraform Validation and Platform Policy Enforcement; runs on main, schedule and by hand each get a group of their own and always finish ([#3771](https://github.com/uFawkes/fawkes/issues/3771)) | Minutes of superseded PR runs | Low. Merge gate reads only the PR's current head commit, so a cancelled older run never counts; none of the three is a required check |
 
 Items 1, 3 and 4 save about 1,100 of 5,389 minutes (20%). Median PR feedback is
 set by the slowest check, now the security job, E2E, CodeQL and Code Quality
@@ -39,7 +40,7 @@ call replace both.
 | Event | Runs |
 |---|---|
 | Pull request | Required checks, commit and size gates, and anything whose paths changed |
-| Push to main | The PR checks without the path filters of items 1, 3 and 4. PR-only gates (artifact chain, commit lint, PR size, Main CI Gate, and Pre-commit Validation from item 12) do not run |
+| Push to main | The PR checks without the path filter of item 4; items 1, 3 and 11 keep theirs (#3677, #3770). PR-only gates (artifact chain, commit lint, PR size, Main CI Gate, and Pre-commit Validation from item 12) do not run |
 | Schedule | E2E daily; golden-path verification daily; CodeQL weekly; accessibility daily as now |
 
 ## Upstream
@@ -60,6 +61,7 @@ One small PR per item.
   fault in a filtered path (invalid HCL, a broken manifest that E2E applies, a
   failing service test) and link the red run in the PR. Then show an unrelated
   change skipping the step while the check still reports.
+- **Item 3 on main (#3770):** the unit test fails first (3 of 4) and fails again when a listed path is removed. The PR's own run is a change to an input (the workflow). After the merge, link the next push to main that touches none of the paths, with no IDP E2E run, and the next one that does, with a run.
 - **Items 4, 7, 8 (something is removed):** for Ruff, seed a lint fault in a
   service and link the red Code Quality run. For the deletions, link the search
   that shows no caller.
@@ -77,4 +79,4 @@ One small PR per item.
 - **Required checks:** neither name changes, so the ruleset stays as it is.
 - **After:** two weeks after the last merge, measure again the same way and add
   the before and after figures to the baseline.
-- **Item 13:** `tests/unit/test_workflow_pr_concurrency.py` checks each of the three workflows' `concurrency` block. Live: push twice to the PR within a minute and link the older run shown as cancelled, with the newer run on the same PR completing.
+- **Item 14:** `tests/unit/test_workflow_pr_concurrency.py` checks each of the three workflows' `concurrency` block. Live: push twice to the PR within a minute and link the older run shown as cancelled, with the newer run on the same PR completing.
