@@ -24,7 +24,7 @@ def test_runs_nightly_and_on_demand_on_the_lan_runner() -> None:
     triggers = load().get("on") or load()[True]  # PyYAML reads the bare key `on` as True
     assert "schedule" in triggers and "workflow_dispatch" in triggers
     assert job()["runs-on"] == ["self-hosted", "fawkes-lan"]
-    assert job()["timeout-minutes"] <= 20
+    assert job()["timeout-minutes"] <= 100  # the delivery journey waits up to 25 minutes for each of three stages
 
 
 def test_runs_sign_in_against_aks_argocd_and_grafana() -> None:
@@ -48,3 +48,37 @@ def test_only_reads_and_pins_every_action_by_sha() -> None:
     for step in job()["steps"]:
         if "uses" in step:
             assert "@" in step["uses"] and len(step["uses"].split("@")[1].split()[0]) == 40, step["uses"]
+
+
+def delivery() -> dict:
+    (step,) = [s for s in job()["steps"] if "test_self_serve_delivery.py" in str(s.get("run"))]
+    return step
+
+
+def test_delivery_journey_gets_its_service_and_token_from_settings() -> None:
+    env = delivery()["env"]
+    assert env["JOURNEY_SERVICE"] == "${{ vars.JOURNEY_SERVICE }}"
+    assert env["JOURNEY_GITHUB_TOKEN"] == "${{ secrets.JOURNEY_GITHUB_TOKEN }}"
+    assert env["FAWKES_ARGOCD_URL"] == "https://argocd.platform.ufawkes.dev"
+    assert env["GH_TOKEN"] == "${{ github.token }}"  # the plane checks call gh
+
+
+def test_only_the_delivery_step_sees_the_push_token() -> None:
+    holders = [s for s in job()["steps"] if "JOURNEY_GITHUB_TOKEN" in str(s.get("env"))]
+    assert holders == [delivery()]
+    assert "JOURNEY_GITHUB_TOKEN" not in str(job().get("env")) + str(load().get("env"))
+
+
+def test_delivery_runs_after_a_red_sign_in_but_not_without_setup_or_a_service() -> None:
+    steps = job()["steps"]
+    condition = delivery()["if"]
+    assert "!cancelled()" in condition and "vars.JOURNEY_SERVICE != ''" in condition
+    assert "steps.tools.outcome == 'success'" in condition
+    tools = next(i for i, s in enumerate(steps) if s.get("id") == "tools")
+    sign_in = next(i for i, s in enumerate(steps) if "test_sign_in.py" in str(s.get("run")))
+    assert tools < sign_in < steps.index(delivery())
+
+
+def test_a_service_without_a_token_is_red_not_skipped() -> None:
+    run = delivery()["run"]
+    assert '-z "${JOURNEY_GITHUB_TOKEN:-}"' in run and "exit 1" in run

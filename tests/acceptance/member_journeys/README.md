@@ -42,7 +42,7 @@ one journey at a time (`docs/ai-sdlc/member-journeys/plan.md`). A feature loses 
 when every step checks the real cluster and a green run on a cluster is linked from its issue.
 `tests/unit/test_member_journeys.py` fails if this section and the tags disagree.
 
-The nightly `member-journeys-aks.yml` runs `test_sign_in.py` only. Bound so far:
+The nightly `member-journeys-aks.yml` runs `test_sign_in.py`, and `test_self_serve_delivery.py` once the journey service is set. Bound so far:
 
 - `test_sign_in.py` signs in to Argo CD through Dex's local test login with plain HTTP requests
   (`argocd_dex.py`, no browser) and asks Argo CD's own RBAC whether each user may sync staging and production
@@ -60,7 +60,8 @@ The nightly `member-journeys-aks.yml` runs `test_sign_in.py` only. Bound so far:
   Each run pushes one marker commit (`.journey/last-run.txt`) and waits for the plane checks
   (`validate-golden-path-<plane>.sh --expect-sha`) to see that commit built, signed and running in staging.
   Scaffolding and promotion to production skip, so the feature keeps `@wip`. Settings: `JOURNEY_SERVICE`,
-  `JOURNEY_GITHUB_TOKEN` (push to that repository only), `JOURNEY_TIMEOUT`.
+  `JOURNEY_GITHUB_TOKEN` (push to that repository only), `JOURNEY_TIMEOUT`. `member-journeys-aks.yml` runs it nightly
+  once the repository variable `JOURNEY_SERVICE` and the secret `JOURNEY_GITHUB_TOKEN` are set.
 - `test_golden_paths.py` checks each golden path's reference repositories on GitHub and their running
   services on the cluster. `test_security.py` checks secrets, image signatures and credentials as the Security
   plane does. Both lost `@wip` on 2026-12-21 (#3423, #3425) before any cluster run; it is back until a green

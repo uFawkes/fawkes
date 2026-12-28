@@ -14,3 +14,7 @@ finished, so the WAL kept growing.
   component health check report Prometheus ready.
 - Requests are unchanged; only limits rise (1500m CPU, 2Gi memory), so scheduling
   on the small dev node pool is unaffected.
+- 28 Dec 2026 (#3813, owner approved): the pod was back at 1/2 with 147 restarts, this time OOM-killed (exit 137) at
+  the 2Gi limit within minutes of each start. The memory limit goes to 4Gi; requests stay the same
+  (`tests/unit/test_prometheus_memory_limit.py`). What made memory grow is not known: Prometheus did not stay up long
+  enough to ask. After the sync, check that the pod is 2/2 for an hour and read its peak memory.
