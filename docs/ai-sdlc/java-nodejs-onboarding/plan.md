@@ -6,7 +6,7 @@
 | Primary milestone | 0.5 Self-serve delivery |
 | Track | `duet`. Template, skeleton and test work; no cluster access to write the plan. |
 | Planned by | Claude Code, Opus 5.5, for Lisa Osborne |
-| ready-for-build | **no**: Q1 below changes files under `platform/`, so the owner decides it first |
+| ready-for-build | **yes**: the owner answered Q1 and Q2 (option 1 each) in Slack on 28 December 2026 |
 | Sign-off | @paruff: pending |
 
 ## Objective
@@ -70,6 +70,8 @@ and `overlays/prod`; no `alpha`, chaos or smoke-test files), with the same `gold
 
 ## Questions for the owner
 
+Answered by @paruff in Slack on 28 December 2026, 12:55 UTC: option 1 for both.
+
 **Q1. How does a scaffolded service's pipeline run learn its language?** This needs a change under
 `platform/apps/tekton/`.
 - Option 1: the scaffolded trigger reads the language from the repo name: the templates require names ending
@@ -77,19 +79,19 @@ and `overlays/prod`; no `alpha`, chaos or smoke-test files), with the same `gold
   allows `language` for scaffolded runs when it matches that suffix.
 - Option 2: the trigger looks up the language from a file in the app repo (for example `catalog-info.yaml`'s
   `spec.type` or a tag), which the interceptor would have to fetch.
-- Recommendation: **1**. It keeps the interceptor a CEL check on the push payload, and the policy can verify
+- Decision: **1** (owner, 28 December 2026). It keeps the interceptor a CEL check on the push payload, and the policy can verify
   the pair without a network call. It changes the name rule for new Java and Node.js services only.
 
 **Q2. Does the Java and Node.js form ask for a port?**
 - Option 1: no; the skeleton fixes 8080 (Java) and 3000 (Node.js), as the live services use.
 - Option 2: yes; add `port` with those defaults, as the Python form has.
-- Recommendation: **1**. The app skeletons listen on those ports, so a different value would break the probes.
+- Decision: **1** (owner, 28 December 2026). The app skeletons listen on those ports, so a different value would break the probes.
 
 ## Tasks
 
 | # | Task | Effort | Executor | Depends on |
 |---|---|---|---|---|
-| 1 | This plan; the owner answers Q1 and Q2 | S | owner | — |
+| 1 | This plan; the owner answers Q1 and Q2 (done: option 1 each) | S | owner | — |
 | 2 | Java: failing tests, then `gitops-skeleton/`, `golden-path-config/` and the four steps in `templates/java-service/template.yaml` | M | Claude (Duet) | 1 |
 | 3 | Node.js: the same for `templates/nodejs-service/` | M | Claude (Duet) | 1 |
 | 4 | Pipeline: the Q1 change to the scaffolded trigger and the admission policy, with its tests | M | Claude (Duet), owner reviews `platform/` | 1 |
