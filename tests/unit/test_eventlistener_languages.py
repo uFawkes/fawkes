@@ -74,7 +74,7 @@ def test_nodejs_template_starts_the_shared_pipeline_with_nodejs_values():
     assert run["spec"]["pipelineRef"] == {"name": "python-fawkes-path-pipeline"}
     params = {p["name"]: p["value"] for p in run["spec"]["params"]}
     assert params.pop("revision") == "$(tt.params.git-revision)"
-    assert params == NODEJS_PARAMS
+    assert params == NODEJS_PARAMS | {"multi-arch": "true"}
 
 
 def test_the_admission_policy_allows_the_nodejs_values_and_still_the_java_ones():
@@ -89,3 +89,20 @@ def test_the_scaffolded_trigger_leaves_the_nodejs_repo_to_its_own_trigger():
     scaffolded = _triggers()["github-push-scaffolded-trigger"]
     cel = next(i for i in scaffolded["interceptors"] if i["ref"]["name"] == "cel")
     assert "uFawkes/nodejs-fawkes-path" in cel["params"][0]["value"]
+
+
+def test_nodejs_pushes_build_for_both_architectures():
+    run = _doc("TriggerTemplate", "github-push-nodejs-template")["spec"]["resourcetemplates"][0]
+    params = {p["name"]: p["value"] for p in run["spec"]["params"]}
+    assert params.get("multi-arch") == "true"
+    # The exact value the admission policy allows: each build on a node of its own architecture (#3506).
+    assert run["spec"].get("taskRunSpecs") == [
+        {
+            "pipelineTaskName": f"build-{arch}",
+            "podTemplate": {
+                "nodeSelector": {"kubernetes.io/arch": arch},
+                "tolerations": [{"key": "fawkes.io/arch", "operator": "Equal", "value": arch, "effect": "NoSchedule"}],
+            },
+        }
+        for arch in ("amd64", "arm64")
+    ]
