@@ -112,3 +112,31 @@ def test_scenario_count_is_recorded() -> None:
     """Changes here are deliberate: update the count with the scenarios (43 through 1.0 on 2026-12-20)."""
     assert sum(_runnable_scenarios(f) for f in FEATURES) == 43
     assert sum(len(SCENARIO.findall(f.read_text())) for f in FEATURES) == 27
+
+
+README = JOURNEYS / "README.md"
+STEP_FILES = sorted(JOURNEYS.glob("test_*.py"))
+
+
+def _status() -> str:
+    """The README's Status section, up to the next heading."""
+    return README.read_text().split("\n## Status\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_readme_says_every_feature_is_wip_only_when_it_is() -> None:
+    not_wip = [f.name for f in FEATURES if "@wip" not in _tags(f)]
+    claims_all = "Every feature is tagged `@wip`" in _status()
+    assert claims_all == (not not_wip), f"README Status and the tags disagree; features without @wip: {not_wip}"
+    unnamed = [name for name in not_wip if f"`{name}`" not in _status()]
+    assert not unnamed, f"README Status does not name the features that lost @wip: {unnamed}"
+
+
+@pytest.mark.parametrize("steps", STEP_FILES, ids=lambda p: p.name)
+def test_readme_lists_each_bound_journey(steps: Path) -> None:
+    assert f"`{steps.name}`" in _status(), f"README Status does not list {steps.name}"
+
+
+def test_readme_lists_only_step_files_that_exist() -> None:
+    named = set(re.findall(r"`(test_\w+\.py)`", _status()))
+    missing = named - {p.name for p in STEP_FILES}
+    assert not missing, f"README Status names missing step files: {missing}"
