@@ -3,8 +3,8 @@
 ## Base URL
 
 - **Local Development**: `http://localhost:${{ values.port }}`
-- **Development**: `https://${{ values.name }}.dev.fawkes.idp`
-- **Production**: `https://${{ values.name }}.fawkes.idp`
+- **Staging and production**: the host your platform's deployment configuration gives this service; it is not
+  fixed by the template
 
 ## Authentication
 
