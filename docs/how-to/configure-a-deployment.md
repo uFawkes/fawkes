@@ -88,6 +88,7 @@ A clean second render with no diff means the committed manifests match your conf
 
 ## Limits today
 
-- The renderer writes the Tekton webhook Ingress and the Backstage platform-endpoints ConfigMap.
-  Grafana and Backstage hosts follow when [#3864](https://github.com/uFawkes/fawkes/pull/3864) merges.
+- The renderer writes the Tekton webhook Ingress, the Backstage platform-endpoints ConfigMap, and the
+  Backstage and Grafana hosts (their Ingress and the URLs each app serves itself at). Argo CD and Dex hosts
+  are not rendered yet.
 - `cloud.azure` and `cloud.aws` are checked against the schema, but the Terraform in `infra/` still reads its own `tfvars`.
