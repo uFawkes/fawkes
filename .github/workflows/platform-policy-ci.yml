@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run; every other run (main, schedule, manual)
+# has a group of its own, so it always finishes (#3771).
+concurrency:
+  group: platform-policy-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   policy-check:
     name: Enforce platform/ policies

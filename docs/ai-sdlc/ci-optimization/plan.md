@@ -23,6 +23,7 @@ Savings are estimates in runner minutes per 30 days, from the baseline.
 | 10 | Delete `golden-path-acceptance-tests.yml` as part of #2439 | 0 | Do it with #2439, not before |
 | 11 | Python Service Coverage only when `services/**` or another file its tests read changes, on PRs and main (#3677) | up to ~1,100 per 14 days, as #3677 estimates | Medium. Merge gate passes a skipped job, so `tests/unit/test_service_coverage_filter.py` checks the path list. Verify as items 1, 3 and 4 |
 | 12 | Pre-commit Validation runs on PRs and by hand, not on pushes to main ([#3769](https://github.com/uFawkes/fawkes/issues/3769), from #3677) | ~950 per 14 days, as #3677 estimates | Low. Two PRs that pass apart and break a hook together show on the next PR that touches those files. PRs share the hook caches saved on main, so start the workflow by hand on main after `.pre-commit-config.yaml` changes |
+| 13 | A new push to a PR cancels that PR's older run of Service Python Tests, Security & Terraform Validation and Platform Policy Enforcement; runs on main, schedule and by hand each get a group of their own and always finish ([#3771](https://github.com/uFawkes/fawkes/issues/3771)) | Minutes of superseded PR runs | Low. Merge gate reads only the PR's current head commit, so a cancelled older run never counts; none of the three is a required check |
 
 Items 1, 3 and 4 save about 1,100 of 5,389 minutes (20%). Median PR feedback is
 set by the slowest check, now the security job, E2E, CodeQL and Code Quality
@@ -76,3 +77,4 @@ One small PR per item.
 - **Required checks:** neither name changes, so the ruleset stays as it is.
 - **After:** two weeks after the last merge, measure again the same way and add
   the before and after figures to the baseline.
+- **Item 13:** `tests/unit/test_workflow_pr_concurrency.py` checks each of the three workflows' `concurrency` block. Live: push twice to the PR within a minute and link the older run shown as cancelled, with the newer run on the same PR completing.
