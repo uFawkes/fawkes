@@ -109,5 +109,5 @@ uv run pytest tests/unit/test_golden_path_hosts.py tests/unit/test_python_templa
 **Skeleton docs (#3805).** The Python skeleton's docs dropped fawkes.idp in #3839. The Java skeleton's README,
 `docs/api.md`, `docs/development.md` and `docs/index.md` follow: each names the tool, or says the host comes from the
 deployment's configuration (ADR-045), and the README names the Argo CD apps `<repo>-staging` and `<repo>-prod`.
-Node.js follows in its own PR. `score.yaml` keeps its `${ENVIRONMENT}.fawkes.idp` host for now.
+Node.js's four pages follow the same way in a second PR. `score.yaml` keeps its `${ENVIRONMENT}.fawkes.idp` host for now.
 `tests/unit/test_template_ingress_hosts.py` fails while any listed doc names fawkes.idp.

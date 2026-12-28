@@ -46,8 +46,8 @@ def test_a_template_ingress_uses_only_reserved_hosts(where: str) -> None:
 
 # #3805: the skeletons' docs linked to fawkes.idp, a domain nobody owns, and named one Argo CD app.
 # A scaffolded service gets its hosts from the deployment's configuration (ADR-045), and since #3115 its apps are
-# <repo>-staging and <repo>-prod. Python was fixed in #3839; Java follows.
-DOC_SKELETONS = ["python-service", "java-service"]
+# <repo>-staging and <repo>-prod. Python was fixed in #3839; Java and Node.js follow.
+DOC_SKELETONS = ["python-service", "java-service", "nodejs-service"]
 SKELETON_DOCS = [
     f"templates/{skeleton}/skeleton/{name}"
     for skeleton in DOC_SKELETONS
