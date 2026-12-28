@@ -15,8 +15,10 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-# java-service names end in -java-fawkes-path (#3804); test_java_template_opens_golden_path_pr.py checks its rule.
-FORMS = ["python-service", "nodejs-service"]
+FORMS = ["python-service", "java-service", "nodejs-service"]
+# A Java or Node.js service's name ends in -java-fawkes-path or -nodejs-fawkes-path, so the
+# language trigger builds it as that language (#3804).
+SUFFIX = {"python-service": "", "java-service": "-java", "nodejs-service": "-nodejs"}
 
 
 def _trigger_pattern(form: str = "python-service") -> str:
