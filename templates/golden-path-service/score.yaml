@@ -157,9 +157,9 @@ resources:
 # If specified, creates an Ingress for external access
 route:
   # Environment-specific hostname using ${ENVIRONMENT} placeholder
-  # This is replaced during deployment: dev → my-service.dev.fawkes.idp, prod → my-service.prod.fawkes.idp
+  # `.invalid` never resolves: it stands in for the host your deployment's configuration sets (ADR-045).
   # See docs/reference/score-specification.md for more on environment interpolation
-  host: "my-service.${ENVIRONMENT}.fawkes.idp"
+  host: "my-service.${ENVIRONMENT}.invalid"
   path: "/"
   tls:
     enabled: true
@@ -245,7 +245,7 @@ extensions:
 #   ports:
 #     http: {port: 80, targetPort: 80}
 # route:
-#   host: "simple-web.dev.fawkes.idp"
+#   host: "simple-web.dev.invalid"
 
 # Example 2: API with database and cache
 # ---------------------------------------

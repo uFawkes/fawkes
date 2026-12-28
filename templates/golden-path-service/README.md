@@ -53,7 +53,7 @@ service:
     web: { port: 80, targetPort: 8080 }
 
 route:
-  host: "my-new-service.${ENVIRONMENT}.fawkes.idp"
+  host: "my-new-service.${ENVIRONMENT}.invalid"
   tls: { enabled: true }
 ```
 
@@ -148,7 +148,7 @@ service:
     http: { port: 80, targetPort: 8080 }
 
 route:
-  host: "my-service.${ENVIRONMENT}.fawkes.idp"
+  host: "my-service.${ENVIRONMENT}.invalid"
   path: "/"
   tls: { enabled: true }
 ```
@@ -161,18 +161,18 @@ The same `score.yaml` works across all environments. Environment-specific values
 
 ```yaml
 route:
-  host: "my-service.${ENVIRONMENT}.fawkes.idp"
+  host: "my-service.${ENVIRONMENT}.invalid"
 ```
 
 **Dev deployment**:
 
-- Hostname: `my-service.dev.fawkes.idp`
+- Hostname: `my-service.dev.invalid`
 - Replicas: 1
 - Resources: Small
 
 **Prod deployment**:
 
-- Hostname: `my-service.prod.fawkes.idp`
+- Hostname: `my-service.prod.invalid`
 - Replicas: 3 (with autoscaling)
 - Resources: Large
 
@@ -241,7 +241,7 @@ service:
     http: { port: 80, targetPort: 80 }
 
 route:
-  host: "simple-web.${ENVIRONMENT}.fawkes.idp"
+  host: "simple-web.${ENVIRONMENT}.invalid"
 ```
 
 ### Pattern 2: API with Database
@@ -325,7 +325,7 @@ service:
     http: { port: 80, targetPort: 8080 }
 
 route:
-  host: "app.${ENVIRONMENT}.fawkes.idp"
+  host: "app.${ENVIRONMENT}.invalid"
   tls: { enabled: true }
 
 extensions:
@@ -371,7 +371,7 @@ apiVersion: score.dev/v1b1
 
 ```yaml
 route:
-  host: "my-service.${ENVIRONMENT}.fawkes.idp"
+  host: "my-service.${ENVIRONMENT}.invalid"
 ```
 
 ### Issue: Resource not provisioned

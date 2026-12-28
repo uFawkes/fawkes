@@ -68,3 +68,28 @@ def test_skeleton_readme_names_the_real_argo_cd_apps(skeleton: str) -> None:
     assert f"{REPO}-prod" in readme
     assert "argocd app get ${{ values.name }}\n" not in readme
     assert "argocd app sync ${{ values.name }}\n" not in readme
+
+
+# #3805: no file under templates/ names fawkes.idp, including the Score files and the golden-path-service README.
+TEMPLATE_FILES = sorted(
+    str(path.relative_to(ROOT))
+    for path in (ROOT / "templates").rglob("*")
+    if path.is_file() and path.suffix in {".yaml", ".md"}
+)
+
+
+def test_the_template_scan_finds_the_score_files() -> None:
+    """Guards the scan below: it must reach the three score.yaml files and the README."""
+    assert {
+        "templates/golden-path-service/score.yaml",
+        "templates/golden-path-service/README.md",
+        "templates/python-service/skeleton/score.yaml",
+        "templates/java-service/skeleton/score.yaml",
+    } <= set(TEMPLATE_FILES)
+
+
+@pytest.mark.parametrize("where", TEMPLATE_FILES)
+def test_no_template_file_names_fawkes_idp(where: str) -> None:
+    assert "fawkes.idp" not in (ROOT / where).read_text(), (
+        f"{where}: use .invalid; the deployment's configuration sets the real host"
+    )
