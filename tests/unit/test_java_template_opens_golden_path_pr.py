@@ -104,15 +104,16 @@ def test_rendered_config_has_the_shape_the_applicationset_reads():
     assert set(rendered) == set(yaml.safe_load(REFERENCE.read_text()))
 
 
-# The Java naming rule lives here rather than in test_template_repo_naming.py, which checks the
-# Python-named forms against github-push-scaffolded-trigger.
+# The Java naming rule is checked here and, with its -java suffix, in test_template_repo_naming.py.
 def _repo_url() -> dict:
     pages = _template()["spec"]["parameters"]
     return next(p["properties"]["repoUrl"] for p in pages if "repoUrl" in p.get("properties", {}))
 
 
 def _accepts(owner: str, repo: str, host: str = "github.com") -> bool:
-    return bool(re.search(_repo_url()["pattern"], f"{host}?owner={owner}&repo={repo}"))
+    field = _repo_url()
+    value = f"{host}?owner={owner}&repo={repo}"
+    return bool(re.search(field["pattern"], value)) and len(value) <= field.get("maxLength", len(value))
 
 
 def _language_trigger_pattern() -> str:
@@ -155,3 +156,13 @@ def test_help_text_says_the_java_rule():
     text = _repo_url()["description"]
     for part in ("uFawkes", "-java-fawkes-path", "lower-case letters", "digits", "single dashes"):
         assert part in text
+
+
+def test_form_limits_the_repo_name_to_52_characters():
+    # The <repo>-smoke-test label is the longest 63-character-limited name in the skeleton.
+    prefix = "orders" + "x" * 40
+    longest = (prefix + "-java-fawkes-path")[-52:]
+    longest = "a" + longest[1:]
+    assert len(longest) == 52
+    assert _accepts("uFawkes", longest)
+    assert not _accepts("uFawkes", "b" + longest)

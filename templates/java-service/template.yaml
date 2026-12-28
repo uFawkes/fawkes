@@ -67,6 +67,9 @@ spec:
           # The Java half of github-push-scaffolded-language-trigger in
           # platform/apps/tekton/eventlistener-github-skeleton.yaml (#3804).
           pattern: '^github\.com\?owner=uFawkes&repo=[a-z0-9]+(-[a-z0-9]+)*-java-fawkes-path$'
+          # At most 52 characters of repo name (82 with "github.com?owner=uFawkes&repo="), so
+          # the `<repo>-smoke-test` label, the longest 63-character-limited name in the skeleton, fits.
+          maxLength: 82
           ui:field: RepoUrlPicker
           ui:options:
             allowedOwners:

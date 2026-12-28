@@ -92,7 +92,7 @@ Answered by @paruff in Slack on 28 December 2026, 12:55 UTC: option 1 for both.
 | # | Task | Effort | Executor | Depends on |
 |---|---|---|---|---|
 | 1 | This plan; the owner answers Q1 and Q2 (done: option 1 each) | S | owner | — |
-| 2 | Java: failing tests, then `gitops-skeleton/`, `golden-path-config/` and the four steps in `templates/java-service/template.yaml` | M | Claude (Duet) | 1 |
+| 2 | Java: failing tests, then `gitops-skeleton/`, `golden-path-config/` and the four steps in `templates/java-service/template.yaml` (2a #3876 and 2b #3879 merged; 2c in review: #3882, with the `-java-fawkes-path` name rule and a 52-character repo name limit, `test_java_template_opens_golden_path_pr.py`) | M | Claude (Duet) | 1 |
 | 3 | Node.js: the same for `templates/nodejs-service/` | M | Claude (Duet) | 1 |
 | 4 | Pipeline: the Q1 change to the scaffolded trigger and the admission policy, with its tests (in review: `test_scaffolded_language.py`) | M | Claude (Duet), owner reviews `platform/` | 1 |
 | 5 | Runbook: `docs/runbooks/scaffold-a-service-by-hand.md` says which steps are automatic for each language | S | Claude (Duet) | 2, 3 |
