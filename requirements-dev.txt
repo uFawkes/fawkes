@@ -20,7 +20,7 @@ fakeredis==2.41.0
 flake8==7.5.0
 mypy==2.5.0
 pylint==4.2.1
-ruff==0.17.8
+ruff==0.17.7
 bandit==1.9.4
 
 # Git Hooks
