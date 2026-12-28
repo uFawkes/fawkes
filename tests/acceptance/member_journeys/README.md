@@ -38,10 +38,11 @@ printed. Production keeps GitHub only.
 ## Status
 
 Every feature is tagged `@wip`: the scenarios are the specification, and their steps are bound
-one journey at a time (`docs/ai-sdlc/member-journeys/plan.md`). A scenario loses `@wip` only
-when every step checks the real cluster.
+one journey at a time (`docs/ai-sdlc/member-journeys/plan.md`). A feature loses `@wip` only
+when every step checks the real cluster and a green run on a cluster is linked from its issue.
+`tests/unit/test_member_journeys.py` fails if this section and the tags disagree.
 
-Bound so far:
+The nightly `member-journeys-aks.yml` runs `test_sign_in.py` only. Bound so far:
 
 - `test_sign_in.py` signs in to Argo CD through Dex's local test login with plain HTTP requests
   (`argocd_dex.py`, no browser) and asks Argo CD's own RBAC whether each user may sync staging and production
@@ -60,3 +61,11 @@ Bound so far:
   (`validate-golden-path-<plane>.sh --expect-sha`) to see that commit built, signed and running in staging.
   Scaffolding and promotion to production skip, so the feature keeps `@wip`. Settings: `JOURNEY_SERVICE`,
   `JOURNEY_GITHUB_TOKEN` (push to that repository only), `JOURNEY_TIMEOUT`.
+- `test_golden_paths.py` checks each golden path's reference repositories on GitHub and their running
+  services on the cluster. `test_security.py` checks secrets, image signatures and credentials as the Security
+  plane does. Both lost `@wip` on 2026-12-21 (#3423, #3425) before any cluster run; it is back until a green
+  run is linked (#3418, owner's decision 2026-12-28).
+- `test_dora_metrics.py` reads the DORA dashboard from the ConfigMap Grafana provisions it from, and counts one
+  new deployment of the journey service. It skips without `JOURNEY_SERVICE` or `JOURNEY_GITHUB_TOKEN`.
+- `test_infra_from_releases.py` runs only in Verify Release Cluster, on the cluster it built from a release tag;
+  elsewhere it skips.
