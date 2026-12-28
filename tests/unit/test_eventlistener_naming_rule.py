@@ -49,8 +49,9 @@ def test_template_derives_every_value_from_the_pushed_repo():
     assert run["spec"]["pipelineRef"] == {"name": "python-fawkes-path-pipeline"}
     assert run["spec"]["taskRunTemplate"]["serviceAccountName"] == "golden-path-pipeline-sa"
     params = {p["name"]: p["value"] for p in run["spec"]["params"]}
+    assert params.pop("multi-arch") == "true"  # the one fixed value: both architectures (#3506)
     assert set(params) == {"revision", "repo-url", "image-name", "gitops-repo", "app-repo"}
-    assert all(v.startswith("$(tt.params.") for v in params.values()), "no fixed values"
+    assert all(v.startswith("$(tt.params.") for v in params.values()), "nothing else is fixed"
 
 
 def test_admission_policy_ties_every_param_to_app_repo():
