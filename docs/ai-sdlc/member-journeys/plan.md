@@ -32,3 +32,22 @@ repositories, so it needs a cleanup rule); a nightly workflow on the LAN runner.
 - 26 Dec 2026: the owner picked option 1 for #3416 question 1: create the verifier account on k3s-lan and apply the same verifier RBAC files there. On AKS the account was made by hand, with no manifest in Git. `docs/runbooks/golden-path-verifier/serviceaccount.yaml` is the account and its token Secret, and the runbook beside it (`README.md`) applies it and the four RBAC files with `--context k3s-lan` on every command and makes its kubeconfig without printing the token (`tests/unit/test_verifier_serviceaccount.py`). Not yet applied (unverified). The k3s-lan journeys workflow comes later; it needs that kubeconfig as the `LAN_GOLDEN_PATH_KUBECONFIG` secret, Dex with the test users and the `argocd-dex-test-users` Secret on k3s-lan, and k3s-lan's Argo CD URL.
 - 27 Dec 2026: the Backstage front door no longer skips by design. `tests/acceptance/member_journeys/backstage_dex.py` signs in through `/api/auth/oidc/start`, Dex's local login and `/api/auth/oidc/handler/frame`, reads the result that page carries, then asks `/api/auth/oidc/refresh` who is signed in; the step checks the email and that the ID token's issuer is Dex (`tests/unit/test_journey_backstage_dex.py`, `tests/unit/test_journey_sign_in_steps.py`). Someone Backstage's resolver can't match to a User entity is reported as refused. It skips, with that reason, where `FAWKES_BACKSTAGE_URL` is not set, and `@wip` stays. To run live it needs User entities for the three Dex test users and `FAWKES_BACKSTAGE_URL` set in `member-journeys-aks.yml`.
 - 28 Dec 2026: the owner approved running the self-serve journey nightly (#3416). `member-journeys-aks.yml` runs `test_self_serve_delivery.py` after `test_sign_in.py` once the repository variable `JOURNEY_SERVICE` is set; without the `JOURNEY_GITHUB_TOKEN` secret that step is red, not skipped (`tests/unit/test_member_journeys_aks_workflow.py`). Each run makes a real commit and build and opens a production PR nobody merges. Not yet run on AKS (unverified): it waits for the owner to store both values.
+
+## Cleanup of the journey's production PRs (#3416, approved by the owner 2026-12-28)
+
+Each nightly run makes a commit, and the pipeline opens `promote-prod/<sha>` in `beta-check-fawkes-path-gitops`. Nothing
+merges or closes it, so the PRs pile up.
+
+**Choice:** a workflow in `beta-check-fawkes-path-gitops`, not in the journey. When a `promote-prod/*` PR opens, it
+closes the older open `promote-prod/*` PRs there and deletes their branches, with that repository's own `GITHUB_TOKEN`
+(`contents: write`, `pull-requests: write`). The newest PR stays open, so the journey can still check that only an
+approver can merge it.
+
+Not chosen: letting the journey close them, because its token would then need write access to pull requests.
+
+| Batch | Change | Done when |
+| --- | --- | --- |
+| Cleanup 1 | The workflow and a test of its selection logic in `beta-check-fawkes-path-gitops`; actions pinned by SHA | After two promotions, one `promote-prod/*` PR is open |
+
+**Verification Strategy:** a test over a made-up PR list (two older promotion PRs, the new one, one unrelated PR) fails
+first; only the two older ones are selected. Then check the repository after two nightly runs.
