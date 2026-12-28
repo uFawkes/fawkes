@@ -433,3 +433,19 @@ Pattern analysis first ruled out a node-wide network problem: only `argocd-repo-
 - Anyone who can create repos under `paruff` and holds the webhook secret can trigger a build.
 
 **Tracking:** #2603 (closed by this entry), #2190, #2600.
+
+---
+
+## KL-24 — `jsdom` and `css-select` Advisories in `design-system/` (Wait for Upstream)
+
+**Advisories (high, `npm audit` on 2026-12-28):** `parse5` 7.0.0–8.1.0 ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)) through `jsdom`, `@types/jsdom` and `jest-environment-jsdom`; `domutils` <=4.0.2 ([GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [GHSA-67qx-9g9r-35qr](https://github.com/advisories/GHSA-67qx-9g9r-35qr)) through `css-select` <=6.0.0 in `svgo`.
+
+**Why they stay:** each fix needs a new major version that the package depending on it does not accept yet (owner decision on #3800, 2026-12-28: such an advisory gets a written reason).
+- `jest-environment-jsdom` 30.5.2, the newest, depends on `jsdom ^26.1.0`; the fix needs `jsdom` 27+ (with `parse5` 8.1+). `npm audit fix --force` would instead downgrade it to 28.1.3, a major step back.
+- `rollup-plugin-postcss` → `cssnano` → `postcss-svgo` → `svgo` 4.1.0, the newest, depends on `css-select ^6.0.0`; the fix needs `css-select` 7 (with `domutils` 4.1).
+
+**Impact:** dev and build-time only. `jsdom` runs the Jest tests on HTML the tests write themselves, and `svgo` optimises SVGs from this repository during the build; neither parses untrusted input, and neither ships in the built package.
+
+**Mitigation:** Dependabot watches `/design-system`. Revisit when `jest-environment-jsdom` releases on `jsdom` 27+ and when `svgo` releases on `css-select` 7. An `overrides` entry outside the range the dependent declares is not used, because nothing proves those packages work with it.
+
+**Tracking:** #3800.
