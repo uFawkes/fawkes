@@ -20,7 +20,7 @@
 |---------------------|---------------------|
 | Script exits non-zero with readable diff when live state diverges | Run `./scripts/detect-drift.sh` against cluster with known drift; assert exit code 1 and diff output contains expected changes |
 | Action runs on schedule (daily cron) | Trigger workflow via `workflow_dispatch`; verify cron syntax `0 6 * * *` in workflow file |
-| Action runs on `platform/bootstrap/**` changes | Push a change to `platform/bootstrap/`; verify workflow triggers |
+| Action does not run on pushes or PRs ([#3809](https://github.com/uFawkes/fawkes/issues/3809)) | `tests/unit/test_detect_bootstrap_drift_triggers.py` fails if the workflow has any trigger other than `schedule` and `workflow_dispatch` |
 | Alert payload is valid JSON and log lines never leak into captured data (jq object values need parentheses; log helpers write to stderr) | `scripts/test-detect-drift.sh` runs the script against a fake `kubectl` and `curl`: drift exits 1 with a valid JSON alert carrying the diff, a kubectl error exits 2, no webhook sends nothing |
 | Dry-run on current cluster documented and tested | Run `./scripts/detect-drift.sh --dry-run`; verify it shows kustomization output and exits 0 |
 
@@ -39,7 +39,12 @@
 
 ### Task 2: Create `.github/workflows/detect-bootstrap-drift.yml`
 
-- Triggers: daily cron (06:00 UTC), push/PR to `main` on `platform/bootstrap/**`, `workflow_dispatch`
+- Triggers: daily cron (06:00 UTC) and `workflow_dispatch` only. The push trigger was removed in #3868 (#3809):
+  a push run compared Git with the cluster before Argo CD had synced, so it went red on the change itself.
+  Five of the failed push runs, 16 to 19 December 2026, showed real standing drift instead (the
+  `fawkesRevision` generator and `targetRevision` template on `platform-applications` and
+  `path-based-applications`); the daily runs were red on it too until 20 December, and the daily run
+  still catches such drift, a day later at most.
 - Uses `GOLDEN_PATH_KUBECONFIG` for cluster access
 - Resolves webhook URL from K8s secret → `SLACK_WEBHOOK_URL` → `MATTERMOST_WEBHOOK_URL`
 - Captures diff as artifact on drift detection
