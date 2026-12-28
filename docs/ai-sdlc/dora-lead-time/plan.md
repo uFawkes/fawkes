@@ -1,7 +1,8 @@
 # Plan: measure change lead time from commit to production
 
 **PRD:** [`../../prd/active.md`](../../prd/active.md) FR-5 | **Related:** #3671, #3179 |
-**Status:** Batch 1 is in the pull request that adds this plan. Batch 2 waits for the owner's answers below.
+**Status:** Batch 1 is in the pull request that adds this plan. Batch 2 has started: the calculation is in
+`services/dora-metrics/app/lead_time.py`; reading the promotions from GitHub and Argo CD is next.
 
 ## Problem
 
@@ -20,7 +21,7 @@ review, waiting and the production promotion, so it can read minutes when the re
      rules out using merge time (section 8).
    - **Link:** the production promotion commit names the image tag, and the tag is the service
      commit's short SHA (`platform/apps/tekton/golden-path-pipeline.yaml`).
-   - **Start:** that service commit, or the first commit of its pull request (question 1).
+   - **Start:** the first commit of its pull request (L1, answered).
    - A change with no production deployment is left out and counted as waiting, never as zero.
 3. **Switch the panels** to the new series once it has 30 days of data, and keep pipeline run
    time beside it under its own name.
@@ -43,10 +44,19 @@ dashboard's Service variable listed apps, and choosing one never filled the run-
 
 ## Questions for the owner
 
-| ID | Question | Suggestion |
-| --- | --- | --- |
-| L1 | Start at the first commit of the pull request, or at the commit merged to `main`? | First commit, as FR-5 says. It includes review time |
-| L2 | Which services first? | `python-fawkes-path` alone, until its number matches a hand count |
+| ID | Question | Suggestion | Owner's answer |
+| --- | --- | --- | --- |
+| L1 | Start at the first commit of the pull request, or at the commit merged to `main`? | First commit, as FR-5 says. It includes review time | First commit of the pull request (#3671, comment of 2026-12-27; Slack #fawkes-lfo-duet, 2026-12-28 10:35: "lead time from a PR's first commit to production sync") |
+| L2 | Which services first? | `python-fawkes-path` alone, until its number matches a hand count | `python-fawkes-path` first (same comment and message: "python-fawkes-path first") |
+
+## Batch 2: the calculation
+
+`lead_times()` takes main's history (oldest first), the merged pull requests (their merge commit and
+first-commit time) and the production syncs (image tag and sync time). A sync deploys every change
+merged at or before its commit; each change counts once, at the first sync that reaches it. A rollback
+to an older image, and a redeploy of one already seen, add nothing. A change not yet deployed is listed
+as waiting. An image tag that matches no commit on main, or more than one, is an error. No cluster
+data is needed to calculate; the inputs are passed in.
 
 ## Not checked yet
 
@@ -59,6 +69,7 @@ dashboard's Service variable listed apps, and choosing one never filled the run-
 - **Batch 1:** `tests/unit/test_dora_rules_and_dashboards.py` fails if a panel that shows
   `dora:lead_time_hours:*` is titled lead time, or doesn't say it stands in for it.
 - **Batch 2:** unit tests with made-up promotions: a normal change, one never promoted, a rollback,
-  and two changes promoted together. Then compare the published number with a hand count of five real
+  and two changes promoted together (`services/dora-metrics/tests/test_lead_time.py`, 6 failed first,
+  then passed). Then compare the published number with a hand count of five real
   production promotions. They must agree to the minute.
 - **Batch 3:** the same dashboard test, turned round: a panel titled lead time must use the new series.
