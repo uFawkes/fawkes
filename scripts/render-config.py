@@ -4,8 +4,9 @@
 First slice: the Tekton webhook Ingress (host hooks.<domain.base> and issuer domain.tlsIssuer) and the
 platform-endpoints ConfigMap that points Backstage at it. Second slice: that Ingress's source allowlist, the
 webhook ranges of gitHost.kind. Third slice: the Backstage and Grafana hosts, backstage.<domain.base> and
-grafana.<domain.base>, in their Ingress and in the URLs each app serves itself at. Only the lines below are
-rewritten; each must match
+grafana.<domain.base>, in their Ingress and in the URLs each app serves itself at. Fourth slice: the golden-path
+triggers build for amd64 and arm64 only when cluster.architectures lists both (the default), because a build that
+waits for a node the cluster does not have times out (#3506). Only the lines below are rewritten; each must match
 exactly once, so a manifest that drifts from them stops the render. The config is checked first with
 scripts/validate-config.py and an invalid one writes nothing. A second run changes nothing.
 
@@ -56,6 +57,44 @@ TARGETS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
+LISTENER = "platform/apps/tekton/eventlistener-github-skeleton.yaml"
+# A PipelineRun that builds for both architectures carries these lines just before its pipelineRef.
+BUILD_ANCHOR = "        pipelineRef:\n"
+BUILD_PARAM = """          # One image for amd64 and arm64 (#3506). A push then needs a node of each, so a cluster
+          # with one architecture must drop this and taskRunSpecs.
+          - name: multi-arch
+            value: "true"
+"""
+BUILD_PLACEMENT = """          - pipelineTaskName: build-{arch}
+            podTemplate:
+              nodeSelector:
+                kubernetes.io/arch: {arch}
+              tolerations:
+                - key: fawkes.io/arch
+                  operator: Equal
+                  value: {arch}
+                  effect: NoSchedule
+"""
+BUILD_BLOCK = (
+    BUILD_PARAM
+    + "        # The only override the admission policy allows: each build on its own architecture.\n"
+    + "        taskRunSpecs:\n"
+    + "".join(BUILD_PLACEMENT.format(arch=arch) for arch in ("amd64", "arm64"))
+)
+
+
+def render_builds(text: str, architectures: list[str]) -> str:
+    """Add or remove the two-architecture lines in every PipelineRun the listener's templates start."""
+    plain = text.replace(BUILD_BLOCK, "")
+    if "name: multi-arch" in plain or "taskRunSpecs:\n" in plain:
+        raise ValueError(f"{LISTENER}: the two-architecture lines differ from the ones this script writes")
+    runs = plain.count(BUILD_ANCHOR)
+    if not runs:
+        raise ValueError(f"{LISTENER}: found no pipelineRef to build for")
+    if len(architectures) == 1:
+        return plain
+    return plain.replace(BUILD_ANCHOR, BUILD_BLOCK + BUILD_ANCHOR)
+
 
 def render(text: str, rules: list[tuple[str, str]], values: dict[str, str], name: str) -> str:
     for pattern, template in rules:
@@ -86,6 +125,8 @@ def main() -> int:
     }
     try:
         rendered = {rel: render((args.root / rel).read_text(), rules, values, rel) for rel, rules in TARGETS.items()}
+        architectures = config.get("cluster", {}).get("architectures", ["amd64", "arm64"])
+        rendered[LISTENER] = render_builds(rendered[LISTENER], architectures)
     except (OSError, ValueError) as err:
         print(f"render-config: {err}; nothing rendered", file=sys.stderr)
         return 2
