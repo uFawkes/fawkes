@@ -79,4 +79,4 @@ One small PR per item.
 - **Required checks:** neither name changes, so the ruleset stays as it is.
 - **After:** two weeks after the last merge, measure again the same way and add
   the before and after figures to the baseline.
-- **Item 14:** `tests/unit/test_workflow_pr_concurrency.py` checks each of the three workflows' `concurrency` block. Live: push twice to the PR within a minute and link the older run shown as cancelled, with the newer run on the same PR completing.
+- **Item 14:** `tests/unit/test_workflow_pr_concurrency.py` checks each of the three workflows' `concurrency` block. Live: push twice to the PR within a minute and link the older run shown as cancelled, with the newer run on the same PR completing. Shown on #3871: its PR body links the cancelled run.
