@@ -258,6 +258,11 @@ spec:
                       - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
                         action: keep
                         regex: true
+                      # Every annotated pod in staging and prod has a ServiceMonitor, so
+                      # Prometheus already scrapes it; a copy from here doubles its series (#3899)
+                      - source_labels: [__meta_kubernetes_namespace]
+                        action: drop
+                        regex: staging|prod
                       # Use custom port if specified
                       - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
                         action: replace

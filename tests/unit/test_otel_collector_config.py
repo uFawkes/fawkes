@@ -5,6 +5,7 @@ Replaces the configuration scenarios of tests/bdd/features/opentelemetry-deploym
 endpoints resolving, deployed config equal to this one) are in tests/smoke/test_otel_collector.py.
 """
 
+import re
 from functools import cache
 from pathlib import Path
 
@@ -171,3 +172,20 @@ def test_collector_pods_name_their_own_counters() -> None:
     assert "system" in detection["detectors"]
     assert detection["override"] is False
     assert config()["exporters"]["prometheusremotewrite"]["resource_to_telemetry_conversion"]["enabled"] is True
+
+
+def test_pod_scrape_leaves_golden_path_namespaces_to_their_service_monitors() -> None:
+    """Prometheus scrapes staging and prod through ServiceMonitors; a second copy here doubles their series (#3899)."""
+    jobs = config()["receivers"]["prometheus"]["config"]["scrape_configs"]
+    rules = next(job for job in jobs if job["job_name"] == "kubernetes-pods")["relabel_configs"]
+    dropped = [
+        re.compile(rule["regex"])
+        for rule in rules
+        if rule.get("action") == "drop" and rule["source_labels"] == ["__meta_kubernetes_namespace"]
+    ]
+
+    def is_dropped(namespace: str) -> bool:
+        return any(regex.fullmatch(namespace) for regex in dropped)
+
+    assert is_dropped("staging") and is_dropped("prod")
+    assert not is_dropped("fawkes"), "only the namespaces whose apps all have a ServiceMonitor"
