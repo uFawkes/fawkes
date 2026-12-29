@@ -79,7 +79,8 @@ spec:
         fsGroup: 1001
       containers:
         - name: ${{ values.name }}
-          image: ghcr.io/${{ values.owner }}/${{ values.name }}:unbuilt
+          # The pipeline pushes here whoever owns the repo, and rewrites only this name.
+          image: ghcr.io/paruff/${{ values.name }}:unbuilt
           imagePullPolicy: Always
           ports:
             - name: http
