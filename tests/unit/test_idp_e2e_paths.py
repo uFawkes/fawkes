@@ -53,3 +53,10 @@ def test_every_file_the_job_builds_applies_or_runs_is_listed() -> None:
     assert len(inputs) >= 6, inputs  # two images, three applies, the smoke test
     missing = [p for p in inputs if not covered(p, TRIGGERS["push"]["paths"])]
     assert not missing, f"steps read paths the trigger doesn't list: {missing}"
+
+
+def test_no_step_is_a_placeholder() -> None:
+    """A step that only writes an empty report looks like a passing suite (#3770)."""
+    for step in STEPS:
+        assert "placeholder" not in step.get("name", "").lower(), step["name"]
+        assert 'tests="0" />' not in step.get("run", ""), step.get("name")

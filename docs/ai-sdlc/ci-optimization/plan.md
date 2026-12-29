@@ -61,6 +61,7 @@ One small PR per item.
   fault in a filtered path (invalid HCL, a broken manifest that E2E applies, a
   failing service test) and link the red run in the PR. Then show an unrelated
   change skipping the step while the check still reports.
+- **Item 3, the placeholder step (#3770):** the scheduled and push runs had a "Run full E2E suite (placeholder)" step that wrote an empty report and passed. It is removed; `test_no_step_is_a_placeholder` fails first and passes after. IDP E2E is not a required check, and the smoke report still feeds "Publish test results".
 - **Item 3 on main (#3770):** the unit test fails first (3 of 4) and fails again when a listed path is removed. The PR's own run is a change to an input (the workflow). After the merge, link the next push to main that touches none of the paths, with no IDP E2E run, and the next one that does, with a run.
 - **Items 4, 7, 8 (something is removed):** for Ruff, seed a lint fault in a
   service and link the red Code Quality run. For the deletions, link the search
