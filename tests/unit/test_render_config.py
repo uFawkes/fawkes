@@ -3,7 +3,8 @@
 First slice: the platform-endpoints ConfigMap and the Tekton webhook Ingress. This deployment's config renders
 both files byte for byte as committed; another domain changes only its host lines; an invalid config writes
 nothing. Second slice: the webhook Ingress allowlist comes from gitHost.kind. Third slice: the Backstage and
-Grafana hosts (their Ingress and the URLs each app serves itself at) come from domain.base. The renderer
+Grafana hosts (their Ingress and the URLs each app serves itself at) come from domain.base. Fourth slice: the
+Argo CD host and the Dex URLs (Dex runs inside Argo CD) come from domain.base too. The renderer
 validates with check-jsonschema first; without it these tests skip.
 Plan: docs/ai-sdlc/deployment-config/plan.md.
 """
@@ -26,7 +27,8 @@ ENDPOINTS = Path("platform/apps/backstage/platform-endpoints.yaml")
 TEKTON = Path("platform/apps/tekton/eventlistener-github-skeleton.yaml")
 BACKSTAGE = Path("platform/apps/backstage/backstage-application.yaml")
 GRAFANA = Path("platform/apps/prometheus/prometheus-application.yaml")
-FILES = (ENDPOINTS, TEKTON, BACKSTAGE, GRAFANA)
+ARGOCD = Path("infra/azure-argocd/values-aks.yaml")
+FILES = (ENDPOINTS, TEKTON, BACKSTAGE, GRAFANA, ARGOCD)
 UNCHANGED: dict[str, list[tuple[str, str]]] = {str(rel): [] for rel in FILES}
 
 pytestmark = pytest.mark.skipif(shutil.which("check-jsonschema") is None, reason="check-jsonschema not installed")
@@ -91,6 +93,10 @@ SECOND = [
             ],
             str(BACKSTAGE): [
                 (f"              baseUrl: https://backstage.{OLD}", "example.org"),
+                (
+                    f"                    metadataUrl: https://argocd.{OLD}/api/dex/.well-known/openid-configuration",
+                    "example.org",
+                ),
                 (f"              baseUrl: https://backstage.{OLD}", "example.org"),
                 (f"                origin: https://backstage.{OLD}", "example.org"),
                 (f"          host: backstage.{OLD}", "example.org"),
@@ -99,6 +105,16 @@ SECOND = [
                 (f"              - grafana.{OLD}", "example.org"),
                 (f"                  - grafana.{OLD}", "example.org"),
                 (f"              root_url: https://grafana.{OLD}", "example.org"),
+                (f"              auth_url: https://argocd.{OLD}/api/dex/auth", "example.org"),
+                (f"              token_url: https://argocd.{OLD}/api/dex/token", "example.org"),
+                (f"              api_url: https://argocd.{OLD}/api/dex/userinfo", "example.org"),
+            ],
+            str(ARGOCD): [
+                (f"  domain: argocd.{OLD}", "example.org"),
+                (f"      - argocd.{OLD}", "example.org"),
+                (f"    url: https://argocd.{OLD}", "example.org"),
+                (f"            - https://grafana.{OLD}/login/generic_oauth", "example.org"),
+                (f"            - https://backstage.{OLD}/api/auth/oidc/handler/frame", "example.org"),
             ],
         },
     ),

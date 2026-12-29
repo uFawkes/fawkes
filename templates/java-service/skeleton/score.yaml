@@ -79,7 +79,7 @@ resources:
       database: "${{ values.name }}"
 
 route:
-  host: "${{ values.name }}.${ENVIRONMENT}.fawkes.idp"
+  host: "${{ values.name }}.${ENVIRONMENT}.invalid"
   path: "/"
   tls:
     enabled: true

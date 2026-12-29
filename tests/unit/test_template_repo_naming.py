@@ -16,8 +16,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 FORMS = ["python-service", "java-service", "nodejs-service"]
-# A Node.js service's name ends in -nodejs-fawkes-path, so the language trigger builds it as Node.js (#3804).
-SUFFIX = {"python-service": "", "java-service": "", "nodejs-service": "-nodejs"}
+# A Java or Node.js service's name ends in -java-fawkes-path or -nodejs-fawkes-path, so the
+# language trigger builds it as that language (#3804).
+SUFFIX = {"python-service": "", "java-service": "-java", "nodejs-service": "-nodejs"}
 
 
 def _trigger_pattern(form: str = "python-service") -> str:

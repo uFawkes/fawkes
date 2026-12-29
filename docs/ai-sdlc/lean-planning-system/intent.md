@@ -11,7 +11,7 @@ The artifact chain (`intent.md → spec.md → plan.md`) exists for features but
 ## Proposed Outcome
 
 A collapsed 3-artifact lean system with explicit traceability:
-- **Years/Months:** `uFawkes.dev/VISION.md` + `suite-release/plan.md` (Phase 0–6 gates)
+- **Years/Months:** `uFawkes.dev` suite intent + `suite-release/plan.md` (Phase 0–6 gates)
 - **Weeks:** `fawkes/docs/prd/active.md` (30-day rolling PRD, traces to suite phase)
 - **Feature:** `fawkes/docs/ai-sdlc/<feature>/intent.md → spec.md → plan.md` (each traces up)
 - **Today/Execute:** Project #7 (GitHub Projects) — single source of truth for STATUS + ROUTING

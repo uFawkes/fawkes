@@ -1,7 +1,7 @@
 # CI optimization plan
 
 For #2397. Evidence: [`baseline.md`](baseline.md) and
-[`mapping.md`](mapping.md). Every change under `.github/workflows/` needs the
+[`mapping.md`](mapping.md); before and after minutes for #3677 are in [`after.md`](after.md). Every change under `.github/workflows/` needs the
 maintainer's approval first (`AGENTS.md` §6), and so does the `AGENTS.md` edit
 in item 5.
 

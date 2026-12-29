@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOOKS = "hooks.{base}"
 BACKSTAGE = "backstage.{base}"
 GRAFANA = "grafana.{base}"
+ARGOCD = "argocd.{base}"
 # Webhook source ranges per gitHost.kind, for the Ingress allowlist. GitHub's come from `gh api meta --jq .hooks`;
 # refresh them here, then render, if deliveries start returning 403. The HMAC check still authenticates each push.
 WEBHOOK_RANGES = {
@@ -41,12 +42,23 @@ TARGETS: dict[str, list[tuple[str, str]]] = {
         (r"^(            app:\n              baseUrl: https://)\S+()$", BACKSTAGE),
         (r"^(            backend:\n              baseUrl: https://)\S+()$", BACKSTAGE),
         (r"^(                origin: https://)\S+()$", BACKSTAGE),
+        (r"^(                    metadataUrl: https://)[^/\s]+(/api/dex/\.well-known/openid-configuration)$", ARGOCD),
         (r"^(          host: )\S+()$", BACKSTAGE),
     ],
     "platform/apps/prometheus/prometheus-application.yaml": [
         (r"^(            hosts:\n              - )\S+()$", GRAFANA),
         (r"^(                hosts:\n                  - )\S+()$", GRAFANA),
         (r"^(              root_url: https://)\S+()$", GRAFANA),
+        (r"^(              auth_url: https://)[^/\s]+(/api/dex/auth)$", ARGOCD),
+        (r"^(              token_url: https://)[^/\s]+(/api/dex/token)$", ARGOCD),
+        (r"^(              api_url: https://)[^/\s]+(/api/dex/userinfo)$", ARGOCD),
+    ],
+    "infra/azure-argocd/values-aks.yaml": [
+        (r"^(  domain: )\S+()$", ARGOCD),
+        (r"^(    hosts:\n      - )\S+()$", ARGOCD),
+        (r"^(    url: https://)\S+()$", ARGOCD),
+        (r"^(            - https://)[^/\s]+(/login/generic_oauth)$", GRAFANA),
+        (r"^(            - https://)[^/\s]+(/api/auth/oidc/handler/frame)$", BACKSTAGE),
     ],
     "platform/apps/tekton/eventlistener-github-skeleton.yaml": [
         (r"^(# https://)[^/\s]+(/tekton-webhook \(#3055, )", HOOKS),

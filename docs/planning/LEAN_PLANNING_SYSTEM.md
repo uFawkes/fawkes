@@ -11,7 +11,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ YEARS/MONTHS  │ uFawkes.dev/VISION.md + suite-release plan (Phase 0–6)     │
+│ YEARS/MONTHS  │ uFawkes.dev suite intent + suite-release plan (Phase 0–6)  │
 │               │   Suite north star, principles, phase gates, 10 repos      │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ WEEKS         │ fawkes/docs/prd/active.md  (30-day rolling PRD)            │
@@ -37,7 +37,7 @@
 
 | Horizon | Document | Owner | Cadence | Audience |
 |---|---|---|---|---|
-| **Years/Months** | `uFawkes.dev/VISION.md` + `suite-release/plan.md` | @paruff | Annual / per phase gate | All stakeholders |
+| **Years/Months** | `uFawkes.dev` suite intent + `suite-release/plan.md` | @paruff | Annual / per phase gate | All stakeholders |
 | **Weeks** | `fawkes/docs/prd/active.md` | @paruff | Weekly (session start) | Agents, Maintainer |
 | **Feature** | `fawkes/docs/ai-sdlc/<feature>/` | Feature lead | Per feature lifecycle | Implementation team |
 | **Today** | suite board queries | Agent | Session start | Agent doing the work |
@@ -50,7 +50,7 @@ Every artifact **must** trace upward explicitly:
 
 | Artifact | Must Reference (in header) |
 |---|---|
-| `uFawkes.dev/VISION.md` | — (root) |
+| `uFawkes.dev` suite intent | — (root) |
 | `suite-release/plan.md` | `VISION.md` phase gates |
 | `fawkes/docs/prd/active.md` | `VISION.md` → `suite-release` Phase N (Release Name) |
 | `docs/ai-sdlc/<feature>/intent.md` | `prd/active.md` goal + `suite-release` plane |
@@ -60,7 +60,7 @@ Every artifact **must** trace upward explicitly:
 
 **Example — `docs/prd/active.md` header:**
 ```markdown
-**Traces to:** uFawkes.dev/VISION.md → suite-release plan Phase 6 (fawkes Alpha)
+**Traces to:** uFawkes.dev suite intent → suite-release plan Phase 6 (fawkes Alpha)
 ```
 
 **Example — `docs/ai-sdlc/client-scale-delivery/intent.md` header:**
@@ -77,7 +77,7 @@ Every artifact **must** trace upward explicitly:
 ```markdown
 # PRD: Fawkes — <Current Focus>
 
-**Traces to:** uFawkes.dev/VISION.md → suite-release plan Phase <N> (<Release>)
+**Traces to:** uFawkes.dev suite intent → suite-release plan Phase <N> (<Release>)
 **Status:** Active | **Owner:** @paruff | **Horizon:** 30 days
 
 ## Problem
@@ -455,7 +455,7 @@ Weekly read of last 5 entries → exactly 1 process change
 
 | Stakeholder | Primary Doc | What They See |
 |---|---|---|
-| **Product Owner** | `uFawkes.dev/VISION.md`, `suite-release/plan.md` | Suite north star, phase gates |
+| **Product Owner** | `uFawkes.dev` suite intent, `suite-release/plan.md` | Suite north star, phase gates |
 | **Platform Engineer** | `docs/prd/active.md` | 30-day goals, today's outcome |
 | **Agent (Claude Code)** | `docs/prd/active.md` + feature `plan.md` | Today's task, verification commands |
 | **Agent (opencode)** | suite board "Ready for agent" query | Next claimable item with files, criteria |
@@ -468,7 +468,7 @@ Weekly read of last 5 entries → exactly 1 process change
 
 | Document | Replaced By | Archive Location |
 |---|---|---|
-| `VISION.md` (fawkes) | `uFawkes.dev/VISION.md` | `docs/archive/VISION.md` |
+| `VISION.md` (fawkes) | `uFawkes.dev` suite intent | `docs/archive/VISION.md` |
 | `MILESTONES.md` | PRD + suite plan | `docs/archive/MILESTONES.md` |
 | `EXECUTION_QUEUE.md` | PRD Goals + suite board | `docs/archive/EXECUTION_QUEUE.md` |
 | `plan-for-the-day.md` | PRD "Today's Outcome" | `docs/archive/plan-for-the-day.md` |
@@ -495,7 +495,7 @@ Weekly read of last 5 entries → exactly 1 process change
 
 | Document | Purpose |
 |---|---|
-| `uFawkes.dev/VISION.md` | Suite north star, principles, phase gates |
+| `uFawkes.dev` suite intent | Suite north star, principles, phase gates |
 | `uFawkes.dev/docs/ai-sdlc/suite-release/plan.md` | Phase 0–6 cross-repo release plan |
 | `docs/prd/active.md` | **This repo's 30-day PRD (canonical intent)** |
 | `docs/ai-sdlc/<feature>/` | Feature intent→spec→plan |

@@ -2,7 +2,7 @@
 
 **Traces to:** [`intent.md`](intent.md) → [`spec.md`](spec.md) | **Epics:** #3228 (0.4), #3229 (0.5), #1805 (0.6)
 | **Status:** the owner approved this plan's spec on 2026-11-27. Status lives
-on [Project #7](https://github.com/users/paruff/projects/7), not here.
+on [the suite board](https://github.com/orgs/uFawkes/projects/1) (uFawkes org Project 1), not here.
 
 Beta is one outcome: AC-BETA-01 to AC-BETA-07 pass, with evidence, six weeks
 after approval (by **2027-01-08**). The work is seven goals, each a `goal`
