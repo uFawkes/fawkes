@@ -22,6 +22,17 @@ MARKER = ".journey/last-run.txt"
 TIMEOUT = 20
 
 
+def _raise_with_body(r: requests.Response) -> None:
+    """Like raise_for_status, but keep GitHub's reason: its body names the rule or conflict (#3900).
+
+    GitHub's error body is its own JSON (message, documentation_url, status); it never echoes the request's headers,
+    so the token stays out of the log.
+    """
+    if not r.ok:
+        reason = f"{r.status_code} {r.reason} for {r.request.method} {r.url}: {r.text[:2000]}"
+        raise requests.HTTPError(reason, response=r)
+
+
 def push_marker(repo: str, token: str, api: str = "https://api.github.com", now: datetime | None = None) -> str:
     """Commit the run's time to MARKER on repo's default branch; return the new commit's SHA."""
     stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -35,9 +46,9 @@ def push_marker(repo: str, token: str, api: str = "https://api.github.com", now:
     if current.status_code == 200:
         body["sha"] = current.json()["sha"]
     elif current.status_code != 404:
-        current.raise_for_status()
+        _raise_with_body(current)
     r = requests.put(url, headers=headers, json=body, timeout=TIMEOUT)
-    r.raise_for_status()
+    _raise_with_body(r)
     return r.json()["commit"]["sha"]
 
 

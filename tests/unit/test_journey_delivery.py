@@ -26,6 +26,7 @@ PATH = "/repos/paruff/journey-probe/contents/.journey/last-run.txt"
 class FakeGitHub(BaseHTTPRequestHandler):
     existing: str | None = None
     puts: list[dict] = []
+    put_error: tuple[int, dict] | None = None
 
     def log_message(self, *args: object) -> None:
         pass
@@ -46,12 +47,16 @@ class FakeGitHub(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         FakeGitHub.puts.append(body)
+        if FakeGitHub.put_error:
+            self._json(*FakeGitHub.put_error)
+            return
         self._json(201, {"commit": {"sha": "abc1234def"}})
 
 
 @pytest.fixture
 def api():
     FakeGitHub.puts = []
+    FakeGitHub.put_error = None
     server = HTTPServer(("127.0.0.1", 0), FakeGitHub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
@@ -75,6 +80,17 @@ def test_a_later_run_updates_the_marker_in_place(api: str) -> None:
     FakeGitHub.existing = "blob123"
     journey_delivery.push_marker("paruff/journey-probe", "t", api=api, now=WHEN)
     assert FakeGitHub.puts[0]["sha"] == "blob123"
+
+
+def test_a_refused_marker_commit_reports_github_s_reason(api: str) -> None:
+    """The nightly log should say why GitHub refused the commit, not only its status (#3900)."""
+    FakeGitHub.existing = "blob123"
+    FakeGitHub.put_error = (409, {"message": "Repository rule violations found", "status": "409"})
+    with pytest.raises(journey_delivery.requests.HTTPError) as refused:
+        journey_delivery.push_marker("paruff/journey-probe", "t", api=api, now=WHEN)
+    assert "409" in str(refused.value)
+    assert "Repository rule violations found" in str(refused.value)
+    assert "Bearer" not in str(refused.value)
 
 
 def test_wait_for_stops_as_soon_as_the_check_passes() -> None:
