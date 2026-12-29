@@ -4,7 +4,8 @@ First slice: the platform-endpoints ConfigMap and the Tekton webhook Ingress. Th
 both files byte for byte as committed; another domain changes only its host lines; an invalid config writes
 nothing. Second slice: the webhook Ingress allowlist comes from gitHost.kind. Third slice: the Backstage and
 Grafana hosts (their Ingress and the URLs each app serves itself at) come from domain.base. Fourth slice: the
-Argo CD host and the Dex URLs (Dex runs inside Argo CD) come from domain.base too. The renderer
+Argo CD host and the Dex URLs (Dex runs inside Argo CD) come from domain.base too. Fifth slice: the Backstage,
+Grafana and Argo CD Ingress issuer comes from domain.tlsIssuer, like the webhook's. The renderer
 validates with check-jsonschema first; without it these tests skip.
 Plan: docs/ai-sdlc/deployment-config/plan.md.
 """
@@ -121,7 +122,13 @@ SECOND = [
     (
         "second-issuer",
         {"domain.tlsIssuer": "letsencrypt-staging"},
-        {**UNCHANGED, str(TEKTON): [(ISSUER + "letsencrypt-prod", "letsencrypt-staging")]},
+        {
+            str(ENDPOINTS): [],
+            str(TEKTON): [(ISSUER + "letsencrypt-prod", "letsencrypt-staging")],
+            str(BACKSTAGE): [("        " + ISSUER + "letsencrypt-prod", "letsencrypt-staging")],
+            str(GRAFANA): [("          " + ISSUER + "letsencrypt-prod", "letsencrypt-staging")],
+            str(ARGOCD): [("  " + ISSUER + "letsencrypt-prod", "letsencrypt-staging")],
+        },
     ),
 ]
 

@@ -4,7 +4,8 @@
 First slice: the Tekton webhook Ingress (host hooks.<domain.base> and issuer domain.tlsIssuer) and the
 platform-endpoints ConfigMap that points Backstage at it. Second slice: that Ingress's source allowlist, the
 webhook ranges of gitHost.kind. Third slice: the Backstage and Grafana hosts, backstage.<domain.base> and
-grafana.<domain.base>, in their Ingress and in the URLs each app serves itself at. Fourth slice: the golden-path
+grafana.<domain.base>, in their Ingress and in the URLs each app serves itself at, and the issuer of the Backstage,
+Grafana and Argo CD Ingresses, domain.tlsIssuer. Fourth slice: the golden-path
 triggers build for amd64 and arm64 only when cluster.architectures lists both (the default), because a build that
 waits for a node the cluster does not have times out (#3506). Only the lines below are rewritten; each must match
 exactly once, so a manifest that drifts from them stops the render. The config is checked first with
@@ -44,6 +45,7 @@ TARGETS: dict[str, list[tuple[str, str]]] = {
         (r"^(                origin: https://)\S+()$", BACKSTAGE),
         (r"^(                    metadataUrl: https://)[^/\s]+(/api/dex/\.well-known/openid-configuration)$", ARGOCD),
         (r"^(          host: )\S+()$", BACKSTAGE),
+        (r"^(            cert-manager\.io/cluster-issuer: )\S+()$", "{issuer}"),
     ],
     "platform/apps/prometheus/prometheus-application.yaml": [
         (r"^(            hosts:\n              - )\S+()$", GRAFANA),
@@ -52,6 +54,7 @@ TARGETS: dict[str, list[tuple[str, str]]] = {
         (r"^(              auth_url: https://)[^/\s]+(/api/dex/auth)$", ARGOCD),
         (r"^(              token_url: https://)[^/\s]+(/api/dex/token)$", ARGOCD),
         (r"^(              api_url: https://)[^/\s]+(/api/dex/userinfo)$", ARGOCD),
+        (r"^(              cert-manager\.io/cluster-issuer: )\S+()$", "{issuer}"),
     ],
     "infra/azure-argocd/values-aks.yaml": [
         (r"^(  domain: )\S+()$", ARGOCD),
@@ -59,6 +62,7 @@ TARGETS: dict[str, list[tuple[str, str]]] = {
         (r"^(    url: https://)\S+()$", ARGOCD),
         (r"^(            - https://)[^/\s]+(/login/generic_oauth)$", GRAFANA),
         (r"^(            - https://)[^/\s]+(/api/auth/oidc/handler/frame)$", BACKSTAGE),
+        (r"^(      cert-manager\.io/cluster-issuer: )\S+()$", "{issuer}"),
     ],
     "platform/apps/tekton/eventlistener-github-skeleton.yaml": [
         (r"^(# https://)[^/\s]+(/tekton-webhook \(#3055, )", HOOKS),
