@@ -35,6 +35,8 @@ class ProdSync:
 
     image_tag: str
     synced_at: datetime
+    baseline: bool = False
+    """Earlier syncs are unknown: what it had deployed counts as deployed, but is not timed."""
 
 
 @dataclass
@@ -65,7 +67,7 @@ def lead_times(main_shas: list[str], changes: list[Change], syncs: list[ProdSync
         if position <= deployed_up_to:
             continue
         for c in changes:
-            if deployed_up_to < merged_at[c.pr] <= position:
+            if not s.baseline and deployed_up_to < merged_at[c.pr] <= position:
                 result.lead_times[c.pr] = s.synced_at - c.first_commit_at
         deployed_up_to = position
     result.waiting = [c.pr for c in changes if merged_at[c.pr] > deployed_up_to]

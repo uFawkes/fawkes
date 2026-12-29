@@ -3,7 +3,8 @@
 **PRD:** [`../../prd/active.md`](../../prd/active.md) FR-5 | **Related:** #3671, #3179 |
 **Status:** Batch 1 is in the pull request that adds this plan. Batch 2 has started: the calculation is in
 `services/dora-metrics/app/lead_time.py` and `GitHubCollector.read_lead_time_inputs()` reads main's
-history and the merged pull requests (#3892); reading the production syncs from Argo CD is next.
+history and the merged pull requests (#3892). `app/prod_syncs.py` turns the production Application's sync
+history into the syncs; giving the service access to the Application, and publishing the metric, are next.
 
 ## Problem
 
@@ -61,8 +62,9 @@ data is needed to calculate; the inputs are passed in.
 
 ## Not checked yet
 
-- Where the sync time is best read from (the Argo CD API, the Application's own status, or a
-  metric), and whether the service may read it. Batch 2 starts by finding out.
+- The sync time and gitops revision come from the Application's `status.history` (checked on AKS, 29 Dec).
+  It keeps only about ten syncs, so the service must read it often. Whether it reads through the Kubernetes
+  API (RBAC) or the Argo CD API (a token) is not decided; either needs the owner.
 - Whether short SHAs stay unique enough in the golden-path repos.
 
 ## Verification Strategy
