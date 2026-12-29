@@ -15,6 +15,7 @@ import json
 import subprocess
 from datetime import datetime
 
+from ..lead_time import Change
 from .base import CommitInfo, MergedPR, RepoSourceCollector
 
 GH_TIMEOUT_SECONDS = 30
@@ -108,6 +109,53 @@ class GitHubCollector(RepoSourceCollector):
                 )
             )
         return merged_prs
+
+    def read_lead_time_inputs(self, repo: str) -> tuple[list[str], list[Change]]:
+        """main's history (oldest first) and the pull requests merged into it, as lead_times() takes them.
+
+        Everything or nothing: a failed or cut-off read raises, so it is never taken for "no changes".
+        """
+        try:
+            self._check_repo_name(repo)
+            history = self._run_gh(
+                "api", "--paginate", f"repos/{repo}/commits?sha=main&per_page=100", "--jq", ".[].sha"
+            )
+            main_shas = history.split()[::-1]  # GitHub lists newest first
+            listing = json.loads(
+                self._run_gh(
+                    "pr",
+                    "list",
+                    "--repo",
+                    repo,
+                    "--state",
+                    "merged",
+                    "--base",
+                    "main",
+                    "--json",
+                    "number,mergeCommit",
+                    "--limit",
+                    str(PR_LIST_LIMIT),
+                )
+            )
+            if len(listing) >= PR_LIST_LIMIT:
+                raise RuntimeError(f"{repo}: merged PR list hit the limit of {PR_LIST_LIMIT}")
+            return main_shas, [self._read_change(repo, pr, set(main_shas)) for pr in listing]
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(f"reading lead time inputs of {repo} failed: {error.stderr}") from error
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError(f"reading lead time inputs of {repo} timed out: {error}") from error
+
+    def _read_change(self, repo: str, pr: dict, main_shas: set[str]) -> Change:
+        number = str(pr["number"])
+        merge_sha = (pr.get("mergeCommit") or {}).get("oid")
+        if merge_sha not in main_shas:
+            raise RuntimeError(f"{repo}: pull request {number} has merge commit {merge_sha}, not on main")
+        commits = json.loads(self._run_gh("pr", "view", number, "--repo", repo, "--json", "commits"))["commits"]
+        if not commits:
+            raise RuntimeError(f"{repo}: pull request {number} lists no commits")
+        # Authored, not committed: a rebase rewrites the committed date and would hide the time spent in review.
+        first_commit_at = min(datetime.fromisoformat(c["authoredDate"]) for c in commits)
+        return Change(pr=number, merge_sha=merge_sha, first_commit_at=first_commit_at)
 
     def get_golden_path(self, repo: str) -> str | None:
         try:

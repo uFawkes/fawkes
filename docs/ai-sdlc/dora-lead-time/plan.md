@@ -2,7 +2,8 @@
 
 **PRD:** [`../../prd/active.md`](../../prd/active.md) FR-5 | **Related:** #3671, #3179 |
 **Status:** Batch 1 is in the pull request that adds this plan. Batch 2 has started: the calculation is in
-`services/dora-metrics/app/lead_time.py`; reading the promotions from GitHub and Argo CD is next.
+`services/dora-metrics/app/lead_time.py` and `GitHubCollector.read_lead_time_inputs()` reads main's
+history and the merged pull requests (#3892); reading the production syncs from Argo CD is next.
 
 ## Problem
 
@@ -70,6 +71,7 @@ data is needed to calculate; the inputs are passed in.
   `dora:lead_time_hours:*` is titled lead time, or doesn't say it stands in for it.
 - **Batch 2:** unit tests with made-up promotions: a normal change, one never promoted, a rollback,
   and two changes promoted together (`services/dora-metrics/tests/test_lead_time.py`, 6 failed first,
-  then passed). Then compare the published number with a hand count of five real
+  then passed), and of the GitHub reader with recorded responses
+  (`services/dora-metrics/tests/test_lead_time_inputs.py`, 9 failed first). Then compare the published number with a hand count of five real
   production promotions. They must agree to the minute.
 - **Batch 3:** the same dashboard test, turned round: a panel titled lead time must use the new series.

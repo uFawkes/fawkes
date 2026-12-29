@@ -5,7 +5,8 @@ and the first service (L2: python-fawkes-path). The end is the first time Argo C
 production app to an image that contains the change. The image tag is the short SHA of a commit on the service's
 `main` (platform/apps/tekton/golden-path-pipeline.yaml), so a sync deploys every change merged up to that commit.
 
-This module only calculates. Reading the pull requests, main's history and the production syncs is the caller's.
+This module only calculates. `GitHubCollector.read_lead_time_inputs()` reads the pull requests and main's history;
+reading the production syncs is not built yet.
 """
 
 from __future__ import annotations
