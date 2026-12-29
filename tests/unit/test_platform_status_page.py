@@ -20,7 +20,6 @@ SUITES = {
     "aks-smoke-tests.yml",
     "release-gate-lan.yml",
     "lan-smoke-report.yml",
-    "golden-path-acceptance-tests.yml",
     "recovery-checks.yml",
 }
 CATALOG = ROOT / "catalog/platform-status.yaml"

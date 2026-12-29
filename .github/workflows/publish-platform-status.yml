@@ -12,7 +12,6 @@ on:
       - AKS Smoke Tests
       - Release Gate (LAN k3s)
       - LAN Smoke Report
-      - Golden Path Acceptance Tests
       - Recovery Checks
     types: [completed]
     branches: [main]

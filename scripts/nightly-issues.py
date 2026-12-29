@@ -41,7 +41,6 @@ SUITES = (
     Suite("aks-smoke", "aks-smoke-tests.yml"),
     Suite("release-gate-lan", "release-gate-lan.yml"),
     Suite("lan-smoke-report", "lan-smoke-report.yml"),
-    Suite("golden-path-acceptance", "golden-path-acceptance-tests.yml"),
     Suite("member-journeys", "member-journeys-aks.yml", reports=False),
     Suite("recovery-checks", "recovery-checks.yml"),
 )
