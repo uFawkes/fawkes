@@ -67,9 +67,6 @@ spec:
         prometheus.io/port: "3000"
         prometheus.io/path: "/metrics"
     spec:
-      # The pipeline builds amd64 images only.
-      nodeSelector:
-        kubernetes.io/arch: amd64
       serviceAccountName: ${{ values.name }}
       # A Buildpacks image runs as the builder's CNB user and group, 1001.
       securityContext:
