@@ -22,6 +22,8 @@ review, waiting and the production promotion, so it can read minutes when the re
    - **Link:** the production promotion commit names the image tag, and the tag is the service
      commit's short SHA (`platform/apps/tekton/golden-path-pipeline.yaml`).
    - **Start:** the first commit of its pull request (L1, answered).
+   - **Access (owner, 29 Dec):** Kubernetes RBAC, not an Argo CD token: `get` on the measured production
+     Application only (`platform/apps/dora-metrics/rbac.yaml`, `tests/unit/test_dora_metrics_rbac.py`).
    - A change with no production deployment is left out and counted as waiting, never as zero.
 3. **Switch the panels** to the new series once it has 30 days of data, and keep pipeline run
    time beside it under its own name.
