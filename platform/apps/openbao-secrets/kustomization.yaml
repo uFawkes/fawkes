@@ -23,3 +23,4 @@ resources:
   - clustersecretstore.yaml
   - externalsecrets.yaml
   - openbao-backup.yaml
+  - github-oauth-applicationset.yaml
