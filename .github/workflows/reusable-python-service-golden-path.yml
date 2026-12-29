@@ -298,6 +298,15 @@ jobs:
             --body "Automated GitOps update for commit ${GITHUB_SHA}." \
             --base main --head "${BRANCH}"
           gh pr merge "${BRANCH}" --auto --squash
+          # This bump supersedes any older open one for the same service: close
+          # them, so merging one later can't put an older image back (#3913).
+          # Their branches stay; deleting them is a separate decision.
+          export BRANCH
+          gh pr list --state open --base main --limit 100 --json number,headRefName --jq \
+            '.[] | select(.headRefName != env.BRANCH and (.headRefName | test("^gitops/" + env.SERVICE_NAME + "-[0-9a-f]+$"))) | .number' |
+            while read -r old; do
+              gh pr close "${old}" --comment "Superseded by ${BRANCH}, which carries a newer image (#3913)."
+            done
 
       - name: job-finish
         if: always()
