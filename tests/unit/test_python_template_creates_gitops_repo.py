@@ -38,7 +38,7 @@ def test_gitops_skeleton_is_fetched_after_the_app_repo_is_published():
     assert fetch["action"] == "fetch:template"
     assert fetch["input"]["url"] == "./gitops-skeleton"
     assert fetch["input"]["targetPath"] == "./gitops"
-    # The pipeline names the image ghcr.io/<owner>/<repo> and the gitops repo <owner>/<repo>-gitops.
+    # The pipeline names the image ghcr.io/paruff/<repo> and the gitops repo <owner>/<repo>-gitops.
     assert fetch["input"]["values"]["name"] == REPO
     assert fetch["input"]["values"]["owner"] == OWNER
 
@@ -94,7 +94,7 @@ def test_skeleton_renders_for_each_environment_the_applicationset_deploys(tmp_pa
 def test_promote_step_can_bump_the_image_in_base_deployment():
     # gitops-promote runs: sed "s|image: <image-name>:.*|image: <image-name>:<tag>|" base/deployment.yaml
     text = (SKELETON / "base" / "deployment.yaml").read_text()
-    assert re.search(r"^\s+image: ghcr\.io/\$\{\{ values\.owner \}\}/\$\{\{ values\.name \}\}:\S+$", text, re.MULTILINE)
+    assert re.search(r"^\s+image: ghcr\.io/paruff/\$\{\{ values\.name \}\}:\S+$", text, re.MULTILINE)
 
 
 def test_pull_secret_is_set_by_the_overlays_not_the_base():

@@ -4,9 +4,9 @@
 |---|---|
 | Issue | #3463 (epic #3229; AC-BETA-01 portal half, unblocks #2629 and #2354) |
 | Primary milestone | 0.5 Self-serve delivery |
-| Track | `cluster`, access `staging` (= `fawkes-dev-aks`) |
+| Track | `cluster`, access `staging` (= `fawkes-dev-aks`); tasks 7 to 11 also `k3s-lan` |
 | Planned by | Claude Code, Sonnet 5.5, with read access to `fawkes-dev-aks` and Backstage v1.55.2 source |
-| ready-for-build | **yes** for tasks 1, 3 and 3b; task 4 adds a workflow and task 5 an Application, so each asks first |
+| ready-for-build | **yes** for tasks 1, 3 and 3b; task 4 adds a workflow and task 5 an Application, so each asks first. Tasks 7 to 11 (`k3s-lan`, added 2026-12-29) start once their plan merges |
 | Sign-off | @paruff: spec approved 2026-12-22 (chat) for Dex only, both buttons chosen 2026-12-24 (chat); this plan awaits merge of its PR |
 
 ## Objective
@@ -32,6 +32,11 @@ for every task (`AGENTS.md` §2).
 | 5b | Docs after task 5 (#3792): `platform/apps/backstage/README.md` gives the real address, Dex sign-in, the three Secrets and the image source; both GitHub OAuth how-to pages say Backstage's GitHub provider is off until 3b. Checked by the docs build (`mkdocs-validate`) | S | Claude Code | 5 |
 | 5c | Checks after task 5 (#3463): `scripts/validate-at-beta-04-sso.sh` checks the oidc provider (Dex `metadataUrl`), `/api/auth/oidc/start?env=production` (302) and `/api/auth/oidc/handler/frame` (200), not `/api/auth/github`; it and `scripts/validate-plane-portal.sh` check `backstage-dex-oauth`/`clientSecret` and `backstage-session`/`AUTH_SESSION_SECRET` with a template that prints only `set`, never a value. Tests failed first: 5 of 7 (`tests/unit/test_validate_at_beta_04_sso.py`), 4 of 4 (`tests/bats/unit/test_validate_plane_portal_oauth.bats`); both pass now. No Application manifest changes | S | Claude Code (Duet) | 5 |
 | 6 | Live walk-through (AC1 to AC5), on each button: allowed developer in, outsider refused, same Backstage user both ways. Then anonymous 401, and a non-maintainer scaffolds one service. Evidence on #3463, #2629 and #3229 | S | Claude Code Sonnet with owner and a non-maintainer | 3b, 5 |
+| 7 | LAN check before building: run the signed image locally against the LAN Dex to show it accepts an `http` issuer and that a Dex login yields a `preferred_username` (GitHub, and the test users). If `http` is refused, stop and return to the owner: TLS for LAN Argo CD becomes its own change | S | Claude Code | plan merged |
+| 8 | Per-cluster values: a `k3s-lan` overlay of `platform/bootstrap` and a template change in `platform-applicationset.yaml` that passes Backstage's `ingress.host`, `app.baseUrl`, `backend.baseUrl`, `cors.origin` and Dex `metadataUrl` as Helm parameters; `scripts/lib/argocd.sh` applies the overlay on that context. Failing render tests first, including AKS unchanged. **Edits an ApplicationSet: owner approval** | M | Claude Code Sonnet | 7 |
+| 9 | Owner creates a GitHub OAuth app (callback `http://argocd.192.168.1.15.nip.io/api/dex/callback`) and stores it with `scripts/put-secret.sh` as `argocd/argocd-github-oauth` on `k3s-lan` only | S | owner | plan merged |
+| 10 | `infra/terraform/argocd/values-lan.yaml`: the GitHub connector (teams `developers`, `approvers`) and the `backstage` static client, no `offline_access`; test users kept. Update `tests/smoke/lan_scope.py` and the preflight list so that secret is no longer optional. Failing tests first. **`infra/`: second human reviewer**; apply only after 9 is synced | M | Claude Code (security) | 8, 9 |
+| 11 | Walk-through on `k3s-lan` (AC8, AC9), browser trusting the LAN CA. Evidence on #3463 | S | Claude Code with owner | 10 |
 
 Order of risk: task 5 changes what runs in front of a public URL. Merge it only after tasks 2b and 4 are live and
 `cosign verify` passes on the image's digest (spec Q4).
@@ -73,6 +78,18 @@ curl -s -o /dev/null -w '%{http_code}\n' https://backstage.platform.ufawkes.dev/
 Plus screenshots of AC1 (the sign-in page), AC2 (catalog and templates) and AC3 (outsider refused), and the first
 PipelineRun of the scaffolded service (AC5). A merged PR is not evidence.
 
+`k3s-lan` (tasks 7 to 11), offline first:
+
+```bash
+uv run pytest tests/unit/test_backstage_lan_overlay.py tests/unit/test_dex_lan_sign_in.py -q   # new, red first
+kubectl kustomize platform/bootstrap > aks.yaml   # AKS: no Backstage parameters
+kubectl kustomize platform/bootstrap/overlays/k3s-lan | grep -A12 'backstage'
+```
+
+Then on the cluster: `/api/auth/oidc/start?env=production` on `backstage.192.168.1.15.nip.io` redirects to the LAN Dex, the
+token endpoint accepts the client secret, and task 11's browser evidence. The catalog `baseUrl` change is live only after
+the bootstrap overlay is applied by the repo script; no hand `kubectl apply`.
+
 ## Risks
 
 | Risk | Mitigation |
@@ -83,6 +100,9 @@ PipelineRun of the scaffolded service (AC5). A merged PR is not evidence.
 | OIDC claim does not match a `User` entity, so allowed people are refused | Q3 answered with evidence before task 5; the live walk-through tests a real account |
 | An unsigned or badly signed image runs unnoticed: `verify-golden-path-images` matches only the `staging` and `prod` namespaces, and Backstage runs in `fawkes` (spec Q4) | Sign in task 4 with the same flags as the pipeline; run `cosign verify` on the digest before task 5 |
 | Backstage stays unreachable for people until task 6 | It is already so today; no data leaks (anonymous API 401) |
+| Backstage refuses an `http` Dex issuer on the LAN | Task 7 proves it before anything is built |
+| LAN Dex is Argo CD's sign-in there; a bad connector breaks it | The admin login stays on for recovery; test-user sign-in is checked after the apply |
+| Sign-in traffic to LAN Dex is unencrypted | Accepted for a trusted LAN only (spec, D6 to D8) |
 
 ## Factory spec block
 
@@ -95,4 +115,4 @@ PipelineRun of the scaffolded service (AC5). A merged PR is not evidence.
 - **Automated checks.** Unit tests, render checks, pre-commit, pr-size, commit-lint, the image build's trivy gate.
 - **Merge gate.** Human reviewer (@paruff); security and `infra/` changes; no self-merge.
 - **Out-of-scope guard.** No `kubectl apply` by hand, no secrets in git, no `latest` tags, no `--no-verify`, no changes to
-  Argo CD's GitHub connector.
+  the AKS Argo CD's GitHub connector.
