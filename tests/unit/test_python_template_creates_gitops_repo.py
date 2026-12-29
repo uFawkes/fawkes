@@ -79,7 +79,8 @@ def test_skeleton_renders_for_each_environment_the_applicationset_deploys(tmp_pa
     account = next(d for d in docs if d["kind"] == "ServiceAccount")
     assert account["imagePullSecrets"] == [{"name": "ghcr-pull"}]
     kinds = sorted(d["kind"] for d in docs)
-    assert kinds == [
+    # Staging has a third: the canary traffic (#3556).
+    assert kinds == ["AnalysisTemplate"] * (overlay == "beta") + [
         "AnalysisTemplate",
         "AnalysisTemplate",
         "Ingress",
