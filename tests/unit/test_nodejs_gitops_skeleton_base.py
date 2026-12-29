@@ -81,12 +81,15 @@ def _overlay(name: str) -> dict:
 @pytest.mark.parametrize(("overlay", "namespace"), [("beta", "staging"), ("prod", "prod")])
 def test_overlay_sets_the_namespace_the_applicationset_deploys_to_and_the_pull_secret(overlay, namespace):
     kustomization = _overlay(overlay)
-    assert kustomization["resources"] == ["../../base"]
+    # Staging also sends its own canary traffic (#3556, tests/unit/test_template_canary_traffic.py).
+    staging = overlay == "beta"
+    assert kustomization["resources"] == ["../../base"] + (["synthetic-traffic.yaml"] if staging else [])
     assert kustomization["namespace"] == namespace
     patches = {p["target"]["kind"]: yaml.safe_load(p["patch"]) for p in kustomization["patches"]}
+    traffic = {"analysis": {"templates": [{"templateName": f"{VALUES['name']}-synthetic-traffic"}]}}
     assert patches["Rollout"] == [
         {"op": "replace", "path": "/spec/strategy/canary/analysis/args/1/value", "value": namespace}
-    ]
+    ] + ([{"op": "add", "path": "/spec/strategy/canary/steps/2", "value": traffic}] if staging else [])
     assert patches["ServiceAccount"] == [{"op": "add", "path": "/imagePullSecrets", "value": [{"name": "ghcr-pull"}]}]
 
 

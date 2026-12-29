@@ -20,13 +20,12 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: fawkes
-
 resources:
   - deployment.yaml
   - service.yaml
   - serviceaccount.yaml
   - servicemonitor.yaml
+  - rbac.yaml
 
 commonLabels:
   app: dora-metrics

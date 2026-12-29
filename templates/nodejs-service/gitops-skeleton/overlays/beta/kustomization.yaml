@@ -24,6 +24,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - synthetic-traffic.yaml
 
 namespace: staging
 
@@ -36,6 +37,13 @@ patches:
       - op: replace
         path: /spec/strategy/canary/analysis/args/1/value
         value: staging
+      # Send traffic while the canary is up (uFawkes/fawkes#3556).
+      - op: add
+        path: /spec/strategy/canary/steps/2
+        value:
+          analysis:
+            templates:
+              - templateName: ${{ values.name }}-synthetic-traffic
   # Packages are private (#2601 option 2): pull with this environment's ghcr-pull Secret.
   - target:
       kind: ServiceAccount
