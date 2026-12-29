@@ -48,6 +48,17 @@ dex:
       memory: 512Mi
 
 configs:
+  # Argo CD's entry for the cluster it runs in, labelled so the openbao-github-oauth ApplicationSet
+  # (platform/apps/openbao-secrets) syncs the GitHub OAuth secrets here and not on k3s-lan, which
+  # has no GitHub OAuth apps (#3699). No credentials: Argo CD uses its own service account.
+  clusterCredentials:
+    in-cluster:
+      server: https://kubernetes.default.svc
+      labels:
+        fawkes.io/github-oauth: "true"
+      config:
+        tlsClientConfig:
+          insecure: false
   cm:
     url: https://argocd.platform.ufawkes.dev
     # GitHub (Dex) is the only way in (#2437 rule 3, #3052). The local-dev values leave the

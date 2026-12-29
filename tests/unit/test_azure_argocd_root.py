@@ -119,3 +119,15 @@ def test_developers_sync_staging_only_and_approvers_sync_production() -> None:
     assert "p, role:developer, applications, sync, golden-paths-staging/*, allow" in csv
     assert "golden-paths-prod" not in "\n".join(ln for ln in csv.splitlines() if "role:developer" in ln)
     assert "p, role:approver, applications, sync, golden-paths-prod/*, allow" in csv
+
+
+def test_aks_labels_its_own_cluster_as_having_github_oauth() -> None:
+    """Only AKS has the GitHub OAuth apps; k3s-lan has no such label, so it skips those secrets (#3699).
+
+    The chart turns this entry into Argo CD's cluster Secret for the cluster it runs in (in-cluster), with the label
+    the openbao-github-oauth ApplicationSet selects on. Empty credentials mean Argo CD's own service account.
+    """
+    cluster = _values()["configs"]["clusterCredentials"]["in-cluster"]
+    assert cluster["server"] == "https://kubernetes.default.svc"
+    assert cluster["labels"] == {"fawkes.io/github-oauth": "true"}
+    assert cluster["config"] == {"tlsClientConfig": {"insecure": False}}
