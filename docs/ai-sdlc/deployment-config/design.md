@@ -69,7 +69,7 @@ schemaVersion: v1alpha1
 deployment: {name: ufawkes-dev, environment: dev}
 domain: {base: platform.ufawkes.dev, tlsIssuer: letsencrypt-prod}
 cloud: {provider: azure, region: <from infra variables>}
-gitHost: {kind: github, org: paruff}
+gitHost: {kind: github, org: uFawkes}
 registry: {host: ghcr.io, org: paruff}
 secretStore: {kind: openbao}
 services:

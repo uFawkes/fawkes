@@ -36,7 +36,7 @@ cloud:
   region: westeurope
 gitHost:
   kind: github
-  org: paruff
+  org: uFawkes
   secretRefs:
     token: fawkes/tekton-gitops-github-token
     webhookSecret: fawkes/github-webhook-secret
