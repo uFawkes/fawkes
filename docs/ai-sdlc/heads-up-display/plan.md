@@ -55,3 +55,4 @@ Duet part: docs build, the template unit test and the Jest test, all dry runs. C
 
 - 22 Dec 2026: tasks 1 and 2 done in [`intent.md`](intent.md) and [`spec.md`](spec.md). The plugin table shows almost every plugin needs credentials, so the spec proposes links only for 0.7 (D1). Three questions for the owner are in the spec.
 - 23 Dec 2026: the owner answered the spec's three questions in Slack: links only for 0.7, build the Tools card and VSM page in #3463's image, keep six VSM stages. Recorded in [`spec.md`](spec.md); the build waits for #3463.
+- 29 Dec 2026: the owner agreed to start tasks 4 and 5 on #3463's image without waiting for #3463 to close (Slack, question 4). Task 4: `templates/register-existing-repo/catalog-info.yaml` and `docs/how-to/register-an-existing-repo.md`, checked by `tests/unit/test_register_existing_repo.py` (spec AC 2). The steps are unverified until task 6 runs them on the cluster.
