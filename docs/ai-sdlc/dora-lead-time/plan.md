@@ -4,7 +4,9 @@
 **Status:** Batch 1 is in the pull request that adds this plan. Batch 2 has started: the calculation is in
 `services/dora-metrics/app/lead_time.py` and `GitHubCollector.read_lead_time_inputs()` reads main's
 history and the merged pull requests (#3892). `app/prod_syncs.py` turns the production Application's sync
-history into the syncs; giving the service access to the Application, and publishing the metric, are next.
+history into the syncs. `app/service_lead_time.py` publishes `fawkes_service_change_lead_time_hours`, the
+median over changes deployed in the last 30 days (`tests/test_service_lead_time.py`); it needs the access in
+pull request 3909. Next: compare it with a hand count, then the panels.
 
 ## Problem
 
