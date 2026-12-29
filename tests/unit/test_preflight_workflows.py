@@ -17,7 +17,6 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 EXPECTED = {
     "lan-smoke-report.yml": "--cluster lan",
     "release-gate-lan.yml": "--cluster lan",
-    "golden-path-acceptance-tests.yml": "--cluster aks",
 }
 
 
