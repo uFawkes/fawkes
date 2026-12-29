@@ -67,9 +67,6 @@ spec:
         prometheus.io/port: "${{ values.port }}"
         prometheus.io/path: "/metrics"
     spec:
-      # The pipeline builds amd64 images only.
-      nodeSelector:
-        kubernetes.io/arch: amd64
       serviceAccountName: ${{ values.name }}
       # A Buildpacks image runs as the builder's CNB user and group, 1001.
       securityContext:
@@ -79,7 +76,8 @@ spec:
         fsGroup: 1001
       containers:
         - name: ${{ values.name }}
-          image: ghcr.io/${{ values.owner }}/${{ values.name }}:unbuilt
+          # The pipeline pushes here whoever owns the repo, and rewrites only this name.
+          image: ghcr.io/paruff/${{ values.name }}:unbuilt
           imagePullPolicy: Always
           ports:
             - name: http

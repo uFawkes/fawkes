@@ -58,3 +58,29 @@ Status lives on [Project #7](https://github.com/users/paruff/projects/7), not he
 5. **AC5** A non-maintainer scaffolds a service from a template into a new repo. Evidence: the new repo and its first PipelineRun. (This is the Backstage half of AC-BETA-01.)
 6. **AC6** The running image is built from a pinned upstream release, signed, pinned by digest, and `trivy image --severity HIGH,CRITICAL --ignore-unfixed` reports none. Evidence: scan output and `cosign verify` passing on the pinned digest (Q4).
 7. **AC7** No secret is in git: the Dex client secret, the session secret and the GitHub OAuth app's secret come from OpenBao through External Secrets.
+
+## k3s-lan sign-in (added 2026-12-29, approved when this change merges)
+
+The owner chose to give `k3s-lan` Backstage sign-in, with per-cluster hostnames, a GitHub connector on the LAN Dex and LAN
+certificate trust ([#3463](https://github.com/uFawkes/fawkes/issues/3463)). Until then the sections above cover AKS only.
+
+Observed on 2026-12-28 and 29: `k3s-lan` Backstage carries the AKS hostnames, so it calls AKS's Dex, which answers
+`401 invalid_client`. The LAN Dex has no GitHub connector and no `backstage` client. A LAN Backstage pod reaches the LAN
+Dex discovery URL (200). `argocd/argocd-backstage-dex` is already synced there; `argocd/argocd-github-oauth` does not exist.
+
+| ID | Question | Answer | Why |
+| --- | --- | --- | --- |
+| D6 | LAN addresses | `https://backstage.192.168.1.15.nip.io`, with the certificate from `Fawkes k3s-lan CA`; Dex stays at `http://argocd.192.168.1.15.nip.io/api/dex` | Same `nip.io` scheme Argo CD uses there; needs no public DNS |
+| D7 | How does one repo serve two hostnames? | The ApplicationSet gives Backstage per-cluster Helm parameters from a LAN overlay of `platform/bootstrap`; with no overlay, AKS renders as today | ADR-045's renderer writes one deployment per repo, so it can't hold a second cluster's values |
+| D8 | LAN identity | The LAN Dex gets a GitHub connector limited to the same teams, with its own OAuth app. The test users stay | Owner's choice. This reverses, for `argocd-github-oauth` only, the #3699 decision of 2026-12-26 to leave it off the LAN |
+
+- **What travels in the clear:** the LAN Dex is plain HTTP, so sign-in codes, tokens and Backstage's Dex client secret
+  cross the LAN unencrypted. That is acceptable only on a trusted network; TLS for the LAN Argo CD is not in this change.
+- **Certificate trust:** only browsers need the LAN CA. Backstage calls Dex over HTTP, so the pod needs no CA.
+
+Added acceptance criteria:
+
+- **AC8** On `k3s-lan`, the sign-in start redirects to the LAN Dex, and a `uFawkes` developer signs in and sees the catalog
+  and templates. Evidence: pasted redirect and screenshot.
+- **AC9** On `k3s-lan`, an outsider is refused and anonymous catalog requests get 401. Evidence: the attempts, logged.
+- **AC10** The AKS render of Backstage and Argo CD is unchanged. Evidence: render tests.
