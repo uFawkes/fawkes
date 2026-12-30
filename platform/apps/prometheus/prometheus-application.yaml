@@ -667,9 +667,6 @@ spec:
             # auth, which would still accept the admin password over the API.
             auth:
               disable_login_form: true
-              # Temporary (#3418): paruff and deilert00 never signed in through Dex, so Grafana refuses them.
-              # Remove once both have signed in.
-              oauth_allow_insecure_email_lookup: true
             auth.basic:
               enabled: false
             # Sign-in through Argo CD's Dex, which signs people in with GitHub (#3418, ADR-043). Only

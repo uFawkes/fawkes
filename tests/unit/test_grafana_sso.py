@@ -55,12 +55,9 @@ def test_a_user_with_no_groups_does_not_break_the_role_rule() -> None:
     assert path.count("contains(groups[*] || '', ") == 2
 
 
-def test_existing_accounts_are_linked_by_email_for_now() -> None:
-    """Temporary (#3418). paruff and deilert00 never signed in through Dex, so Grafana refused them (30 Dec 2026).
-
-    With it, a matching email address takes over an account: turn it off once both have signed in.
-    """
-    assert grafana()["grafana.ini"]["auth"].get("oauth_allow_insecure_email_lookup") is True
+def test_accounts_are_not_linked_by_email() -> None:
+    """With it, a matching email address takes over an account. On only while old GitHub accounts moved (#3418)."""
+    assert not grafana()["grafana.ini"]["auth"].get("oauth_allow_insecure_email_lookup")
 
 
 def test_client_secret_comes_from_the_openbao_key_dex_reads() -> None:
