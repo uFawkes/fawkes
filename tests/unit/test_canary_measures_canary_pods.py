@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-LANGUAGES = ["python", "nodejs"]
+LANGUAGES = ["python", "java", "nodejs"]
 
 
 def _docs(path: Path) -> list[dict]:
