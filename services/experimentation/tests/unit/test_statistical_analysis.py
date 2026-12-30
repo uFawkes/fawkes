@@ -141,3 +141,15 @@ def test_not_significant_at_1000_suggests_keeping_control() -> None:
 def test_winner_with_zero_control_conversions_skips_the_percentage() -> None:
     rec = analyze(data(1000, 0), data(1000, 60)).recommendation
     assert "Winner: treatment detected" in rec and "improvement" not in rec
+
+
+def test_recommendation_quotes_the_winner_not_the_second_variant() -> None:
+    variants = [{"name": "control"}, {"name": "b"}, {"name": "c"}]
+    data = {
+        name: {"sample_size": 2000, "conversions": conversions, "values": []}
+        for name, conversions in (("control", 200), ("b", 210), ("c", 400))
+    }
+    stats = StatisticalAnalyzer().analyze_experiment("e1", "three arms", "running", variants, data)
+
+    assert stats.winner == "c"
+    assert "Winner: c shows 100.0% improvement" in stats.recommendation

@@ -9,6 +9,9 @@ Spec: [spec.md](spec.md)
 | 3 | 6, 7 | experimentation: winner's effect size, one assignment per user |
 | 4 | 8, 9 | discovery-metrics validation time; analytics real data only |
 
+Batch 3 adds a unique constraint. `create_all` does not alter an existing table, and
+experimentation is deferred (not deployed), so no migration is written.
+
 ## Verification Strategy
 
 Each fix starts with a test that fails on `main` for the reported reason. Each PR

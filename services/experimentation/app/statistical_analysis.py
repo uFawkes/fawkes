@@ -206,8 +206,9 @@ class StatisticalAnalyzer:
 
         if winner:
             # Calculate effect with safe division
-            if len(variant_stats) > 1 and variant_stats[0].conversion_rate > 0:
-                effect_pct = variant_stats[1].conversion_rate / variant_stats[0].conversion_rate - 1
+            rates = {v.variant: v.conversion_rate for v in variant_stats}
+            if rates.get(control, 0) > 0:
+                effect_pct = rates[winner] / rates[control] - 1
                 return f"✅ Winner: {winner} shows {effect_pct:.1%} improvement over {control} (p={p_value:.4f}). Recommend rolling out {winner} to 100% traffic."
             else:
                 return (

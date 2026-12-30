@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from .database import Base
@@ -36,6 +36,7 @@ class Assignment(Base):
     """Variant assignment database model"""
 
     __tablename__ = "assignments"
+    __table_args__ = (UniqueConstraint("experiment_id", "user_id", name="uq_assignments_experiment_user"),)
 
     id = Column(Integer, primary_key=True, index=True)
     experiment_id = Column(String, ForeignKey("experiments.id"), nullable=False, index=True)
