@@ -39,6 +39,9 @@ on:
       ghcr-push-token:
         description: "Token that can write to the ghcr.io/paruff packages. This repo's GITHUB_TOKEN cannot, since it moved to uFawkes."
         required: false
+      gitops-app-private-key:
+        description: "Private key of the GitOps GitHub App (client ID in vars.GITOPS_APP_CLIENT_ID). It opens the image-tag PR so the required checks run (#3913)."
+        required: false
 
 permissions:
   contents: write
@@ -247,6 +250,19 @@ jobs:
           echo "workflow:${{ github.workflow }}"
           echo "job:${{ github.job }}"
 
+      # Open the image-tag PR as the GitOps GitHub App once it is set up (#3913). GitHub
+      # starts no workflow for events made with GITHUB_TOKEN, so a PR it opens never runs
+      # the required checks. Without the App, the PR is opened with GITHUB_TOKEN as before.
+      - name: GitOps App token
+        id: app-token
+        if: vars.GITOPS_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.gitops-app-private-key }}
+          permission-contents: write
+          permission-pull-requests: write
+
       # Start the bump branch from main as it is now, not from the commit that
       # started this run (#3668). If a workflow file changed on main during the
       # build, a branch cut from the older commit carries the older workflow,
@@ -276,7 +292,7 @@ jobs:
           MANIFEST_DIR: ${{ inputs.manifest-dir != '' && inputs.manifest-dir || format('services/{0}/k8s', inputs.service-name) }}
           NEW_TAG: ${{ needs.build.outputs.image_tag }}
           SERVICE_NAME: ${{ inputs.service-name }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
