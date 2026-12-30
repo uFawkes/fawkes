@@ -14,11 +14,24 @@ A release is the git tag `vX.Y.Z` (ADR-044). Everything below uses one tag. The 
 - A storage account and container for Terraform state. Create them yourself; the roots never create their own state store.
 - The public IP address you will run Terraform from, as a `/32`. The API server rejects `0.0.0.0/0`.
 - The tag to install. Pick the newest on the releases page of github.com/paruff/fawkes and use it everywhere below in place of `v0.3.167`.
+- `python3` with `PyYAML==6.0.5` and `check-jsonschema==0.40.0` (`pip install PyYAML==6.0.5 check-jsonschema==0.40.0`).
+
+## 0. Write your deployment's config
+
+Your choices (domain, cloud and region, GitHub organisation, which services run as SaaS) go in one file, `fawkes.config.yaml` (ADR-045). A command asks for them and writes it; it asks for no secret and changes no cluster.
+
+```bash
+git clone --depth 1 --branch v0.3.167 https://github.com/paruff/fawkes.git fawkes-src
+python3 fawkes-src/scripts/configure.py --output my-infra/fawkes.config.yaml
+```
+
+Answer `azure` for the cloud and `github` for the Git host. To repeat it without prompts, put the answers in a file and pass `--answers <file>`. It checks the file before writing it and prints the `put-secret.sh` lines for the secrets you supply in step 5b. Commit `my-infra/fawkes.config.yaml`; the steps below take `deployment.name` and `cloud.region` from it.
+
+**Check:** run the same command again with the same answers; it prints `unchanged`.
 
 ## 1. Copy the two Terraform roots
 
 ```bash
-git clone --depth 1 --branch v0.3.167 https://github.com/paruff/fawkes.git fawkes-src
 mkdir -p my-infra/aks my-infra/argocd
 cp fawkes-src/infra/terraform/modules/azure/examples/adopter/aks/main.tf.example     my-infra/aks/main.tf
 cp fawkes-src/infra/terraform/modules/azure/examples/adopter/argocd/main.tf.example  my-infra/argocd/main.tf
@@ -40,7 +53,7 @@ terraform init \
   -backend-config="use_azuread_auth=true"
 export TF_VAR_subscription_id="<subscription id>"
 terraform plan -out=aks.tfplan \
-  -var location=<region> -var name=<short name> \
+  -var location=<cloud.region> -var name=<deployment.name> \
   -var 'api_server_authorized_ips=["<your ip>/32"]'
 ```
 
@@ -112,7 +125,7 @@ Once Argo CD has started OpenBao (`kubectl -n openbao get pods` shows `openbao-0
 ./fawkes-src/scripts/store-secrets.sh
 ```
 
-A few values no script can generate: GitHub OAuth and tokens, a Slack webhook. Put each in by hand, for example `./fawkes-src/scripts/put-secret.sh fawkes dora-metrics-github-token token=-` (it reads the value from stdin; see `docs/how-to/security/secrets-management.md`). Until you do, the applications that read them stay `Degraded`; that is expected, not a failed install.
+A few values no script can generate: GitHub OAuth and tokens, a Slack webhook. Put each in by hand: step 0 printed the lines for the ones your config names, for example `./fawkes-src/scripts/put-secret.sh fawkes dora-metrics-github-token token=-` (it reads the value from stdin; see `docs/how-to/security/secrets-management.md`). Until you do, the applications that read them stay `Degraded`; that is expected, not a failed install.
 
 **Check:** `kubectl get externalsecret -A` shows `SecretSynced` for the secrets you stored.
 
