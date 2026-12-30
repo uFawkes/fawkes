@@ -111,7 +111,10 @@ The bootstrap manifests in `platform/bootstrap/` read the platform from `fawkesR
 
 ```yaml
 - fawkesRevision: v0.3.167
+  postgresBackups: "false"
 ```
+
+`postgresBackups` is in `path-based-applications.yaml` only. Leave it `"false"` until this cluster has a backup store: a database that names a store it does not have never starts. To turn backups on later, run `./fawkes-src/scripts/create-backup-store.sh <storage account> aks`, then set it to `"true"` through your GitOps repository.
 
 Apply them through your GitOps repository, not by hand, so the change is reviewed.
 

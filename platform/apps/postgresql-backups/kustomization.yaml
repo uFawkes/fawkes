@@ -23,5 +23,26 @@
 # platform/apps/postgresql when it is not. A cluster has a store once scripts/create-backup-store.sh has run.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: fawkes
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: argocd
+      app.kubernetes.io/part-of: fawkes-platform
 resources:
   - ../postgresql
+  - db-shared-dev-scheduledbackup.yaml
+# Backups through the Barman Cloud Plugin (#3486): WAL to ObjectStore db-shared-backups, which each cluster's
+# setup makes (scripts/create-backup-store.sh); base backups in db-shared-dev-scheduledbackup.yaml. Only here:
+# without that ObjectStore the operator creates no database pod (#3975).
+patches:
+  - target:
+      kind: Cluster
+      name: db-shared-dev
+    patch: |-
+      - op: add
+        path: /spec/plugins
+        value:
+          - name: barman-cloud.cloudnative-pg.io
+            isWALArchiver: true
+            parameters:
+              barmanObjectName: db-shared-backups

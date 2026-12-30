@@ -41,6 +41,7 @@ The credentials in this document are not committed. On each cluster:
    # Postgres backups (#3486): the platform backup storage account's key, then this cluster's
    # ObjectStore, pointing at its own container (aks or k3s-lan). With az signed in:
    #   ./scripts/create-backup-store.sh <storage account> aks
+   # Then set postgresBackups to "true" in platform/bootstrap/path-based-applications.yaml, if it isn't.
    # It stores the key the same way as:
    #   ./scripts/put-secret.sh fawkes db-shared-backups AZURE_STORAGE_ACCOUNT=<storage account> AZURE_STORAGE_KEY=-
    # GitHub OAuth app (owned by the uFawkes org) that signs people in to Argo CD (#2190). The client

@@ -1,10 +1,11 @@
 """The shared Postgres cluster backs up through the Barman Cloud Plugin (#3486, task 2, last part).
 
 WAL goes to ObjectStore db-shared-backups continuously, and a ScheduledBackup takes a base backup nightly. Each
-cluster makes that ObjectStore itself (scripts/create-backup-store.sh). WAL archiving to a store that doesn't exist
-fails and keeps WAL on the Postgres disk, so this merges only once both clusters have the store.
+cluster makes that ObjectStore itself (scripts/create-backup-store.sh). A cluster that names a store it does not have
+gets no database at all (#3975), so both are in platform/apps/postgresql-backups, which a cluster chooses.
 """
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PG = ROOT / "platform" / "apps" / "postgresql"
+BACKUPS = ROOT / "platform" / "apps" / "postgresql-backups"
 PLUGIN = "barman-cloud.cloudnative-pg.io"
 STORE = "db-shared-backups"
 
@@ -22,7 +24,7 @@ def docs(path: Path) -> list[dict]:
 
 
 def test_the_shared_cluster_archives_wal_to_its_store() -> None:
-    (cluster,) = docs(PG / "db-shared-dev-cluster.yaml")
+    cluster = next(d for d in rendered("platform/apps/postgresql-backups") if d["kind"] == "Cluster")
     assert cluster["spec"]["plugins"] == [
         {"name": PLUGIN, "isWALArchiver": True, "parameters": {"barmanObjectName": STORE}}
     ]
@@ -30,7 +32,7 @@ def test_the_shared_cluster_archives_wal_to_its_store() -> None:
 
 
 def test_a_base_backup_runs_nightly_through_the_plugin() -> None:
-    (scheduled,) = docs(PG / "db-shared-dev-scheduledbackup.yaml")
+    (scheduled,) = docs(BACKUPS / "db-shared-dev-scheduledbackup.yaml")
     assert scheduled["apiVersion"] == "postgresql.cnpg.io/v1"
     assert scheduled["kind"] == "ScheduledBackup"
     spec = scheduled["spec"]
@@ -43,7 +45,7 @@ def test_a_base_backup_runs_nightly_through_the_plugin() -> None:
 
 
 def test_the_scheduled_backup_is_synced_with_the_cluster() -> None:
-    kustomization = yaml.safe_load((PG / "kustomization.yaml").read_text())
+    kustomization = yaml.safe_load((BACKUPS / "kustomization.yaml").read_text())
     assert "db-shared-dev-scheduledbackup.yaml" in kustomization["resources"]
 
 
@@ -106,3 +108,34 @@ def test_the_switch_picks_the_folder_of_the_postgresql_app_only(
     tmp_path: Path, name: str, path: str, backups: str, expected: str
 ) -> None:
     assert source_path(tmp_path, name, path, backups) == expected
+
+
+def test_a_cluster_without_a_backup_store_gets_a_database_that_needs_none() -> None:
+    documents = rendered("platform/apps/postgresql")
+    cluster = next(d for d in documents if d["kind"] == "Cluster")
+    assert "plugins" not in cluster["spec"]
+    assert "ScheduledBackup" not in {d["kind"] for d in documents}
+
+
+def test_the_release_check_turns_backups_off_for_its_fresh_cluster() -> None:
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "verify-release-cluster.yml").read_text())
+    (script,) = [
+        step["run"]
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+        if step.get("name") == "Point Argo CD at the release"
+    ]
+    bootstrap = (ROOT / "platform" / "bootstrap" / "path-based-applications.yaml").read_text()
+    # The script's sed edit of the switch, applied in Python: GNU and BSD sed disagree on -i.
+    edit = r"""sed -i -E 's/(postgresBackups[^/]*)/([^/]*)/' "\$BOOT/path-based-applications\.yaml\""""
+    for pattern, replacement in re.findall(edit, script):
+        bootstrap = re.sub(pattern, replacement, bootstrap)
+    (matrix,) = yaml.safe_load(bootstrap)["spec"]["generators"]
+    (element,) = matrix["matrix"]["generators"][0]["list"]["elements"]
+    assert element["postgresBackups"] == "false"
+
+
+def test_the_adopter_install_turns_backups_off() -> None:
+    runbook = (ROOT / "docs" / "runbooks" / "adopter-install-aks.md").read_text()
+    blocks = [yaml.safe_load(b) for b in re.findall(r"```yaml\n(.*?)```", runbook, re.DOTALL) if "fawkesRevision" in b]
+    assert any(element.get("postgresBackups") == "false" for block in blocks for element in block)

@@ -19,7 +19,7 @@
 # OR OTHER DEALINGS IN THE SOFTWARE.
 
 # ============================================================================
-# FILE: platform/apps/postgresql/db-shared-dev-scheduledbackup.yaml
+# FILE: platform/apps/postgresql-backups/db-shared-dev-scheduledbackup.yaml
 # PURPOSE: A nightly base backup of the shared Postgres cluster through the
 #          Barman Cloud Plugin (#3486), to the ObjectStore the cluster's WAL
 #          already goes to. 02:00 UTC. The ObjectStore's retention policy
