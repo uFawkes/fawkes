@@ -74,6 +74,25 @@ def wait_for(
         sleep(interval)
 
 
+def wait_for_plane(
+    plane: str,
+    service: str,
+    sha: str,
+    timeout: float,
+    interval: float,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[bool, str]:
+    """(passed, what the last check printed): run plane until it passes or timeout seconds have passed."""
+    last = [""]
+
+    def passes() -> bool:
+        result = run_plane(plane, service, sha)
+        last[0] = result.stdout + result.stderr
+        return result.returncode == 0
+
+    return wait_for(passes, timeout, interval, sleep), last[0]
+
+
 def health_in_staging(service: str, namespace: str = "staging") -> bool:
     """The service answers 2xx on /health through the API server's service proxy, as the planes reach it."""
     path = f"/api/v1/namespaces/{namespace}/services/{service}:http/proxy/health"
