@@ -305,6 +305,7 @@ test_context_retrieval() {
   # Test query endpoint
   run_test
   QUERY_RESPONSE=$(curl -s -X POST "http://$RAG_SERVICE_HOST/api/v1/query" \
+    -H "Authorization: Bearer ${RAG_API_TOKEN:-}" \
     -H "Content-Type: application/json" \
     -d '{"query": "How do I deploy a new service?", "top_k": 5, "threshold": 0.7}')
 

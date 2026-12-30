@@ -285,7 +285,7 @@
 
       async function fetchStats() {
         try {
-          const response = await fetch("/api/v1/stats");
+          const response = await fetch("/api/v1/stats", { headers: { Authorization: "Bearer " + (sessionStorage.ragToken ||= prompt("RAG API token") || "") } });
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
           }

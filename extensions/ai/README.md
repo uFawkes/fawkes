@@ -55,3 +55,13 @@ Add this extension if your organisation:
 - [AI Usage Policy](../../docs/ai/usage-policy.md)
 - [Vector Database Reference](../../docs/ai/vector-database.md)
 - [Extensions Overview](../README.md)
+
+## RAG API token
+
+`/api/v1/query` and `/api/v1/stats` need `Authorization: Bearer <token>`. Before applying the
+Application, store the token in
+OpenBao (it is read from stdin). Without it the pods do not start.
+
+```bash
+scripts/put-secret.sh fawkes rag-service-secrets RAG_API_TOKEN=-
+```
