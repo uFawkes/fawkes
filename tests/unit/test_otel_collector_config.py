@@ -124,7 +124,7 @@ def test_loki_and_tempo_exporters_retry_and_queue_rather_than_drop() -> None:
 
 def test_prometheus_receiver_scrapes_only_annotated_pods() -> None:
     scrape = config()["receivers"]["prometheus"]["config"]["scrape_configs"][0]
-    assert scrape["kubernetes_sd_configs"] == [{"role": "pod"}]
+    assert [sd["role"] for sd in scrape["kubernetes_sd_configs"]] == ["pod"]
     keep = scrape["relabel_configs"][0]
     assert keep["action"] == "keep" and keep["source_labels"] == [
         "__meta_kubernetes_pod_annotation_prometheus_io_scrape"
@@ -174,18 +174,29 @@ def test_collector_pods_name_their_own_counters() -> None:
     assert config()["exporters"]["prometheusremotewrite"]["resource_to_telemetry_conversion"]["enabled"] is True
 
 
-def test_pod_scrape_leaves_golden_path_namespaces_to_their_service_monitors() -> None:
-    """Prometheus scrapes staging and prod through ServiceMonitors; a second copy here doubles their series (#3899)."""
+def pod_scrape_job() -> dict:
     jobs = config()["receivers"]["prometheus"]["config"]["scrape_configs"]
-    rules = next(job for job in jobs if job["job_name"] == "kubernetes-pods")["relabel_configs"]
+    return next(job for job in jobs if job["job_name"] == "kubernetes-pods")
+
+
+def test_each_agent_scrapes_only_the_pods_on_its_own_node() -> None:
+    """The collector is a DaemonSet: without this every agent scrapes every pod, one copy per node (#3899)."""
+    assert pod_scrape_job()["kubernetes_sd_configs"] == [
+        {"role": "pod", "selectors": [{"role": "pod", "field": "spec.nodeName=${env:K8S_NODE_NAME}"}]}
+    ]
+    assert "K8S_NODE_NAME" in [env["name"] for env in values()["extraEnvs"]]
+
+
+def test_pod_scrape_leaves_service_monitored_namespaces_alone() -> None:
+    """Prometheus scrapes these namespaces through ServiceMonitors; a copy from here doubles their series (#3899)."""
     dropped = [
         re.compile(rule["regex"])
-        for rule in rules
+        for rule in pod_scrape_job()["relabel_configs"]
         if rule.get("action") == "drop" and rule["source_labels"] == ["__meta_kubernetes_namespace"]
     ]
 
     def is_dropped(namespace: str) -> bool:
         return any(regex.fullmatch(namespace) for regex in dropped)
 
-    assert is_dropped("staging") and is_dropped("prod")
-    assert not is_dropped("fawkes"), "only the namespaces whose apps all have a ServiceMonitor"
+    assert is_dropped("staging") and is_dropped("prod") and is_dropped("fawkes")
+    assert not is_dropped("monitoring"), "a pod elsewhere with no ServiceMonitor must still be collected"
