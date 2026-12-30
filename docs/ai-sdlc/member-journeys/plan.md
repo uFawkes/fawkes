@@ -50,9 +50,10 @@ Not chosen: letting the journey close them, because its token would then need wr
 | Cleanup 1 | The workflow and a test of its selection logic in `beta-check-fawkes-path-gitops`; actions pinned by SHA | After two promotions, one `promote-prod/*` PR is open |
 | Fix 1 | The pipeline plane finds a scaffolded service's run by its `image-name` parameter and takes the lint task from its `language` parameter | The check passes for `beta-check-fawkes-path`, and a journey run gets past the PipelineRun step |
 | Fix 2 | The signature check waits, like the other stages, for staging to run the commit, and a failed check prints its output | A journey run passes every delivery step that runs nightly |
+| Fix 3 | The merge to production, which a person does, is its own scenario | A journey run reports the promotion PR scenario as PASSED, and only the person's steps as skipped |
 
 **Verification Strategy:** a test over a made-up PR list (two older promotion PRs, the new one, one unrelated PR) fails
 first; only the two older ones are selected. Then check the repository after two nightly runs. For Fix 1,
 bats tests over a made-up `scaffolded-fawkes-path-*` run fail first; then the check runs against the live cluster for
 all four services. For Fix 2, unit tests of
-the wait fail first.
+the wait fail first. For Fix 3, a test over the feature file fails first.

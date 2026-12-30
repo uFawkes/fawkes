@@ -133,3 +133,13 @@ def test_a_plane_that_never_passes_reports_what_its_last_check_said(monkeypatch:
     ok, output = journey_delivery.wait_for_plane("security", "svc", "abc", timeout=0, interval=60)
     assert not ok
     assert "stdout 1" in output and "stderr" in output
+
+
+def test_the_merge_a_person_does_is_not_in_the_scenario_that_checks_the_promotion_pr() -> None:
+    """It always skips, and a skip in that scenario reports the checked promotion PR as SKIPPED too (#3416)."""
+    feature = (MODULE.parent / "self_serve_delivery.feature").read_text()
+    scenarios = feature.split("Scenario: ")
+    promotion = next(s for s in scenarios if s.startswith("Promotion to production"))
+    assert "approver reviews it" in promotion
+    assert "after an approver merges it" not in promotion
+    assert "after an approver merges it" in feature

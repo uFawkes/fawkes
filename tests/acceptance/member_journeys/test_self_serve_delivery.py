@@ -132,6 +132,11 @@ def needs_approver() -> None:
     assert ok, f"{GITOPS} PR #{number} could merge without an approver: {missing}"
 
 
+@given("my promotion pull request is waiting for an approver")
+def promotion_waiting() -> None:
+    assert _run.get("promotion"), "no promotion pull request was opened by the scenario before this one"
+
+
 @then("after an approver merges it, production runs my commit")
 def production_runs() -> None:
     pytest.skip(NOT_NIGHTLY.format("Merging to production", "an approver merges the PR by hand"))
