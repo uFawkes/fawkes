@@ -166,7 +166,7 @@ ended `Failed`, across all applications. The unit is a ratio from 0 to 1.
   deployments that cause a failure in production; this counts syncs that fail to apply.
 - Retries of one bad change each count. So do syncs that change no application code.
 - Per service, use `dora:change_failure_rate:ratio30d_by_app` (one value per Argo CD
-  application). Per-service lead time is
+  application). Per-service pipeline run time is
   `dora:lead_time_hours:p50_30d_by_app`.
 - With no syncs in the window the result is empty, not zero. With syncs and no
   failure it is zero. A new series' first syncs are counted.
@@ -190,7 +190,7 @@ compare them with DORA's published figures. They show direction, not a level to 
 
 | DORA metric | What Fawkes shows today | Same thing? | Source |
 | --- | --- | --- | --- |
-| Change lead time | How long the Tekton pipeline ran | No. It leaves out review, waiting and the production promotion | `dora:lead_time_hours:p50_30d` |
+| Change lead time | Median time from a pull request's first commit to its production sync | Yes, for `python-fawkes-path` only. Pipeline run time (`dora:lead_time_hours:p50_30d`) is shown separately | `fawkes_service_change_lead_time_hours` |
 | Deployment frequency | Successful Argo CD syncs per day | Partly. It counts every environment | `dora:deployment_frequency:rate30d` |
 | Failed deployment recovery time | How long outages open now have lasted | No. Past recoveries aren't recorded | `dora:outage_age_hours:current` |
 | Change fail rate | Failed syncs over all syncs; a second rate counts incidents soon after a sync | Partly. It counts every environment | `dora:change_failure_rate:ratio30d` |

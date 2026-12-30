@@ -167,7 +167,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median Tekton pipeline run time over 30 days (hours). A stand-in, not DORA's change lead time, which runs from commit to production. It leaves out review, waiting and the production promotion, so it reads much lower and no DORA performance band applies.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path only so far, and with few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -195,7 +195,8 @@ data:
                   }
                 ]
               },
-              "unit": "h"
+              "unit": "h",
+              "noValue": "No change deployed in 30 days"
             },
             "overrides": []
           },
@@ -227,13 +228,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:lead_time_hours:p50_30d",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours)",
               "instant": true,
-              "legendFormat": "P50 pipeline run time (30d)",
+              "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
           ],
-          "title": "Pipeline Run Time (hours)",
+          "title": "Change Lead Time (hours)",
           "type": "stat"
         },
         {
@@ -494,7 +495,7 @@ data:
                   },
                   {
                     "color": "red",
-                    "value": 0.000001
+                    "value": 1e-06
                   }
                 ]
               },
@@ -663,7 +664,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median Tekton pipeline run time over the selected time range, 30-day rolling window. A stand-in, not DORA's change lead time, which runs from commit to production.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path only so far, and with few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -723,7 +724,8 @@ data:
                   }
                 ]
               },
-              "unit": "h"
+              "unit": "h",
+              "noValue": "No change deployed in 30 days"
             },
             "overrides": []
           },
@@ -756,12 +758,12 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:lead_time_hours:p50_30d",
-              "legendFormat": "P50 pipeline run time",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours)",
+              "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
           ],
-          "title": "Pipeline Run Time Trend (hours)",
+          "title": "Change Lead Time Trend (hours)",
           "type": "timeseries"
         },
         {
@@ -1237,7 +1239,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Pipeline run time against the lead time bands. A stand-in, not DORA's change lead time, which runs from commit to production. The band shown is therefore better than the real one.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path only so far, and with few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1265,7 +1267,8 @@ data:
                   }
                 ]
               },
-              "unit": "h"
+              "unit": "h",
+              "noValue": "No change deployed in 30 days"
             },
             "overrides": []
           },
@@ -1297,13 +1300,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:lead_time_hours:p50_30d",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours)",
               "instant": true,
-              "legendFormat": "Pipeline run time",
+              "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
           ],
-          "title": "Pipeline Run Time Band (hours)",
+          "title": "Change Lead Time Band (hours)",
           "type": "stat"
         },
         {
@@ -1413,7 +1416,7 @@ data:
                   },
                   {
                     "color": "red",
-                    "value": 0.000001
+                    "value": 1e-06
                   }
                 ]
               },
@@ -1910,6 +1913,229 @@ data:
               "refId": "A"
             }
           ]
+        },
+        {
+          "id": 75,
+          "type": "timeseries",
+          "title": "Change Lead Time by service (hours)",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path only so far, and with few deploys the median moves a lot.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 6,
+            "y": 53
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "h",
+              "noValue": "No change deployed in 30 days"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service=~\"$app\"})",
+              "legendFormat": "{{exported_service}}",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 61
+          },
+          "id": 801,
+          "panels": [],
+          "title": "Pipeline run time (not one of the five metrics)",
+          "type": "row"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Median Tekton pipeline run time over 30 days (hours). A stand-in, not DORA's change lead time, which runs from commit to production. It leaves out review, waiting and the production promotion, so it reads much lower and no DORA performance band applies.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "orange",
+                    "value": 24
+                  },
+                  {
+                    "color": "red",
+                    "value": 168
+                  }
+                ]
+              },
+              "unit": "h"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 0,
+            "y": 62
+          },
+          "id": 802,
+          "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value_and_name"
+          },
+          "pluginVersion": "12.3.7",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "dora:lead_time_hours:p50_30d",
+              "instant": true,
+              "legendFormat": "P50 pipeline run time (30d)",
+              "refId": "A"
+            }
+          ],
+          "title": "Pipeline Run Time (hours)",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "Median Tekton pipeline run time over the selected time range, 30-day rolling window. A stand-in, not DORA's change lead time, which runs from commit to production.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "Hours",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 20,
+                "gradientMode": "scheme",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "smooth",
+                "lineWidth": 2,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 1
+                  },
+                  {
+                    "color": "orange",
+                    "value": 24
+                  },
+                  {
+                    "color": "red",
+                    "value": 168
+                  }
+                ]
+              },
+              "unit": "h"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 18,
+            "x": 6,
+            "y": 62
+          },
+          "id": 803,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "mean"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          },
+          "pluginVersion": "12.3.7",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "dora:lead_time_hours:p50_30d",
+              "legendFormat": "P50 pipeline run time",
+              "refId": "A"
+            }
+          ],
+          "title": "Pipeline Run Time Trend (hours)",
+          "type": "timeseries"
         }
       ],
       "refresh": "30s",

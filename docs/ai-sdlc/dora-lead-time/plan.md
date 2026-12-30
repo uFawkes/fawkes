@@ -6,7 +6,8 @@
 history and the merged pull requests (#3892). `app/prod_syncs.py` turns the production Application's sync
 history into the syncs. `app/service_lead_time.py` publishes `fawkes_service_change_lead_time_hours`, the
 median over changes deployed in the last 30 days (`tests/test_service_lead_time.py`); it needs the access in
-pull request 3909. Next: compare it with a hand count, then the panels.
+pull request 3909. It matches the hand checks (#3671, 30 Dec), and batch 3 moves the panels to it.
+Five promotions on the fixed image are not there yet: two changes are timed.
 
 ## Problem
 
@@ -29,8 +30,9 @@ review, waiting and the production promotion, so it can read minutes when the re
    - **Access (owner, 29 Dec):** Kubernetes RBAC, not an Argo CD token: `get` on the measured production
      Application only (`platform/apps/dora-metrics/rbac.yaml`, `tests/unit/test_dora_metrics_rbac.py`).
    - A change with no production deployment is left out and counted as waiting, never as zero.
-3. **Switch the panels** to the new series once it has 30 days of data, and keep pipeline run
-   time beside it under its own name.
+3. **Switch the panels** to the new series and keep pipeline run time under its own name. The
+   owner asked for this on 30 December, before 30 days of data: the panels say they cover
+   `python-fawkes-path` only and that few deploys move the median. Pipeline run time has its own row.
 
 ## Follow-up: one service fills every per-service panel (#3671)
 
@@ -81,4 +83,5 @@ data is needed to calculate; the inputs are passed in.
   then passed), and of the GitHub reader with recorded responses
   (`services/dora-metrics/tests/test_lead_time_inputs.py`, 9 failed first). Then compare the published number with a hand count of five real
   production promotions. They must agree to the minute.
-- **Batch 3:** the same dashboard test, turned round: a panel titled lead time must use the new series.
+- **Batch 3:** `tests/unit/test_dora_rules_and_dashboards.py`: a panel titled Change Lead Time must use
+  the new series, and pipeline run time keeps its own row (6 failed first, then passed).
