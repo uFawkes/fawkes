@@ -104,6 +104,53 @@ gitops() { # shellcheck disable=SC1091
 
 @test "both planes list --expect-sha in --help" {
   for plane in pipeline gitops; do
-    "${ROOT}/scripts/validate-golden-path-${plane}.sh" --help | grep -q -- "--expect-sha"
+    "${ROOT}/scripts/validate-golden-path-${plane}.sh" --help | grep -- "--expect-sha" > /dev/null
   done
+}
+
+# A scaffolded service's runs are all named scaffolded-fawkes-path-*, so only image-name says whose they are (#3416).
+scaffolded_run() { # image-name
+  jq -n --arg image "$1" '{items: [{
+    metadata:{name:"scaffolded-fawkes-path-abcde"},
+    spec:{params:[{name:"image-name",value:$image}]},
+    status:{conditions:[{type:"Succeeded",status:"True",reason:"Succeeded"}], results:[{name:"image-tag",value:"3333333"}]}
+  }]}' > "${WORK}/runs.json"
+}
+
+@test "pipeline: a scaffolded service's run is found by the image it builds" {
+  export GOLDEN_PATH_SERVICE=beta-check-fawkes-path
+  scaffolded_run ghcr.io/paruff/beta-check-fawkes-path
+  pipeline
+  EXPECT_SHA=3333333
+  check_latest_run > "${WORK}/out"
+  [ "$RUN_NAME" = "scaffolded-fawkes-path-abcde" ]
+  [ "$FAILED_TESTS" -eq 0 ]
+}
+
+@test "pipeline: another scaffolded service's run is not this service's" {
+  export GOLDEN_PATH_SERVICE=beta-check-fawkes-path
+  scaffolded_run ghcr.io/paruff/someone-else
+  pipeline
+  rc=0
+  check_latest_run > "${WORK}/out" || rc=$?
+  [ "$rc" -eq 1 ]
+  [ "$FAILED_TESTS" -eq 1 ]
+}
+
+@test "pipeline: the lint task comes from the run's language, not the service's name" {
+  export GOLDEN_PATH_SERVICE=beta-check-fawkes-path
+  scaffolded_run ghcr.io/paruff/beta-check-fawkes-path
+  pipeline
+  check_latest_run > "${WORK}/out"
+  [ "${EXPECTED_TASKS[1]}" = "lint-and-test" ]
+}
+
+@test "pipeline: a run for another language expects that language's lint task" {
+  export GOLDEN_PATH_SERVICE=beta-check-fawkes-path
+  scaffolded_run ghcr.io/paruff/beta-check-fawkes-path
+  jq '.items[0].spec.params += [{name:"language",value:"java"}]' "${WORK}/runs.json" > "${WORK}/java.json"
+  mv "${WORK}/java.json" "${WORK}/runs.json"
+  pipeline
+  check_latest_run > "${WORK}/out"
+  [ "${EXPECTED_TASKS[1]}" = "lint-and-test-java" ]
 }
