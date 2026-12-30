@@ -865,6 +865,8 @@ data:
                   }
                 ]
               },
+              "min": 0,
+              "max": 1,
               "unit": "percentunit"
             },
             "overrides": []
@@ -1864,6 +1866,8 @@ data:
           },
           "fieldConfig": {
             "defaults": {
+              "min": 0,
+              "max": 1,
               "unit": "percentunit"
             },
             "overrides": []
