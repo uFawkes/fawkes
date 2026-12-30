@@ -5,6 +5,13 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8](https://github.com/uFawkes/fawkes/compare/v0.4.7...v0.4.8) (2026-12-30)
+
+
+### Fixed
+
+* **bootstrap:** pin Fawkes apps to the release under either owner ([#3983](https://github.com/uFawkes/fawkes/issues/3983)) ([4d91db5](https://github.com/uFawkes/fawkes/commit/4d91db59a21a50e70559dfe2d859a7eda15e813c)), refs [#3418](https://github.com/uFawkes/fawkes/issues/3418)
+
 ## [0.4.7](https://github.com/uFawkes/fawkes/compare/v0.4.6...v0.4.7) (2026-12-30)
 
 
