@@ -42,3 +42,13 @@ Feature: Analytics Dashboards
     And its statistics show control converting 25 of 100 and variant-a 35 of 100, with variant-a the significant winner
     When I open the experiment results
     Then variant-a converts at 0.35 and is the significant winner
+
+  Scenario: The usage chart is Plausible's daily series
+    Given Plausible reports 300 visitors, 2000 page views, a 40 percent bounce rate and 120 second visits
+    And Plausible reports 100 then 250 visitors on two days
+    When I open the usage trends
+    Then the chart shows 100 then 250 users, all of them active
+
+  Scenario: Analytics with no source are not made up
+    When I open the user segments and the onboarding funnel
+    Then the dashboard says neither is implemented

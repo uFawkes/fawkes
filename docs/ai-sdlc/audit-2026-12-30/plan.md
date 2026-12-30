@@ -7,7 +7,7 @@ Spec: [spec.md](spec.md)
 | 1 | 4, 5 | smart-alerting: record expiry, process before answering |
 | 2 | 1, 2 | smart-alerting: atomic groups, save routing results |
 | 3 | 6, 7 | experimentation: winner's effect size, one assignment per user |
-| 4 | 8, 9 | discovery-metrics validation time; analytics real data only |
+| 4 | 8, 9 | discovery-metrics validation time; analytics real data only, 501 where there is no source |
 
 ## Verification Strategy
 
