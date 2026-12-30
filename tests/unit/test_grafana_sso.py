@@ -55,9 +55,12 @@ def test_a_user_with_no_groups_does_not_break_the_role_rule() -> None:
     assert path.count("contains(groups[*] || '', ") == 2
 
 
-def test_accounts_are_not_linked_by_email() -> None:
-    """On only for the move from GitHub to Dex (#3418): with it, a matching email address takes over an account."""
-    assert not grafana()["grafana.ini"]["auth"].get("oauth_allow_insecure_email_lookup")
+def test_existing_accounts_are_linked_by_email_for_now() -> None:
+    """Temporary (#3418). paruff and deilert00 never signed in through Dex, so Grafana refused them (30 Dec 2026).
+
+    With it, a matching email address takes over an account: turn it off once both have signed in.
+    """
+    assert grafana()["grafana.ini"]["auth"].get("oauth_allow_insecure_email_lookup") is True
 
 
 def test_client_secret_comes_from_the_openbao_key_dex_reads() -> None:
@@ -67,7 +70,10 @@ def test_client_secret_comes_from_the_openbao_key_dex_reads() -> None:
     secret = next(d for d in docs if d["metadata"]["name"] == "grafana-dex-oauth")
     assert secret["metadata"]["namespace"] == "monitoring"
     assert secret["spec"]["data"] == [
-        {"secretKey": "clientSecret", "remoteRef": {"key": "argocd/argocd-grafana-dex", "property": "clientSecret"}}
+        {
+            "secretKey": "clientSecret",  # pragma: allowlist secret
+            "remoteRef": {"key": "argocd/argocd-grafana-dex", "property": "clientSecret"},
+        }
     ]
     assert not any("secret" in k for k in oauth()), "secrets never go in the values"
 
