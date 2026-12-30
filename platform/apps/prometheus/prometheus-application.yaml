@@ -407,9 +407,12 @@ spec:
               # WAL grew and it restarted 36 times (1/2 Ready).
               # Memory 2Gi -> 4Gi on 2026-12-28 (#3813): OOM-killed right after
               # each start, 147 restarts, so no query was answered.
+              # 4Gi -> 7Gi on 2026-12-30 (#3813), temporary: the head held 37h
+              # of series and compaction stalled at the limit. Lower it again
+              # once the head is back to a few hours.
               limits:
                 cpu: 1500m
-                memory: 4Gi
+                memory: 7Gi
 
             storageSpec:
               volumeClaimTemplate:

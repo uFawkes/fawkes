@@ -18,3 +18,7 @@ finished, so the WAL kept growing.
   the 2Gi limit within minutes of each start. The memory limit goes to 4Gi; requests stay the same
   (`tests/unit/test_prometheus_memory_limit.py`). What made memory grow is not known: Prometheus did not stay up long
   enough to ask. After the sync, check that the pod is 2/2 for an hour and read its peak memory.
+- 30 Dec 2026 (#3813, owner approved): the head held 892k series back to 28 Dec, one 2h block took 50 minutes to write
+  and memory sat at 3.85 of 4Gi. The limit goes to 7Gi until the backlog is compacted, then comes down again; requests
+  stay the same (`tests/unit/test_prometheus_memory_limit.py`). That memory stalls compaction is an inference. After the
+  sync: the head spans a few hours, the WAL shrinks, no new OOM kills, and volume use stops rising (18.5 of 21GB).
