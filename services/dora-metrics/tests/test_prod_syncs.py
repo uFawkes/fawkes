@@ -33,7 +33,9 @@ def _read(revision: str, path: str) -> str:
 
 def test_a_sync_carries_the_tag_the_prod_overlay_pinned_at_that_revision() -> None:
     syncs = prod_syncs(_application((PINNED, "2026-12-26T20:57:21Z")), IMAGE, _read)
-    assert syncs == [ProdSync(image_tag="21bf891", synced_at=datetime(2026, 12, 26, 20, 57, 21, tzinfo=UTC))]
+    assert syncs == [
+        ProdSync(image_tag="21bf891", synced_at=datetime(2026, 12, 26, 20, 57, 21, tzinfo=UTC), baseline=True)
+    ]
 
 
 def test_without_a_prod_pin_the_tag_comes_from_the_base() -> None:
@@ -53,14 +55,15 @@ def test_a_revision_that_names_no_tag_for_the_image_is_an_error() -> None:
         prod_syncs(_application((UNPINNED, "2026-12-16T14:49:16Z")), "ghcr.io/paruff/other", _read)
 
 
-@pytest.mark.parametrize(("first_id", "timed"), [(0, ["1", "2"]), (3, ["2"])])
-def test_after_argo_cd_drops_syncs_the_oldest_one_left_times_nothing(first_id: int, timed: list[str]) -> None:
-    # What it first deployed may have shipped in a sync that is gone, so its own date would inflate the lead time.
+@pytest.mark.parametrize("first_id", [0, 3])
+def test_the_oldest_sync_only_sets_a_starting_point(first_id: int) -> None:
+    # Id 3: what it deployed may have shipped in a sync that is gone. Id 0, the first-ever production sync, carried
+    # months of history (owner, #3671, 29 Dec 2026). Either way its date would inflate the lead time.
     application = _application((UNPINNED, "2026-12-16T14:49:16Z"), (PINNED, "2026-12-26T20:57:21Z"))
     for offset, entry in enumerate(application["status"]["history"]):
         entry["id"] = first_id + offset
     started = datetime(2026, 12, 1, tzinfo=UTC)
     changes = [Change("1", "10c2f32" + "0" * 33, started), Change("2", "21bf891" + "0" * 33, started)]
     result = lead_times([c.merge_sha for c in changes], changes, prod_syncs(application, IMAGE, _read))
-    assert sorted(result.lead_times) == timed
+    assert sorted(result.lead_times) == ["2"]
     assert result.waiting == []

@@ -54,6 +54,7 @@ dashboard's Service variable listed apps, and choosing one never filled the run-
 | --- | --- | --- | --- |
 | L1 | Start at the first commit of the pull request, or at the commit merged to `main`? | First commit, as FR-5 says. It includes review time | First commit of the pull request (#3671, comment of 2026-12-27; Slack #fawkes-lfo-duet, 2026-12-28 10:35: "lead time from a PR's first commit to production sync") |
 | L2 | Which services first? | `python-fawkes-path` alone, until its number matches a hand count | `python-fawkes-path` first (same comment and message: "python-fawkes-path first") |
+| L3 | Should the first-ever production sync only set a starting point and time nothing? It carried 12 of 17 changes after a 27 to 95 day wait, so the median read 652 hours | Yes | Yes (#3671, comment of 2026-12-29). `prod_syncs()` marks the oldest sync in the history as the baseline whether its id is 0 or not (`tests/test_prod_syncs.py`) |
 
 ## Batch 2: the calculation
 
