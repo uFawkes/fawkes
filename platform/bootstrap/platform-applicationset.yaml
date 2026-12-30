@@ -220,3 +220,26 @@ spec:
           jsonPointers:
             - /spec/replicas
       revisionHistoryLimit: 10
+  # Per-cluster addresses for Backstage (#3463). Only an overlay (platform/bootstrap-overlays/) puts these keys on
+  # the list element; without them the patch is empty and Backstage keeps the addresses in its Application file.
+  # Argo CD applies this as a patch, so it must render a mapping (`{}`) even when there is nothing to change.
+  templatePatch: |
+    {{- if and (eq .metadata.name "backstage") (hasKey . "backstageHost") }}
+    {{- $url := printf "https://%s" .backstageHost }}
+    spec:
+      source:
+        helm:
+          parameters:
+            - name: ingress.host
+              value: {{ .backstageHost | quote }}
+            - name: backstage.appConfig.app.baseUrl
+              value: {{ $url | quote }}
+            - name: backstage.appConfig.backend.baseUrl
+              value: {{ $url | quote }}
+            - name: backstage.appConfig.backend.cors.origin
+              value: {{ $url | quote }}
+            - name: backstage.appConfig.auth.providers.oidc.production.metadataUrl
+              value: {{ .backstageDexMetadataUrl | quote }}
+    {{- else }}
+    {}
+    {{- end }}
