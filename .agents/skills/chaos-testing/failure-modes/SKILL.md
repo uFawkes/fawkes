@@ -1,11 +1,27 @@
 ---
 name: failure-modes
-description: "Validate PIPE and OBS behavior under predictable failure scenarios. Use when simulating registry outages, GitOps repo unavailability, K8s API degradation, or testing fallback and retry logic."
+description: "Validate PIPE and OBS fallback, retry and backoff under registry outages, GitOps repo unavailability and K8s API degradation"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- simulating a registry outage, GitOps repo unavailability or K8s API degradation
+- testing fallback, retry and backoff logic in PIPE and OBS
+when_not_to_use:
+- only a registry outage (use registry-failure-simulation)
+- only a locked or unreachable GitOps repo (use gitops-repo-failure-simulation)
+- injecting drift into the cluster or GitOps repo (use gitops-drift-chaos)
+inputs:
+  scenarios:
+    type: list[string]
+    description: failure scenarios to run, from "Failure Scenarios"
+outputs:
+  report:
+    type: json
+    description: failure-mode-report.json with fallback, retry and backoff results per scenario
+escalation: If a scenario shows an invalid GitOps update or a cascading failure, record it in the report and do not report the run as a success
 ---
 
 # Skill: Failure Mode Testing
@@ -36,8 +52,8 @@ Validate PIPE and OBS behavior under predictable failure scenarios.
 
 | Skill                       | Purpose                        |
 | --------------------------- | ------------------------------ |
-| `failure-modes/registry`    | Registry failure simulation    |
-| `failure-modes/gitops-repo` | GitOps repo failure simulation |
+| `failure-modes/registry-failure-simulation` | Registry failure simulation |
+| `failure-modes/gitops-repo-failure-simulation` | GitOps repo failure simulation |
 
 ## Failure Scenarios
 
@@ -56,6 +72,12 @@ Validate PIPE and OBS behavior under predictable failure scenarios.
 - [ ] Retry logic works correctly
 - [ ] Backoff implemented
 - [ ] No cascading failures
+
+## Process
+
+1. Pick scenarios from "Failure Scenarios"; run the registry and GitOps repo ones with the sub-skills in "Sub-Skills".
+2. Check each against its expected behavior and tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 
