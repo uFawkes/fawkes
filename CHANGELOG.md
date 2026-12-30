@@ -5,6 +5,30 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.5](https://github.com/uFawkes/fawkes/compare/v0.4.4...v0.4.5) (2026-12-30)
+
+
+### Added
+
+* **backstage:** give k3s-lan its own Backstage addresses ([#3463](https://github.com/uFawkes/fawkes/issues/3463)) ([#3937](https://github.com/uFawkes/fawkes/issues/3937)) ([113c4da](https://github.com/uFawkes/fawkes/commit/113c4da6a88faf7994eedbed8fd667249d71150d))
+
+
+### Fixed
+
+* **agents:** let APPROVED come before the merge ([#3940](https://github.com/uFawkes/fawkes/issues/3940)) ([d760cae](https://github.com/uFawkes/fawkes/commit/d760cae2f191ca64c8d7a0a3fd3c7dedcde96239))
+* **agents:** stop commands pointing at files that do not exist ([#3941](https://github.com/uFawkes/fawkes/issues/3941)) ([0fb1643](https://github.com/uFawkes/fawkes/commit/0fb16430d0cec043d40ff6db455e0f0acf38a6ce))
+* **agents:** stop prompts applying by hand or mishandling secrets ([#3938](https://github.com/uFawkes/fawkes/issues/3938)) ([f01d247](https://github.com/uFawkes/fawkes/commit/f01d2475da3905e8d856877a5cd57f085c517ba3))
+* **otel:** collect each annotated pod once ([#3899](https://github.com/uFawkes/fawkes/issues/3899)) ([#3935](https://github.com/uFawkes/fawkes/issues/3935)) ([67c0cbf](https://github.com/uFawkes/fawkes/commit/67c0cbf977812821bc4c8c74898df0620df8a863))
+* **prometheus:** limit back to 4Gi and request 2Gi ([#3813](https://github.com/uFawkes/fawkes/issues/3813)) ([#3933](https://github.com/uFawkes/fawkes/issues/3933)) ([010b0b9](https://github.com/uFawkes/fawkes/commit/010b0b9e3f2e0389f39bee8974f92de945a21996))
+* **skills:** match skills to what the repo contains ([#3942](https://github.com/uFawkes/fawkes/issues/3942)) ([7cbcc60](https://github.com/uFawkes/fawkes/commit/7cbcc607cffcb5e351cc3168b3786a75fa36787b))
+
+
+### Chores
+
+* **dora-metrics:** update image tag to 5f13321 ([#3929](https://github.com/uFawkes/fawkes/issues/3929)) ([8d72a8b](https://github.com/uFawkes/fawkes/commit/8d72a8b0063d2af99a3bf2c383567ec96c1d89da))
+* **smart-alerting:** update image tag to 5f13321 ([#3931](https://github.com/uFawkes/fawkes/issues/3931)) ([9245218](https://github.com/uFawkes/fawkes/commit/924521877facc595b6a03771771ac911783376b2))
+* **space-metrics:** update image tag to 5f13321 ([#3930](https://github.com/uFawkes/fawkes/issues/3930)) ([97bdd70](https://github.com/uFawkes/fawkes/commit/97bdd70bc56f0c7645031386c2aa2287b5073740))
+
 ## [0.4.4](https://github.com/uFawkes/fawkes/compare/v0.4.3...v0.4.4) (2026-12-30)
 
 
