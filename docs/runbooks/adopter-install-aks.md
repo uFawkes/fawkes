@@ -122,7 +122,7 @@ A few values no script can generate: GitHub OAuth and tokens, a Slack webhook. P
 kubectl -n argocd get applications
 ```
 
-**Check:** every application reaches `Synced` and `Healthy`. Some take 10 to 20 minutes. Applications that wait for a secret you have not put in yet (step 5b) stay `Degraded`; record which. Record any other that does not.
+**Check:** every application reaches `Synced` and `Healthy`. Some take 10 to 20 minutes. Applications that wait for a secret you have not put in yet (step 5b) stay `Degraded`; record which. Record any other that does not, after checking [a fresh cluster that does not converge](bootstrap-failures.md).
 
 ## Tear down
 
