@@ -44,7 +44,7 @@ def built_from_the_tag(release: dict) -> None:
 
 @then("AKS and the Fawkes platform are running")
 def platform_running() -> None:
-    release_cluster.assert_running(release_cluster.kubectl_json("applications"))
+    release_cluster.assert_running(release_cluster.kubectl_json("applications"), release_cluster.expected_unhealthy())
 
 
 @then("the self-serve delivery journey passes on it")

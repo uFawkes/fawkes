@@ -7,6 +7,7 @@ with the cluster's kubeconfig. Read-only: it asks Argo CD what it built from and
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from typing import Any
 
@@ -50,16 +51,21 @@ def off_the_tag(applications: dict, tag: str) -> list[str]:
     return sorted(off)
 
 
-def not_running(applications: dict) -> list[str]:
+def expected_unhealthy() -> set[str]:
+    """Applications that need a person's tokens, which a run does not have; Verify Release Cluster names them."""
+    return set(os.environ.get("FAWKES_EXPECTED_UNHEALTHY", "").split())
+
+
+def not_running(applications: dict, expected: set[str] | None = None) -> list[str]:
     bad = []
     for item in applications["items"]:
         status = item.get("status", {})
         if (status.get("sync", {}).get("status"), status.get("health", {}).get("status")) != ("Synced", "Healthy"):
             bad.append(item["metadata"]["name"])
-    return sorted(bad)
+    return sorted(set(bad) - (expected or set()))
 
 
-def assert_running(applications: dict) -> None:
+def assert_running(applications: dict, expected: set[str] | None = None) -> None:
     assert applications["items"], "no Argo CD applications on the cluster"
-    bad = not_running(applications)
+    bad = not_running(applications, expected)
     assert not bad, f"{len(bad)} applications are not Synced and Healthy: {', '.join(bad)}"

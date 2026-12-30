@@ -57,3 +57,9 @@ first; only the two older ones are selected. Then check the repository after two
 bats tests over a made-up `scaffolded-fawkes-path-*` run fail first; then the check runs against the live cluster for
 all four services. For Fix 2, unit tests of
 the wait fail first. For Fix 3, a test over the feature file fails first.
+
+## Release journey on a run without personal tokens (#3673, 30 December 2026)
+
+Verify Release Cluster has no person's tokens, so it names the applications that stay unhealthy without them in
+`FAWKES_EXPECTED_UNHEALTHY`, and `infra_from_releases` accepts those and no others. Verified by
+`tests/unit/test_journey_release_cluster.py`.
