@@ -132,8 +132,8 @@ You are a DORA metrics validator. Verify the 5 key metrics + recording rules:
 
 ### Promtool Tests
 
-- tests/prometheus/dora_rules_test.yml: 7/7 PASS
-- tests/prometheus/dora_alerts_test.yml: 7/7 PASS
+- tests/prometheus/dora_rules_test.yml: <passed>/<total>
+- tests/prometheus/dora_cfr_incidents_test.yml: <passed>/<total>
 
 ### Dashboard Panels (Grafana)
 

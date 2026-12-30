@@ -12,5 +12,5 @@ Ship `$ARGUMENTS`. Only run this after `/sdlc:verify` returned APPROVED.
    session specifies. Never use `--no-verify`.
 3. Push and open a draft PR with `.github/PULL_REQUEST_TEMPLATE.md` filled in, declaring what
    was AI-generated. Over 400 lines: split it; only a human applies `large-pr-approved`.
-4. Move the issue to _Needs human_ with Gate `PR review` on Project #7.
+4. Move the issue to _Needs human_ with Gate `PR review` on the suite board (AGENTS.md §9).
 5. Never merge, force-push, tag or publish. Tell the user the PR link and stop.
