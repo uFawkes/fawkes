@@ -40,6 +40,6 @@ Two PRs, under the file limit. Merge them in this order.
 - Step 1: the new test fails first and passes after. `helm template` of the argo-cd chart 10.20.9 with
   `values-aks.yaml` renders one Secret, `argocd-cluster-in-cluster`, labelled `argocd.argoproj.io/secret-type: cluster`
   and `fawkes.io/github-oauth: "true"`, with server `https://kubernetes.default.svc`.
-- Step 2: the unit tests fail first and pass after. On AKS after the merge: `kubectl get externalsecret -n fawkes
+- Step 2: `tests/unit/test_openbao_secrets.py` failed first (4 failed, 24 passed) and passes after. `kubectl kustomize platform/apps/openbao-secrets` renders the ApplicationSet and no longer the two moved ExternalSecrets. On AKS after the merge: `kubectl get externalsecret -n fawkes
   backstage-github-oauth` and `-n monitoring grafana-github-oauth` are `SecretSynced`. On k3s-lan: neither exists, and
   the `openbao-secrets` Application is Healthy.
