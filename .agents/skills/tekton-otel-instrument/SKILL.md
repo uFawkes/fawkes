@@ -49,7 +49,7 @@ Auto-instrument Tekton Pipelines/Tasks with OpenTelemetry. Adds trace context pr
 
 ## MCP Tools Used
 
-- `kubernetes` (mcp-server-kubernetes): Patch Task/Pipeline specs
+- `kubernetes` (mcp-server-kubernetes): Read Task and Pipeline specs (change them in Git, not in the cluster)
 - `tekton-mcp-server`: Get Pipeline/Task definitions
 - `opentelemetry` (if available): Collector config
 
@@ -131,7 +131,7 @@ Spans in Tempo/Grafana: `{service.name="tekton-pipeline"}`. Metrics in Prometheu
 2. Generate OTEL Collector ConfigMap
 3. Patch each Task: add sidecar, wrap steps, add trace results
 4. Patch Pipeline: add init-trace task, trace propagation params
-5. Apply ConfigMap + mutated resources
+5. Commit the ConfigMap and patched resources and open a PR; Argo CD applies them
 6. Verify spans appear in Tempo/Grafana
 
 ## Example Usage

@@ -27,7 +27,7 @@ escalation: If a layer still fails after auto-fix, stop and report the hook and 
 | Layer    | Make target          | Hooks                                                                                                                                                                          |
 | -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Base     | `make lint-base`     | trailing-whitespace, end-of-file-fixer, check-yaml, check-json, check-added-large-files, check-merge-conflict, mixed-line-ending, detect-private-key, prettier, insert-license |
-| Language | `make lint-lang`     | black, ruff, flake8, shellcheck, shfmt, golangci-lint, markdownlint                                                                                                            |
+| Language | `make lint-lang`     | ruff, ruff-format, flake8, shellcheck, shfmt, golangci-lint, markdownlint                                                                                                      |
 | Tool     | `make lint-tool`     | yamllint, terraform_fmt, terraform_validate, terraform_tflint, terraform_docs                                                                                                  |
 | Platform | `make lint-platform` | kubeval, kustomize-validate, backstage-catalog-validate, argocd-validate, helm-lint, check-k8s-secrets, mkdocs-validate, gitleaks, detect-secrets                              |
 
@@ -79,15 +79,11 @@ make lint-platform # if infra/kubernetes/**, platform/** staged
 ### Step 4 — Auto-fix and re-stage
 
 ```bash
-# If hooks fail, run auto-fix variants
-pre-commit run trailing-whitespace --all-files
-pre-commit run end-of-file-fixer --all-files
-pre-commit run black --all-files
-pre-commit run shfmt --all-files
-pre-commit run prettier --all-files
+# Run the hook that failed on staged files only (no --all-files)
+pre-commit run <hook-id>
 
-# Re-stage auto-fixed files
-git add -u
+# Re-stage by explicit path; `git add -u` would take someone else's edits
+git add <path> <path>
 ```
 
 ## Quick reference
