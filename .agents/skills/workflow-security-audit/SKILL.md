@@ -86,7 +86,6 @@ grep "uses:" .github/workflows/*.yml | grep -v "@[a-f0-9]\{40\}"
 Rules:
 
 - Every `uses:` must pin to full SHA, not tag or branch
-- Exception: first-party Actions (actions/checkout, actions/setup-python) can use `@v4` etc.
 - Never `@main` or `@master`
 
 ### 4. Injection risks
@@ -150,7 +149,7 @@ echo "=== Hardcoded secrets ==="
 grep -rn "password\|token\|secret" .github/workflows/*.yml | grep -v "secrets\.\|description\|#"
 
 echo "=== Unpinned actions ==="
-grep "uses:" .github/workflows/*.yml | grep -v "@[a-f0-9]\{40\}" | grep -v "actions/"
+grep "uses:" .github/workflows/*.yml | grep -v "@[a-f0-9]\{40\}"
 
 echo "=== Missing permissions ==="
 grep -B10 "runs-on:" .github/workflows/*.yml | grep -v "permissions:" | grep "runs-on:"

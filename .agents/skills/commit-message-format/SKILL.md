@@ -5,7 +5,7 @@ when_to_use:
 - about to run git commit on this repo
 - writing a commit message
 when_not_to_use:
-- writing a PR title or body (see the pr skill)
+- writing a PR title or body (use .github/PULL_REQUEST_TEMPLATE.md)
 - rewriting history on a shared branch
 inputs:
   subject:
@@ -54,7 +54,7 @@ weekly report can compare rework per skill
 ```
 fix(ci): pin the setup-python action to a SHA
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Co-Authored-By: <the trailer your session specifies>
 Skills-Used: github-actions, commit-message-format
 ```
 

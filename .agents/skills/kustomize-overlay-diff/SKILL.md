@@ -80,7 +80,7 @@ component/
 - [ ] **Namespace**: Each overlay sets unique namespace
 - [ ] **Replicas**: Dev=1, Staging=2, Prod=3+ (or HPA)
 - [ ] **Resources**: CPU/memory scaled per env
-- [ ] **Images**: Dev=latest, Staging=rc, Prod=semver
+- [ ] **Images**: Every environment pins a version or digest; prod takes what staging verified
 - [ ] **Ingress**: Dev=dev.domain, Staging=staging.domain, Prod=domain
 - [ ] **Secrets**: Different per env (ExternalSecret refs)
 - [ ] **ConfigMaps**: Env-specific config
@@ -117,7 +117,7 @@ kustomize build overlays/prod | kubectl diff -f -
 |-------|------|-----|---------|------|--------|
 | namespace | - | fawkes-dev | fawkes-staging | fawkes | - |
 | replicas | 1 | 1 | 2 | 3 | - |
-| image.tag | latest | latest | rc-1 | v1.2.3 | - |
+| image.tag | v1.2.3 | v1.2.4 | v1.2.4 | v1.2.3 | - |
 | resources.memory | 256Mi | 256Mi | 512Mi | 1Gi | - |
 
 ### Patches by Overlay

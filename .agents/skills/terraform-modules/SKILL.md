@@ -27,25 +27,14 @@ escalation: Never run terraform apply by hand; if validation needs credentials o
 1. Every variable needs `description`. Sensitive vars get `sensitive = true`.
 2. Add the backend and tags shown below, then run the validation command at the end.
 
-Backend (KL-01):
+Backend (KL-01). A backend block can't refer to variables or locals. Follow the
+`backend.tf` of the nearest module (for example `infra/azure/backend.tf`), or
+leave the values out and pass them with `terraform init -backend-config=...`:
 
 ```hcl
-# AWS
-terraform { backend "s3" {
-  bucket = var.tf_state_bucket
-  key    = "fawkes/aws/terraform.tfstate"
-  region = var.region
-  dynamodb_table = var.tf_lock_table
-  encrypt = true
-}}
-
-# Azure
-terraform { backend "azurerm" {
-  resource_group_name  = var.tf_state_resource_group
-  storage_account_name = var.tf_state_storage_account
-  container_name       = "tfstate"
-  key                  = "fawkes/azure/terraform.tfstate"
-}}
+terraform {
+  backend "azurerm" {} # values from -backend-config
+}
 ```
 
 Tags on everything:

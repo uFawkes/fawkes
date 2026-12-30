@@ -49,7 +49,8 @@ DORA timestamps:
 
 ```yaml
 - run: echo "job-start:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-- if: always() run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+- if: always()
+  run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ```
 
 Validate:

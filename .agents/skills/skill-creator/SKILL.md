@@ -69,16 +69,10 @@ Guide the user through creating a new skill that passes schema validation on fir
 
 ## Process
 
-1. **Ask for skill name** — Prompt: "What is the kebab-case name? (e.g. 'my-new-skill'). This becomes the directory name."
-2. **Ask for description** — Prompt: "One sentence, ≤160 chars, no trailing period. What does this skill do?"
-3. **Ask for when_to_use** — Prompt: "List ≥1 trigger phrases users would say to invoke this skill (e.g. 'when auditing Helm charts')."
-4. **Ask for when_not_to_use** — Prompt: "List ≥1 exclusion phrases (e.g. 'when editing existing charts, not creating new ones')."
-5. **Ask for inputs schema** — Prompt: "Define typed input fields as JSON object (not free text). Each field needs type and description."
-6. **Ask for outputs schema** — Prompt: "Define typed output fields as JSON object."
-7. **Ask for escalation** — Prompt: "What should the skill do on invalid/ambiguous input? (e.g. 'refuse and ask user to clarify')"
-8. **Check overlap** — Compute Jaccard similarity between new `when_to_use` phrases and all existing skills' `when_to_use`. If any overlap > 60%, **refuse** and say: "Overlaps >60% with <skill-name>. Extend that skill or file a router ambiguity rule instead."
-9. **Generate SKILL.md** — Render `.agents/skills/_template/SKILL.template.md` with collected answers.
-10. **Run lint locally** — Execute `python .agents/skills/_lint/check.py`. If FAIL, show errors and offer to fix. If PASS, commit the new skill.
+1. **Collect the frontmatter fields** listed under `inputs`. Take what the request already says and ask only for what is missing, in one message.
+2. **Check overlap** — Compute Jaccard similarity between new `when_to_use` phrases and all existing skills' `when_to_use`. If any overlap > 60%, **refuse** and say: "Overlaps >60% with <skill-name>. Extend that skill or file a router ambiguity rule instead."
+3. **Generate SKILL.md** — Render `.agents/skills/_template/SKILL.template.md` with collected answers.
+4. **Run lint locally** — Execute `python .agents/skills/_lint/check.py`. If FAIL, show errors and offer to fix. If PASS, commit the new skill.
 
 ## Escalation
 

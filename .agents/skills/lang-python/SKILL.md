@@ -126,9 +126,6 @@ service modules. Read `OTEL_SERVICE_NAME` and `OTEL_EXPORTER_OTLP_ENDPOINT` from
 
 ## fawkes Repo Context
 
-paruff/fawkes uses Python extensively (43.5% of codebase). Primary patterns:
-
-- FastAPI for HTTP services
-- Pydantic v2 for models
-- pytest with conftest fixtures
-- `.flake8` and `.coveragerc` exist in root (legacy — ruff supersedes flake8)
+In this repo the root `pyproject.toml` wins over the minimum config above (line length 120),
+and CI runs Python 3.13. FastAPI, Pydantic v2 and pytest with conftest fixtures are the
+primary patterns.

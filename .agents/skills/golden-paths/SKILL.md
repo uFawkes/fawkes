@@ -40,13 +40,6 @@ Ensure projects follow Fawkes conventions for testing, security, observability, 
 - Ensure release conventions
 - Detect deviations from golden paths
 
-## Dependencies
-
-| Skill    | Relationship              |
-| -------- | ------------------------- |
-| `build`  | Validates build output    |
-| `review` | Validates review findings |
-
 ## Inputs
 
 - Project structure
