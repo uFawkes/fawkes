@@ -32,7 +32,9 @@ def _matrix_generators(appset: dict) -> list[dict]:
 def test_list_generator_supplies_fawkes_revision(name: str) -> None:
     list_gen, _ = _matrix_generators(_load(name))
     elements = list_gen["list"]["elements"]
-    assert elements == [{"fawkesRevision": "HEAD"}], "one element, defaulting to HEAD"
+    # postgresBackups is path-based only: it picks the postgresql app's folder (#3975).
+    switches = {"postgresBackups": "true"} if name == "path-based-applications.yaml" else {}
+    assert elements == [{"fawkesRevision": "HEAD", **switches}], "one element, defaulting to HEAD"
 
 
 @pytest.mark.parametrize("name", APPSETS)

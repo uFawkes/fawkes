@@ -5,8 +5,10 @@ cluster makes that ObjectStore itself (scripts/create-backup-store.sh). WAL arch
 fails and keeps WAL on the Postgres disk, so this merges only once both clusters have the store.
 """
 
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,3 +49,60 @@ def test_the_scheduled_backup_is_synced_with_the_cluster() -> None:
 
 def test_the_restore_check_and_the_store_script_name_the_same_store() -> None:
     assert f'default="{STORE}"' in (ROOT / "scripts" / "check-postgres-restore.py").read_text()
+
+
+def rendered(folder: str) -> list[dict]:
+    result = subprocess.run(["kubectl", "kustomize", str(ROOT / folder)], capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    return [d for d in yaml.safe_load_all(result.stdout) if d]
+
+
+def test_the_backups_folder_renders_the_cluster_with_its_plugin_and_nightly_backup() -> None:
+    by_kind = {d["kind"]: d for d in rendered("platform/apps/postgresql-backups")}
+    assert [p["name"] for p in by_kind["Cluster"]["spec"]["plugins"]] == [PLUGIN]
+    assert by_kind["Cluster"]["metadata"]["name"] == "db-shared-dev"
+    assert by_kind["ScheduledBackup"]["spec"]["cluster"] == {"name": "db-shared-dev"}
+
+
+def path_appset() -> dict:
+    return yaml.safe_load((ROOT / "platform" / "bootstrap" / "path-based-applications.yaml").read_text())
+
+
+def source_path(tmp_path: Path, name: str, path: str, backups: str) -> str:
+    """The ApplicationSet's path template, run by Helm: both use Go templates, with the same if, and, eq."""
+    template = path_appset()["spec"]["template"]["spec"]["source"]["path"]
+    (tmp_path / "templates").mkdir(exist_ok=True)
+    (tmp_path / "Chart.yaml").write_text("apiVersion: v2\nname: probe\nversion: 0.0.1\n")
+    # Inside `with`, `.` is the generator's parameters, as it is for the ApplicationSet.
+    body = "{{- with .Values.params }}\nout: " + template + "\n{{- end }}\n"
+    (tmp_path / "templates" / "probe.yaml").write_text(body)
+    params = {"metadata": {"name": name}, "spec": {"source": {"path": path}}, "postgresBackups": backups}
+    (tmp_path / "params.yaml").write_text(yaml.safe_dump({"params": params}))
+    result = subprocess.run(
+        ["helm", "template", str(tmp_path), "-f", str(tmp_path / "params.yaml")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return yaml.safe_load(result.stdout)["out"]
+
+
+def test_clusters_that_follow_git_keep_their_backups() -> None:
+    (matrix,) = path_appset()["spec"]["generators"]
+    (element,) = matrix["matrix"]["generators"][0]["list"]["elements"]
+    assert element["postgresBackups"] == "true"
+
+
+@pytest.mark.parametrize(
+    ("name", "path", "backups", "expected"),
+    [
+        ("postgresql", "platform/apps/postgresql", "true", "platform/apps/postgresql-backups"),
+        ("postgresql", "platform/apps/postgresql", "false", "platform/apps/postgresql"),
+        ("tekton", "platform/apps/tekton", "true", "platform/apps/tekton"),
+    ],
+)
+def test_the_switch_picks_the_folder_of_the_postgresql_app_only(
+    tmp_path: Path, name: str, path: str, backups: str, expected: str
+) -> None:
+    assert source_path(tmp_path, name, path, backups) == expected

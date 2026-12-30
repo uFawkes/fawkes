@@ -60,6 +60,9 @@ spec:
           - list:
               elements:
                 - fawkesRevision: HEAD
+                  # "false" for a cluster with no Postgres backup store (#3975): the postgresql app
+                  # then reads platform/apps/postgresql, not platform/apps/postgresql-backups.
+                  postgresBackups: "true"
           - git:
               repoURL: https://github.com/paruff/fawkes.git
               revision: '{{ .fawkesRevision }}'
@@ -87,7 +90,7 @@ spec:
       source:
         repoURL: '{{ .spec.source.repoURL }}'
         targetRevision: '{{ if eq (trimSuffix ".git" .spec.source.repoURL) "https://github.com/paruff/fawkes" }}{{ .fawkesRevision }}{{ else }}{{ .spec.source.targetRevision }}{{ end }}'
-        path: '{{ .spec.source.path }}'
+        path: '{{ .spec.source.path }}{{ if and (eq .metadata.name "postgresql") (eq .postgresBackups "true") }}-backups{{ end }}'
       destination:
         server: '{{ .spec.destination.server }}'
         namespace: '{{ .spec.destination.namespace }}'
