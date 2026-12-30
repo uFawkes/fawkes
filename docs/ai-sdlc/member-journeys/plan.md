@@ -63,3 +63,8 @@ the wait fail first. For Fix 3, a test over the feature file fails first.
 Verify Release Cluster has no person's tokens, so it names the applications that stay unhealthy without them in
 `FAWKES_EXPECTED_UNHEALTHY`, and `infra_from_releases` accepts those and no others. Verified by
 `tests/unit/test_journey_release_cluster.py`.
+
+The first run of the journey (v0.4.7, 30 December 2026) found `tekton` on `HEAD`: its Application file names the
+repository under `uFawkes`, and the ApplicationSet templates pinned only the `paruff` spelling. Both templates now
+pin either owner. Verified by `tests/unit/test_release_pinning.py`; the next release's Verify Release Cluster run
+is the live check.
