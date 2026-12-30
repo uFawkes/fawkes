@@ -29,9 +29,9 @@ SCRIPTS = ROOT / "scripts"
 ANSWER_KEYS = ("name", "environment", "domain", "tlsIssuer", "cloud", "region", "gitHost", "gitOrg")
 ANSWER_KEYS += ("registryHost", "registryOrg", "services")
 # The paths the platform's ExternalSecrets read for the Git host (platform/apps/openbao-secrets/externalsecrets.yaml).
-GIT_SECRETS = {"token": "fawkes/tekton-gitops-github-token", "webhookSecret": "fawkes/github-webhook-secret"}
+GIT_HOST_PATHS = {"token": "fawkes/tekton-gitops-github-token", "webhookSecret": "fawkes/github-webhook-secret"}
 # The key each app reads, where it is known (the golden-path pipeline reads `token`).
-SECRET_KEYS = {"fawkes/tekton-gitops-github-token": "token"}
+STORED_KEY = {"fawkes/tekton-gitops-github-token": "token"}
 OPENBAO = {"kind": "openbao", "address": "http://openbao.openbao.svc:8200", "mount": "secret"}
 HEADER = "# Written by scripts/configure.py (#3080). Rerun it, or edit by hand against\n"
 HEADER += "# schemas/fawkes-config.v1alpha1.schema.json. Secrets are OpenBao paths, never values.\n"
@@ -59,8 +59,10 @@ def asker(answers: dict[str, str] | None) -> Callable[[str, str, str | None], st
     return ask
 
 
-def build(ask: Callable[[str, str, str | None], str]) -> dict:
+def build(ask: Callable[[str, str, str | None], str]) -> tuple[dict, list[str]]:
+    """The config, and the OpenBao paths it names (names only, never values)."""
     config: dict = {"schemaVersion": "v1alpha1"}
+    paths = list(GIT_HOST_PATHS.values())
     name = ask("name", "Deployment name, a DNS label (for example acme-dev)", None)
     config["deployment"] = {"name": name, "environment": ask("environment", "Environment", "dev")}
     base = ask("domain", "Base domain the platform is served under (for example platform.example.com)", None)
@@ -73,7 +75,7 @@ def build(ask: Callable[[str, str, str | None], str]) -> dict:
     config["cloud"] = cloud
     kind = ask("gitHost", "Git host: github", "github")
     org = ask("gitOrg", "Git organisation or user that holds your repos", None)
-    config["gitHost"] = {"kind": kind, "org": org, "secretRefs": dict(GIT_SECRETS)}
+    config["gitHost"] = {"kind": kind, "org": org, "secretRefs": dict(GIT_HOST_PATHS)}
     config["registry"] = {"host": ask("registryHost", "Container registry host", "ghcr.io")}
     registry_org = ask("registryOrg", "Registry organisation (blank for none)", "")
     if registry_org:
@@ -90,9 +92,10 @@ def build(ask: Callable[[str, str, str | None], str]) -> dict:
             services[service]["endpoint"] = ask(f"{service}.endpoint", f"{service} SaaS URL (https://...)", None)
             path = ask(f"{service}.secretRef", f"{service}: OpenBao path of its token", f"fawkes/{service}-token")
             services[service]["secretRefs"] = [path]
+            paths.append(path)
     if services:
         config["services"] = services
-    return config
+    return config, paths
 
 
 def shown(path: Path) -> str:
@@ -101,17 +104,15 @@ def shown(path: Path) -> str:
     return str(path) if rel.startswith("..") else f"./{rel}"
 
 
-def secrets_to_supply(config: dict) -> list[str]:
-    """One put-secret.sh line per secret path the scripts do not generate. Values come from stdin."""
+def put_lines(paths: list[str]) -> list[str]:
+    """One put-secret.sh line per OpenBao path the scripts do not generate. Values come from stdin."""
     generated = re.findall(r"^store (\S+) (\S+)", (SCRIPTS / "store-secrets.sh").read_text(), flags=re.MULTILINE)
-    paths = [*config["gitHost"]["secretRefs"].values()]
-    paths += [p for service in config.get("services", {}).values() for p in service.get("secretRefs", [])]
     scripts = shown(SCRIPTS)
     lines = []
     for path in dict.fromkeys(paths):
         namespace, _, name = path.partition("/")
         if (namespace, name) not in generated:
-            lines.append(f"  {scripts}/put-secret.sh {namespace} {name} {SECRET_KEYS.get(path, '<key>')}=-")
+            lines.append(f"  {scripts}/put-secret.sh {namespace} {name} {STORED_KEY.get(path, '<key>')}=-")
     return lines
 
 
@@ -131,7 +132,7 @@ def main() -> int:
             unknown = [k for k in answers if k not in ANSWER_KEYS and not re.fullmatch(r"\S+\.(endpoint|secretRef)", k)]
             if unknown:
                 raise UsageError(f"{args.answers}: not a question: {', '.join(sorted(unknown))}")
-        config = build(asker(answers))
+        config, paths = build(asker(answers))
     except (OSError, yaml.YAMLError, UsageError) as err:
         print(f"configure: {err}; nothing written", file=sys.stderr)
         return 2
@@ -153,7 +154,7 @@ def main() -> int:
     else:
         args.output.write_text(text)
         print(f"wrote {args.output}")
-    supply = secrets_to_supply(config)
+    supply = put_lines(paths)
     if supply:
         print("Secrets to put in yourself once OpenBao runs (each reads the value from stdin; none is asked for here):")
         print("\n".join(supply))
