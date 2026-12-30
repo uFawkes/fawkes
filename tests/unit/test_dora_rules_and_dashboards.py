@@ -394,10 +394,13 @@ def _rows(dash: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 
 
 # #3671 batch 3: lead time panels read the commit-to-production series. Its own `service` label is the
-# scraped Service, so the measured service is `exported_service`.
+# scraped Service, so the measured service is `exported_service`. The OTel collector has also sent the series
+# without that label (30 Dec 2026), which drew a second line named "Value", so the queries require it.
 LEAD_TIME_SERIES = "fawkes_service_change_lead_time_hours"
-LEAD_TIME = f"max by (exported_service) ({LEAD_TIME_SERIES})"
-LEAD_TIME_BY_SERVICE = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service=~"$app"}})'
+LEAD_TIME = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!=""}})'
+LEAD_TIME_BY_SERVICE = (
+    f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!="",exported_service=~"$app"}})'
+)
 
 
 @pytest.mark.parametrize(

@@ -85,3 +85,5 @@ data is needed to calculate; the inputs are passed in.
   production promotions. They must agree to the minute.
 - **Batch 3:** `tests/unit/test_dora_rules_and_dashboards.py`: a panel titled Change Lead Time must use
   the new series, and pipeline run time keeps its own row (6 failed first, then passed).
+  The queries also require `exported_service`, because a second collection path sent the series without it
+  (5 failed first).
