@@ -169,10 +169,10 @@ and intelligent routing to Mattermost, Slack, or PagerDuty.
 
 | Method | Path                        | Request                                                                        | Response                                    |
 | ------ | --------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------- |
-| `POST` | `/api/v1/alerts/prometheus` | `PrometheusAlertPayload` — `alerts[]`, `status`, `groupLabels`, `commonLabels` | `{ message, status: "processing" }` — async |
-| `POST` | `/api/v1/alerts/grafana`    | `List[Alert]`                                                                  | `{ message, status: "processing" }` — async |
-| `POST` | `/api/v1/alerts/datahub`    | `List[Alert]`                                                                  | `{ message, status: "processing" }` — async |
-| `POST` | `/api/v1/alerts/generic`    | `List[Alert]`                                                                  | `{ message, status: "processing" }` — async |
+| `POST` | `/api/v1/alerts/prometheus` | `PrometheusAlertPayload` — `alerts[]`, `status`, `groupLabels`, `commonLabels` | `{ message, status: "processed" }`, or 503 to retry |
+| `POST` | `/api/v1/alerts/grafana`    | `List[Alert]`                                                                  | `{ message, status: "processed" }`, or 503 to retry |
+| `POST` | `/api/v1/alerts/datahub`    | `List[Alert]`                                                                  | `{ message, status: "processed" }`, or 503 to retry |
+| `POST` | `/api/v1/alerts/generic`    | `List[Alert]`                                                                  | `{ message, status: "processed" }`, or 503 to retry |
 
 ### Business Endpoints — Alert Management
 
