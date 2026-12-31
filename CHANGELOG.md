@@ -5,6 +5,32 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8](https://github.com/uFawkes/fawkes/compare/v0.4.7...v0.4.8) (2026-12-30)
+
+
+### Fixed
+
+* **bootstrap:** pin Fawkes apps to the release under either owner ([#3983](https://github.com/uFawkes/fawkes/issues/3983)) ([4d91db5](https://github.com/uFawkes/fawkes/commit/4d91db59a21a50e70559dfe2d859a7eda15e813c)), refs [#3418](https://github.com/uFawkes/fawkes/issues/3418)
+
+## [0.4.7](https://github.com/uFawkes/fawkes/compare/v0.4.6...v0.4.7) (2026-12-30)
+
+
+### Added
+
+* **config:** a command that writes a valid fawkes.config.yaml ([#3971](https://github.com/uFawkes/fawkes/issues/3971)) ([3d17b4d](https://github.com/uFawkes/fawkes/commit/3d17b4d5bf527b6d42254df42c9d3ec5c7122849))
+* **tooling:** pin hook tools in tools.versions, doctor checks them ([#3972](https://github.com/uFawkes/fawkes/issues/3972)) ([d9d4f5f](https://github.com/uFawkes/fawkes/commit/d9d4f5feb678951228f338a56eec29aab566216f)), refs [#2979](https://github.com/uFawkes/fawkes/issues/2979)
+
+
+### Fixed
+
+* **postgresql:** give a cluster with no backup store a database ([#3982](https://github.com/uFawkes/fawkes/issues/3982)) ([8a3681f](https://github.com/uFawkes/fawkes/commit/8a3681f71601b4bba2ddfd06135d5d681688178b))
+* **postgresql:** let a cluster choose whether to back up the database ([#3980](https://github.com/uFawkes/fawkes/issues/3980)) ([8674307](https://github.com/uFawkes/fawkes/commit/8674307d5e396f9f4e6abbaa3629c81abcba09a1))
+
+
+### Chores
+
+* **skills:** graduate failure-mode and GitOps drift chaos skills ([#3970](https://github.com/uFawkes/fawkes/issues/3970)) ([def9c05](https://github.com/uFawkes/fawkes/commit/def9c056e7b1761477d4002c1ccb0522a1de8df6)), refs [#3962](https://github.com/uFawkes/fawkes/issues/3962)
+
 ## [0.4.6](https://github.com/uFawkes/fawkes/compare/v0.4.5...v0.4.6) (2026-12-30)
 
 
