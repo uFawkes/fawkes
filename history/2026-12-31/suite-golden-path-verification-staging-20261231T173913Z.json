@@ -1,0 +1,14 @@
+{
+  "suite": "golden-path-verification",
+  "environment": "staging",
+  "run_url": "https://github.com/uFawkes/fawkes/actions/runs/53008069332",
+  "started_at": "2026-12-31T17:39:13Z",
+  "finished_at": "2026-12-31T17:39:13Z",
+  "conclusion": "failure",
+  "summary": {
+    "total": 292,
+    "passed": 270,
+    "failed": 22,
+    "skipped": 0
+  }
+}

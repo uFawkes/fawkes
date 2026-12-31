@@ -1,0 +1,64 @@
+{
+  "plane": "gitops",
+  "test_name": "Golden Path - GitOps Plane",
+  "timestamp": "2026-12-31T17:34:53Z",
+  "namespace": "staging",
+  "summary": {
+    "total": 10,
+    "passed": 9,
+    "failed": 1,
+    "pass_rate": "90.00%"
+  },
+  "results": [
+    {
+      "name": "Cluster Access",
+      "status": "PASS",
+      "message": "Kubernetes cluster is accessible and gh CLI is authenticated"
+    },
+    {
+      "name": "Application Exists",
+      "status": "PASS",
+      "message": "Application 'python-fawkes-path-staging' found"
+    },
+    {
+      "name": "Sync Status",
+      "status": "PASS",
+      "message": "python-fawkes-path is Synced"
+    },
+    {
+      "name": "Health Status",
+      "status": "FAIL",
+      "message": "python-fawkes-path health status is 'Progressing'"
+    },
+    {
+      "name": "Auto-Sync + Self-Heal",
+      "status": "PASS",
+      "message": "automated sync with selfHeal is enabled"
+    },
+    {
+      "name": "Git Image Tag",
+      "status": "PASS",
+      "message": "uFawkes/python-fawkes-path-gitops HEAD specifies ghcr.io/paruff/python-fawkes-path:a60d6a3"
+    },
+    {
+      "name": "Expected SHA in Git",
+      "status": "PASS",
+      "message": "uFawkes/python-fawkes-path-gitops HEAD carries a60d6a3"
+    },
+    {
+      "name": "Expected SHA Live",
+      "status": "PASS",
+      "message": "Live Rollout runs a60d6a3"
+    },
+    {
+      "name": "Image Match",
+      "status": "PASS",
+      "message": "Live Rollout image (ghcr.io/paruff/python-fawkes-path:a60d6a3) matches uFawkes/python-fawkes-path-gitops HEAD"
+    },
+    {
+      "name": "Pods Ready",
+      "status": "PASS",
+      "message": "2/2 python-fawkes-path pods Ready"
+    }
+  ]
+}
