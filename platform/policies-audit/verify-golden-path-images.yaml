@@ -55,6 +55,11 @@ spec:
           mutateDigest: false
           verifyDigest: false
           required: true
+          # The golden-path packages are private. Kyverno's --imagePullSecrets flag names the same Secret, but on
+          # fawkes-dev-aks that alone left the registry answering UNAUTHORIZED (#2355), so the check names it too.
+          imageRegistryCredentials:
+            secrets:
+              - ghcr-pull-creds
           attestors:
             - entries:
                 - keys:

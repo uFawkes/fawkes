@@ -140,3 +140,16 @@ Argo CD applies it after merge; nothing is applied by hand.
 **Verification:** `pytest tests/unit/test_kyverno_audit_policies_app.py` (red first, now expects Enforce). After the sync:
 `kubectl get clusterpolicy verify-golden-path-images` shows Enforce, and `scripts/validate-golden-path-admission.sh` expects a denial that names the
 policy (the dry-run probe now needs `golden-path-verifier-admission-probe`, applied 2026-12-21). **Revert:** `git revert` this commit; Argo CD returns the policy to Audit.
+
+## Registry secret on the signature check (2026-12-31, #2355)
+
+The first service whose package stayed private (`invoices-fawkes-path`) could not start in `staging`: the signature check got
+`UNAUTHORIZED` from ghcr.io. The token in `kyverno/ghcr-pull-creds` can read the package (tags, HTTP 200), the chart passes
+`--imagePullSecrets=ghcr-pull-creds`, and a restart of the admission controller changed nothing. The policy now names the Secret in
+`imageRegistryCredentials.secrets`, as the design note above says. That this cures the refusal is not yet shown.
+
+## Verification Strategy
+
+`tests/unit/test_kyverno_audit_policies_app.py::test_the_signature_check_names_the_registry_secret` (red first). `kyverno test
+tests/kyverno/verify-images` with the 1.19 CLI. After merge and the Argo CD sync: the `invoices-fawkes-path` Pods start in `staging`, and
+`scripts/validate-golden-path-admission.sh` still denies the unsigned image. **Revert:** `git revert`; Argo CD restores the policy.
