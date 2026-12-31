@@ -26,6 +26,8 @@ from urllib.parse import quote
 
 BOT = "github-actions[bot]"
 LABEL = "nightly-red"
+# The suite board fails on an open issue no one is routed to (uFawkes.dev#295); every suite runs against a cluster.
+ROUTE = "exec-track: claude-code-cluster"
 SUITE_MARKER = "<!-- nightly-suite: {} -->"
 RUN_MARKER = re.compile(r"<!-- nightly-run: (\d+)/(\d+) -->")
 
@@ -164,7 +166,7 @@ def update_suite(client: Any, history: Path, suite: Suite, issues: list[dict[str
     if LABEL not in {label["name"] for label in get_all(client, "labels")}:
         client.send("POST", "labels", {"name": LABEL, "color": "b60205", "description": "A nightly suite is red"})
     note += "\n\nEach new red run adds a comment here. The next green night closes this issue."
-    body = {"title": f"Nightly red: {suite.name}", "body": f"{text}\n{note}", "labels": [LABEL]}
+    body = {"title": f"Nightly red: {suite.name}", "body": f"{text}\n{note}", "labels": [LABEL, ROUTE]}
     client.send("POST", "issues", body)
     return "red, opened an issue"
 
