@@ -1,11 +1,29 @@
 ---
 name: runbook-selection
-description: "Select the correct runbook based on incident classification. Use when matching incident type to runbook and validating applicability."
+description: "Select the runbook for a classified incident, check that it applies and is auto-executable, and assign a confidence level"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- matching an incident type to a runbook
+- validating that a runbook applies before it runs
+when_not_to_use:
+- running the selected runbook (use runbook-execution)
+- classifying the incident in the first place (use incident-triage)
+inputs:
+  triage_report:
+    type: path
+    description: triage-report.json
+  runbook_index:
+    type: string
+    description: the runbook library index
+outputs:
+  selection:
+    type: json
+    description: selected-runbook.json with the runbook, confidence, auto-executable flag and prerequisites
+escalation: Escalate to a human when confidence is LOW, as "Confidence Levels" says
 ---
 
 # Skill: Runbook Selection
@@ -59,6 +77,12 @@ Select the correct runbook based on incident classification.
 | HIGH   | Exact match to known incident type | Execute                 |
 | MEDIUM | Likely match, some uncertainty     | Execute with validation |
 | LOW    | Uncertain match                    | Escalate to human       |
+
+## Process
+
+1. Map the incident type with "Incident Type → Runbook Mapping".
+2. Check every item in "Applicability Validation" and assign a level from "Confidence Levels".
+3. Report in the "Output Format".
 
 ## Output Format
 

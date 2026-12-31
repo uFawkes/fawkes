@@ -1,11 +1,29 @@
 ---
 name: runbook-execution
-description: "Execute runbook steps automatically. Use when running commands, validating each step, and producing execution logs."
+description: "Execute a selected runbook's steps in order, validating and logging each step and stopping on the first failure"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- running the commands of a selected runbook in sequence
+- validating each runbook step and producing an execution log
+when_not_to_use:
+- choosing which runbook to run (use runbook-selection)
+- an incident whose runbook has not been selected yet (use runbook-automation)
+inputs:
+  selected_runbook:
+    type: path
+    description: selected-runbook.json
+  cluster_context:
+    type: string
+    description: the cluster context to run the commands in
+outputs:
+  report:
+    type: json
+    description: runbook-execution.json with each step's command, result, output, duration and timestamp
+escalation: Stop on the first failed step or timeout (30 seconds a step, 5 minutes in total) and record status failed
 ---
 
 # Skill: Runbook Execution Engine
@@ -71,6 +89,12 @@ Execute runbook steps automatically.
 - [ ] Execution stops on failure
 - [ ] Timeout per step: 30 seconds
 - [ ] Total timeout: 5 minutes
+
+## Process
+
+1. Take the runbook's steps from "Execution Steps".
+2. Run them in order, following "Execution Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 
