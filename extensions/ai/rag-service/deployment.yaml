@@ -74,6 +74,11 @@ spec:
               protocol: TCP
 
           env:
+            - name: RAG_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-secrets
+                  key: RAG_API_TOKEN
             - name: WEAVIATE_URL
               valueFrom:
                 configMapKeyRef:

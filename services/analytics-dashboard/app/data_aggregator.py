@@ -3,7 +3,7 @@
 import asyncio
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, TypedDict, Union
+from typing import Any, Dict, List, Optional, Union
 
 import httpx
 
@@ -14,24 +14,19 @@ from .models import (
     FeatureAdoption,
     FeatureUsage,
     FunnelData,
-    FunnelStep,
     TimeSeriesDataPoint,
     UsageTrends,
-    UserSegment,
     UserSegments,
     VariantMetrics,
 )
 
 
-class FunnelConfig(TypedDict):
-    """Type for funnel configuration dictionary."""
-
-    description: str
-    steps: list[FunnelStep]
-
-
 class UpstreamUnavailable(Exception):
     """A source the dashboard reads (Plausible, experimentation) could not answer."""
+
+
+class NoDataSource(Exception):
+    """Nothing provides these numbers, so none are reported."""
 
 
 class DataAggregator:
@@ -159,25 +154,20 @@ class DataAggregator:
 
         plausible_data = await self._fetch_plausible_data(time_range)
 
-        # Generate time series data (mock for now)
-        delta = self._parse_time_range(time_range)
-        now = datetime.now(timezone.utc)
-        time_series = []
-        for i in range(20):
-            ts = now - delta + (delta / 20) * i
-            time_series.append(
-                TimeSeriesDataPoint(timestamp=ts, value=plausible_data["visitors"] * (0.8 + 0.4 * (i / 20)))
-            )
+        daily = await self._plausible("timeseries", period=time_range, metrics="visitors,pageviews")
+
+        def series(metric: str) -> list[TimeSeriesDataPoint]:
+            return [TimeSeriesDataPoint(timestamp=row["date"], value=row[metric]) for row in daily]
 
         usage_trends = UsageTrends(
             total_users=plausible_data.get("visitors", 0),
-            active_users=int(plausible_data.get("visitors", 0) * 0.65),
+            active_users=plausible_data.get("visitors", 0),
             page_views=plausible_data.get("pageviews", 0),
             unique_visitors=plausible_data.get("visitors", 0),
             avg_session_duration=plausible_data.get("visit_duration", 0),
             bounce_rate=plausible_data.get("bounce_rate", 0),
-            users_over_time=time_series,
-            pageviews_over_time=time_series,
+            users_over_time=series("visitors"),
+            pageviews_over_time=series("pageviews"),
             top_pages=plausible_data.get("top_pages", {}),
             traffic_sources=plausible_data.get("sources", {}),
         )
@@ -284,220 +274,12 @@ class DataAggregator:
         return results
 
     async def get_user_segments(self, time_range: str) -> UserSegments:
-        """Get user segment analysis"""
-        # Mock segment data
-        segments = [
-            UserSegment(
-                segment_name="Power Users",
-                user_count=85,
-                percentage=22.5,
-                avg_engagement=8.7,
-                characteristics={"sessions_per_week": ">10", "features_used": ">5"},
-            ),
-            UserSegment(
-                segment_name="Regular Users",
-                user_count=198,
-                percentage=52.5,
-                avg_engagement=6.2,
-                characteristics={"sessions_per_week": "3-10", "features_used": "2-5"},
-            ),
-            UserSegment(
-                segment_name="New Users",
-                user_count=67,
-                percentage=17.7,
-                avg_engagement=3.1,
-                characteristics={"sessions_per_week": "<3", "features_used": "<2"},
-            ),
-            UserSegment(
-                segment_name="At Risk",
-                user_count=27,
-                percentage=7.3,
-                avg_engagement=1.4,
-                characteristics={"last_seen": ">14 days", "declining_usage": True},
-            ),
-        ]
-
-        # Update metrics
-        self.metrics_collector.update_segment_metrics(
-            [
-                {"segment_name": s.segment_name, "user_count": s.user_count, "avg_engagement": s.avg_engagement}
-                for s in segments
-            ]
-        )
-
-        return UserSegments(
-            total_users=sum(s.user_count for s in segments),
-            segments=segments,
-            segmentation_method="behavioral",
-            last_updated=datetime.now(timezone.utc),
-        )
+        """No source records user segments yet (#2857)."""
+        raise NoDataSource("User segments are not implemented: nothing records them")
 
     async def get_funnel_data(self, funnel_name: str, time_range: str) -> FunnelData:
-        """Get funnel visualization data"""
-        # Define standard funnels
-        funnels: dict[str, FunnelConfig] = {
-            "onboarding": {
-                "description": "New user onboarding flow",
-                "steps": [
-                    FunnelStep(
-                        step_name="Sign Up",
-                        step_number=1,
-                        users_entered=500,
-                        users_completed=450,
-                        completion_rate=90.0,
-                        drop_off_rate=10.0,
-                        avg_time_to_next_step=120,
-                    ),
-                    FunnelStep(
-                        step_name="Profile Setup",
-                        step_number=2,
-                        users_entered=450,
-                        users_completed=380,
-                        completion_rate=84.4,
-                        drop_off_rate=15.6,
-                        avg_time_to_next_step=180,
-                    ),
-                    FunnelStep(
-                        step_name="First Template",
-                        step_number=3,
-                        users_entered=380,
-                        users_completed=285,
-                        completion_rate=75.0,
-                        drop_off_rate=25.0,
-                        avg_time_to_next_step=300,
-                    ),
-                    FunnelStep(
-                        step_name="First Deployment",
-                        step_number=4,
-                        users_entered=285,
-                        users_completed=215,
-                        completion_rate=75.4,
-                        drop_off_rate=24.6,
-                        avg_time_to_next_step=600,
-                    ),
-                ],
-            },
-            "deployment": {
-                "description": "Application deployment workflow",
-                "steps": [
-                    FunnelStep(
-                        step_name="Start Deployment",
-                        step_number=1,
-                        users_entered=850,
-                        users_completed=820,
-                        completion_rate=96.5,
-                        drop_off_rate=3.5,
-                        avg_time_to_next_step=30,
-                    ),
-                    FunnelStep(
-                        step_name="Configure Settings",
-                        step_number=2,
-                        users_entered=820,
-                        users_completed=785,
-                        completion_rate=95.7,
-                        drop_off_rate=4.3,
-                        avg_time_to_next_step=120,
-                    ),
-                    FunnelStep(
-                        step_name="Build Complete",
-                        step_number=3,
-                        users_entered=785,
-                        users_completed=755,
-                        completion_rate=96.2,
-                        drop_off_rate=3.8,
-                        avg_time_to_next_step=240,
-                    ),
-                    FunnelStep(
-                        step_name="Deploy Success",
-                        step_number=4,
-                        users_entered=755,
-                        users_completed=730,
-                        completion_rate=96.7,
-                        drop_off_rate=3.3,
-                        avg_time_to_next_step=180,
-                    ),
-                ],
-            },
-            "service_creation": {
-                "description": "New service creation workflow",
-                "steps": [
-                    FunnelStep(
-                        step_name="Select Template",
-                        step_number=1,
-                        users_entered=620,
-                        users_completed=595,
-                        completion_rate=96.0,
-                        drop_off_rate=4.0,
-                        avg_time_to_next_step=45,
-                    ),
-                    FunnelStep(
-                        step_name="Configure Service",
-                        step_number=2,
-                        users_entered=595,
-                        users_completed=540,
-                        completion_rate=90.8,
-                        drop_off_rate=9.2,
-                        avg_time_to_next_step=240,
-                    ),
-                    FunnelStep(
-                        step_name="Review & Create",
-                        step_number=3,
-                        users_entered=540,
-                        users_completed=510,
-                        completion_rate=94.4,
-                        drop_off_rate=5.6,
-                        avg_time_to_next_step=60,
-                    ),
-                    FunnelStep(
-                        step_name="Service Active",
-                        step_number=4,
-                        users_entered=510,
-                        users_completed=485,
-                        completion_rate=95.1,
-                        drop_off_rate=4.9,
-                        avg_time_to_next_step=300,
-                    ),
-                ],
-            },
-        }
-
-        if funnel_name not in funnels:
-            raise ValueError(f"Unknown funnel: {funnel_name}")
-
-        funnel_config = funnels[funnel_name]
-        steps = funnel_config["steps"]
-
-        overall_conversion = (steps[-1].users_completed / steps[0].users_entered) * 100 if steps else 0
-        avg_time = sum(s.avg_time_to_next_step or 0 for s in steps) if steps else None
-
-        funnel = FunnelData(
-            funnel_name=funnel_name,
-            description=funnel_config["description"],
-            steps=steps,
-            overall_conversion_rate=overall_conversion,
-            total_users=steps[0].users_entered if steps else 0,
-            completed_users=steps[-1].users_completed if steps else 0,
-            avg_completion_time=avg_time,
-        )
-
-        # Update metrics
-        self.metrics_collector.update_funnel_metrics(
-            {
-                funnel_name: {
-                    "overall_conversion_rate": funnel.overall_conversion_rate,
-                    "steps": [
-                        {
-                            "step_name": s.step_name,
-                            "completion_rate": s.completion_rate,
-                            "drop_off_rate": s.drop_off_rate,
-                        }
-                        for s in funnel.steps
-                    ],
-                }
-            }
-        )
-
-        return funnel
+        """No source records funnel steps yet (#2857)."""
+        raise NoDataSource("Funnels are not implemented: nothing records their steps")
 
     async def get_dashboard_data(self, time_range: str) -> DashboardData:
         """Get complete dashboard data"""
@@ -508,25 +290,17 @@ class DataAggregator:
             return self._cache[cache_key]
 
         # Fetch all data concurrently
-        usage_trends, feature_adoption, experiments, user_segments = await asyncio.gather(
+        usage_trends, feature_adoption, experiments = await asyncio.gather(
             self.get_usage_trends(time_range),
             self.get_feature_adoption(time_range),
             self.get_experiment_results(),
-            self.get_user_segments(time_range),
         )
-
-        # Get key funnels
-        funnels = {}
-        for funnel_name in ["onboarding", "deployment", "service_creation"]:
-            funnels[funnel_name] = await self.get_funnel_data(funnel_name, time_range)
 
         dashboard = DashboardData(
             time_range=time_range,
             usage_trends=usage_trends,
             feature_adoption=feature_adoption,
             experiments=experiments,
-            user_segments=user_segments,
-            funnels=funnels,
         )
 
         self._cache[cache_key] = dashboard

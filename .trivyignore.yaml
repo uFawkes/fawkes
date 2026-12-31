@@ -23,6 +23,13 @@
 # entry lists its paths and the owner's decision. tests/unit/test_trivy_ignores.py
 # keeps it that way.
 misconfigurations:
+  - id: AWS-0104
+    paths:
+      - terraform-aws-modules/eks/aws/node_groups.tf
+    statement: >-
+      Accepted (owner, #1539, confirmed by merging this entry): the EKS module's all-egress
+      node rule. Nodes need outbound access for image pulls, IMDS and DNS, and the module
+      cannot drop it without also dropping the ingress rules the cluster needs.
   - id: KSV-0048
     paths:
       - platform/apps/openbao-secrets/openbao-backup.yaml

@@ -100,7 +100,7 @@ module "storage" {
   ]
 
   # Network Security
-  enable_network_rules   = false # Set to true for production
+  enable_network_rules   = true
   default_network_action = "Deny"
   network_bypass         = ["AzureServices"]
   allowed_ip_addresses   = []

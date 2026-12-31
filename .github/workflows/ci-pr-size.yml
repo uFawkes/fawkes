@@ -34,9 +34,10 @@ jobs:
 
       # Same script as the local pre-push hook (scripts/check-pr-size.sh).
       # The large-pr-approved label (humans only) is the override.
+      # HEAD is the merge of the PR into current main, so HEAD^1 is that main tip.
+      # The event's base.sha can be older and would count what merged since.
       - name: Check PR size
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           if [[ ",${LABELS}," == *",large-pr-approved,"* ]]; then
@@ -44,7 +45,7 @@ jobs:
             exit 0
           fi
           bash scripts/test-check-pr-size.sh
-          bash scripts/check-pr-size.sh "$BASE_SHA" HEAD
+          bash scripts/check-pr-size.sh HEAD^1 HEAD
 
       - name: job-finish
         if: always()

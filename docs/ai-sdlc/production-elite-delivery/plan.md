@@ -13,6 +13,7 @@ criteria. The rollout, rule and gate issues are small; none is over two days of 
 | #3029 Canary steps through ingress-nginx | 1 | AC-P3-02 | Claude Code |
 | #3030 Burn-rate AnalysisTemplate aborts a bad rollout | 4 | AC-P3-04 | Claude Code |
 | #3031 Availability SLO rule (Reliability) | 3 | AC-P3-03 | opencode |
+| #3031 Production probe, so the availability rules have traffic (owner, 30 Dec) | 3 | AC-P3-03 | Claude Code |
 | #3032 Failed-deployment recovery time rule | 3 | AC-P3-03 | opencode |
 | #3033 Five-metric dashboard, rework rate separate | 3 | AC-P3-03 | opencode |
 | #3034 Protected GitHub environment approval | 2 | AC-P3-01 | Claude Code (security, human review) |
@@ -36,6 +37,10 @@ criteria. The rollout, rule and gate issues are small; none is over two days of 
 - Metric rules (#3031, #3032): `promtool test rules` over `tests/prometheus/` passes, red before each rule and green
   after, with a negative control that breaks the rule's key condition and fails a test. On AKS, each rule returns a value
   for a real production series (link the query result on the issue).
+- Production probe (#3031): `tests/unit/test_prod_availability_probe.py` renders `platform/apps/grafana-dashboards` and
+  checks the probe sends HTTPS requests through the ingress controller to every golden path's prod host, and none to
+  staging or a canary; red before the CronJob, green after. Live: the probe's Jobs complete on AKS,
+  `nginx_ingress_controller_requests{exported_namespace="prod"}` has series, and both availability rules return values.
 - The other issues name their own evidence in their exit lines above.
 
 ## Risks
@@ -51,6 +56,10 @@ criteria. The rollout, rule and gate issues are small; none is over two days of 
 - Metric rules (#3031, #3032): `promtool test rules` over `tests/prometheus/` passes, red before each rule and green
   after, with a negative control that breaks the rule's key condition and fails a test. On AKS, each rule returns a value
   for a real production series (link the query result on the issue).
+- Production probe (#3031): `tests/unit/test_prod_availability_probe.py` renders `platform/apps/grafana-dashboards` and
+  checks the probe sends HTTPS requests through the ingress controller to every golden path's prod host, and none to
+  staging or a canary; red before the CronJob, green after. Live: the probe's Jobs complete on AKS,
+  `nginx_ingress_controller_requests{exported_namespace="prod"}` has series, and both availability rules return values.
 - The other issues name their own evidence in their exit lines above.
 
 ## Progress
@@ -60,3 +69,4 @@ criteria. The rollout, rule and gate issues are small; none is over two days of 
 - 23 Dec 2026: #3031, availability per production service from ingress-nginx requests (owner, option 1), with a 99.5% 30-day SLO: `dora:availability:ratio30d_by_service` and its error budget, in `rules/dora.yml` and the live values, with promtool tests. It needs the ingress-nginx ServiceMonitor on (separate PR) and production traffic (#3556) before it has a value.
 - 25 Dec 2026: #3725, the availability rule grouped by `service`, which on the live metric is always the ingress controller. It now groups by the backend in `exported_service`, and the promtool inputs use the live labels.
 - 24 Dec 2026: #3033, the DORA dashboard's top row now has the five metrics: Failed Deployment Recovery Time reads `dora:fdrt_hours:avg30d` and Reliability reads `dora:availability:ratio30d_by_service`, beside Current Outage Age. Rework rate moved to its own row, labelled without DORA. `tests/unit/test_dora_rules_and_dashboards.py` checks both. Not yet seen live (unverified): both panels stay empty until a change-caused incident clears and production ingress traffic exists.
+- 30 Dec 2026: #3031, production had no traffic, so the availability rules stayed empty. Owner decision: a small production probe; canary synthetic traffic stays staging-only. `prod-availability-probe`, a CronJob in `platform/apps/grafana-dashboards` (already synced, no new Application), sends one HTTPS request every 5 minutes to each golden path's prod host through the ingress controller. Not yet seen live.

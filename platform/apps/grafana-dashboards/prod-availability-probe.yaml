@@ -1,0 +1,107 @@
+# Copyright (c) 2025  Philip Ruff
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+# OR OTHER DEALINGS IN THE SOFTWARE.
+# Production probe for the availability rules (#3031, owner decision 30 Dec 2026). Production has no users yet, so
+# dora:availability:ratio30d_by_service had no requests to measure. Every 5 minutes this sends one request to each
+# golden path's production host. It goes to the ingress-nginx controller over HTTPS, so nginx proxies it to the
+# service in namespace prod and counts it in nginx_ingress_controller_requests{exported_namespace="prod"}. Plain HTTP
+# would be redirected and left out of the rule. Canary synthetic traffic stays in staging (the services' beta overlay).
+# PROBE_HOSTS: <name>-prod.apps.<domain.base> for each platform/apps/golden-paths/*/config.yaml, the host the
+# golden-paths ApplicationSet writes into the production Ingress. tests/unit/test_prod_availability_probe.py checks it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: prod-availability-probe
+  namespace: monitoring
+  labels:
+    app: prod-availability-probe
+    version: "1.0.0"
+    component: observability
+    managed-by: fawkes
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 240
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app: prod-availability-probe
+            version: "1.0.0"
+            component: observability
+            managed-by: fawkes
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: probe
+              image: docker.io/curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+              env:
+                - name: PROBE_HOSTS
+                  value: >-
+                    beta-check-fawkes-path-prod.apps.platform.ufawkes.dev
+                    java-fawkes-path-prod.apps.platform.ufawkes.dev
+                    nodejs-fawkes-path-prod.apps.platform.ufawkes.dev
+                    python-fawkes-path-prod.apps.platform.ufawkes.dev
+                - name: PROBE_PATH
+                  value: /health
+                # The chart's controller Service (release ingress-nginx, namespace ingress-nginx).
+                - name: PROBE_INGRESS
+                  value: ingress-nginx-controller.ingress-nginx.svc.cluster.local
+              command: [sh, -c]
+              args:
+                # It does not judge the responses (the availability rule does). It fails only if nothing answered.
+                - |
+                  set -u
+                  sent=0
+                  unanswered=0
+                  for host in $PROBE_HOSTS; do
+                    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+                      --connect-to "$host:443:$PROBE_INGRESS:443" \
+                      -A fawkes-prod-probe -H 'X-Fawkes-Synthetic: true' "https://$host$PROBE_PATH")
+                    echo "$host $code"
+                    sent=$((sent + 1))
+                    [ "$code" = 000 ] && unanswered=$((unanswered + 1))
+                  done
+                  echo "sent $sent requests, $unanswered with no response"
+                  [ "$sent" -gt "$unanswered" ]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]

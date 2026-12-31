@@ -27,7 +27,7 @@ Every service has one Backstage page that links to its repo, pipeline, board, im
 | 2 | Write `intent.md` and `spec.md` here: the page, the five-category minimum, VSM stages and metrics, data sources available in 0.7 (GitHub issues/PRs, Tekton, Argo CD) | M | Claude Opus (Duet) | 1 |
 | 3 | Decide with the owner: VSM as a module of the DevEx service (path-to-Beta D3) or its own deployment for 0.7 | S | owner | 2 |
 | 4 | Annotations and links: a catalog template change plus a doc for registering a repo Fawkes didn't create | M | Claude Sonnet (Duet) | 2, #3076 |
-| 5 | VSM page in Backstage reading the VSM API (code and unit tests only) | L | Claude Sonnet (Duet) | 3 |
+| 5 | VSM page in Backstage reading the VSM API (code and unit tests only). Two PRs: the `services/vsm` contract first, then the page | L | Claude Sonnet (Duet) | 3 |
 | 6 | Cluster sub-issue: deploy VSM and the page to AKS, non-maintainer walkthrough and screenshot | L | Claude Code Sonnet (Cluster, staging) | 4, 5 |
 
 ## Acceptance criteria
@@ -56,3 +56,4 @@ Duet part: docs build, the template unit test and the Jest test, all dry runs. C
 - 22 Dec 2026: tasks 1 and 2 done in [`intent.md`](intent.md) and [`spec.md`](spec.md). The plugin table shows almost every plugin needs credentials, so the spec proposes links only for 0.7 (D1). Three questions for the owner are in the spec.
 - 23 Dec 2026: the owner answered the spec's three questions in Slack: links only for 0.7, build the Tools card and VSM page in #3463's image, keep six VSM stages. Recorded in [`spec.md`](spec.md); the build waits for #3463.
 - 29 Dec 2026: the owner agreed to start tasks 4 and 5 on #3463's image without waiting for #3463 to close (Slack, question 4). Task 4: `templates/register-existing-repo/catalog-info.yaml` and `docs/how-to/register-an-existing-repo.md`, checked by `tests/unit/test_register_existing_repo.py` (spec AC 2). The steps are unverified until task 6 runs them on the cluster.
+- 30 Dec 2026: the owner chose to extend the VSM API before building the page (Slack, question 5). The first task 5 PR changes `services/vsm`: the spec's six default stages, a `component` on work items, and `/api/v1/metrics?component=` returning lead time and average hours per stage. Checked by `services/vsm/tests/unit/test_value_stream_contract.py`. Stage names in `config/stages.yaml` and the Focalboard column map still use the older names.

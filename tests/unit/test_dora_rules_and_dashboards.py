@@ -106,7 +106,8 @@ def _dashboards(root: Path) -> Iterator[tuple[str, dict[str, Any]]]:
     kust = yaml.safe_load((root / DASHBOARDS_DIR / "kustomization.yaml").read_text())
     for name in kust["resources"]:
         resource = yaml.safe_load((root / DASHBOARDS_DIR / name).read_text())
-        if resource.get("kind") == "PrometheusRule":  # the folder also deploys an alert rule (#3722)
+        # The folder also deploys an alert rule (#3722) and the production probe (#3031); dashboards are ConfigMaps.
+        if resource.get("kind", "ConfigMap") != "ConfigMap":
             continue
         for blob in resource["data"].values():
             yield name, json.loads(blob)

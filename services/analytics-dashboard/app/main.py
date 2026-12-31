@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import make_asgi_app
 
-from .data_aggregator import DataAggregator, UpstreamUnavailable
+from .data_aggregator import DataAggregator, NoDataSource, UpstreamUnavailable
 from .metrics import MetricsCollector
 from .models import DashboardData, ExperimentResults, FeatureAdoption, FunnelData, UsageTrends, UserSegments
 
@@ -77,6 +77,11 @@ async def health_check():
 async def upstream_unavailable(_request: Request, error: UpstreamUnavailable) -> JSONResponse:
     """Say which source is down rather than show numbers it did not provide."""
     return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+@app.exception_handler(NoDataSource)
+async def no_data_source(_request: Request, error: NoDataSource) -> JSONResponse:
+    return JSONResponse(status_code=501, content={"detail": str(error)})
 
 
 @app.get("/api/v1/dashboard", response_model=DashboardData)

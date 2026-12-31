@@ -298,8 +298,7 @@ Health check endpoint.
   "status": "UP",
   "service": "rag-service",
   "version": "0.1.0",
-  "weaviate_connected": true,
-  "weaviate_url": "http://weaviate.fawkes.svc:80"
+  "weaviate_connected": true
 }
 ```
 
@@ -347,7 +346,6 @@ curl http://localhost:8000/api/v1/health
 
 Configuration is managed via ConfigMap (`platform/apps/rag-service/configmap.yaml`):
 
-- `weaviate_url`: Weaviate service URL
 - `schema_name`: Weaviate schema name (default: FawkesDocument)
 - `default_top_k`: Default number of results (default: 5)
 - `default_threshold`: Default relevance threshold (default: 0.7)

@@ -17,11 +17,12 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db, init_db
-from app.models import Stage, StageTransition, WorkItem
+from app.models import Stage, StageTransition, StageType, WorkItem
 from app.schemas import (
     FlowMetricsResponse,
     HealthResponse,
     StageResponse,
+    StageTime,
     StageTransitionCreate,
     StageTransitionResponse,
     WorkItemCreate,
@@ -209,13 +210,13 @@ def create_work_item(work_item: WorkItemCreate, db: Session = Depends(get_db)):
     """
     try:
         # Create work item
-        db_work_item = WorkItem(title=work_item.title, type=work_item.type)
+        db_work_item = WorkItem(title=work_item.title, type=work_item.type, component=work_item.component)
         db.add(db_work_item)
         db.commit()
         db.refresh(db_work_item)
 
-        # Add initial transition to Backlog
-        backlog_stage = db.query(Stage).filter(Stage.name == "Backlog").first()
+        # Add initial transition to the first stage
+        backlog_stage = db.query(Stage).order_by(Stage.order.asc()).first()
         if backlog_stage:
             transition = StageTransition(work_item_id=db_work_item.id, from_stage_id=None, to_stage_id=backlog_stage.id)
             db.add(transition)
@@ -237,6 +238,7 @@ def create_work_item(work_item: WorkItemCreate, db: Session = Depends(get_db)):
             type=db_work_item.type,
             created_at=db_work_item.created_at,
             updated_at=db_work_item.updated_at,
+            component=db_work_item.component,
             current_stage=current_stage_name,
         )
 
@@ -309,7 +311,7 @@ def transition_work_item(work_item_id: int, transition_request: StageTransitionC
             STAGE_CYCLE_TIME.labels(stage=from_stage_name).observe(stage_duration_seconds)
 
         # If moved to production, calculate cycle time and lead time
-        if to_stage.name == "Production":
+        if to_stage.type == StageType.PRODUCTION:
             cycle_time_hours = calculate_cycle_time(work_item_id, db)
             if cycle_time_hours:
                 CYCLE_TIME.observe(cycle_time_hours)
@@ -392,6 +394,7 @@ def get_work_item_history(work_item_id: int, db: Session = Depends(get_db)):
 @app.get("/api/v1/metrics", response_model=FlowMetricsResponse, tags=["Metrics"])
 def get_flow_metrics(
     days: int = Query(7, description="Number of days to calculate metrics for", ge=1, le=90),
+    component: str | None = Query(None, description="Only work items of this catalog component"),
     db: Session = Depends(get_db),
 ):
     """
@@ -399,6 +402,7 @@ def get_flow_metrics(
 
     Args:
         days: Number of days to calculate metrics for (default: 7)
+        component: Only count work items of this catalog component
         db: Database session
 
     Returns:
@@ -409,12 +413,16 @@ def get_flow_metrics(
 
     try:
         # Calculate throughput (items completed in period)
-        production_stage = db.query(Stage).filter(Stage.name == "Production").first()
+        production_stage = db.query(Stage).filter(Stage.type == StageType.PRODUCTION).first()
+        in_component = (
+            db.query(WorkItem.id).filter(WorkItem.component == component) if component else db.query(WorkItem.id)
+        )
         throughput = 0
         if production_stage:
             throughput = (
                 db.query(StageTransition)
                 .filter(
+                    StageTransition.work_item_id.in_(in_component),
                     StageTransition.to_stage_id == production_stage.id,
                     StageTransition.timestamp >= period_start,
                     StageTransition.timestamp <= period_end,
@@ -429,11 +437,12 @@ def get_flow_metrics(
                 db.query(WorkItem)
                 .join(StageTransition)
                 .filter(
+                    WorkItem.id.in_(in_component),
                     WorkItem.id.notin_(
                         db.query(StageTransition.work_item_id)
                         .filter(StageTransition.to_stage_id == production_stage.id)
                         .subquery()
-                    )
+                    ),
                 )
                 .distinct()
                 .count()
@@ -442,12 +451,15 @@ def get_flow_metrics(
             else 0
         )
 
-        # Calculate cycle times for completed items
+        # Calculate cycle, lead and per-stage times for completed items
         cycle_times = []
+        lead_times: list[float] = []
+        stage_hours: dict[int, list[float]] = {}
         if production_stage:
             completed_items = (
                 db.query(StageTransition.work_item_id)
                 .filter(
+                    StageTransition.work_item_id.in_(in_component),
                     StageTransition.to_stage_id == production_stage.id,
                     StageTransition.timestamp >= period_start,
                     StageTransition.timestamp <= period_end,
@@ -458,17 +470,31 @@ def get_flow_metrics(
             # One query for every transition of the completed items, instead of one per item.
             completed_ids = [work_item_id for (work_item_id,) in completed_items]
             transitions_by_item: dict[int, list[datetime]] = {}
+            created_by_item: dict[int, datetime] = {}
             if completed_ids:
                 rows = (
-                    db.query(StageTransition.work_item_id, StageTransition.timestamp)
+                    db.query(
+                        StageTransition.work_item_id,
+                        StageTransition.timestamp,
+                        StageTransition.to_stage_id,
+                        WorkItem.created_at,
+                    )
+                    .join(WorkItem, WorkItem.id == StageTransition.work_item_id)
                     .filter(StageTransition.work_item_id.in_(completed_ids))
                     .order_by(StageTransition.work_item_id, StageTransition.timestamp.asc())
                     .all()
                 )
-                for work_item_id, timestamp in rows:
+                previous: tuple[int, int, datetime] | None = None
+                for work_item_id, timestamp, to_stage_id, created_at in rows:
                     transitions_by_item.setdefault(work_item_id, []).append(timestamp)
+                    created_by_item[work_item_id] = created_at
+                    if previous and previous[0] == work_item_id:
+                        hours = (timestamp - previous[2]).total_seconds() / 3600
+                        stage_hours.setdefault(previous[1], []).append(hours)
+                    previous = (work_item_id, to_stage_id, timestamp)
 
-            for timestamps in transitions_by_item.values():
+            for work_item_id, timestamps in transitions_by_item.items():
+                lead_times.append((timestamps[-1] - created_by_item[work_item_id]).total_seconds() / 3600)
                 if len(timestamps) < 2:
                     continue
                 cycle_time = (timestamps[-1] - timestamps[0]).total_seconds() / 3600
@@ -493,7 +519,7 @@ def get_flow_metrics(
         # Update WIP gauge - count items currently in each stage
         # A work item is in a stage if its most recent transition is to that stage
         # and it hasn't moved to production yet
-        all_stages = db.query(Stage).all()
+        all_stages = db.query(Stage).order_by(Stage.order.asc()).all()
         for stage in all_stages:
             # Get work items whose most recent transition is to this stage
             # Subquery to get the latest transition for each work item
@@ -523,6 +549,16 @@ def get_flow_metrics(
             cycle_time_p50=round(cycle_time_p50, 2) if cycle_time_p50 else None,
             cycle_time_p85=round(cycle_time_p85, 2) if cycle_time_p85 else None,
             cycle_time_p95=round(cycle_time_p95, 2) if cycle_time_p95 else None,
+            lead_time_avg=round(sum(lead_times) / len(lead_times), 2) if lead_times else None,
+            stage_times=[
+                StageTime(
+                    stage=stage.name,
+                    avg_hours=round(sum(stage_hours[stage.id]) / len(stage_hours[stage.id]), 2)
+                    if stage.id in stage_hours
+                    else None,
+                )
+                for stage in all_stages
+            ],
             period_start=period_start,
             period_end=period_end,
         )
@@ -619,7 +655,7 @@ def calculate_lead_time(work_item_id: int, db: Session) -> float | None:
         return None
 
     # Verify the last transition is to Production
-    production_stage = db.query(Stage).filter(Stage.name == "Production").first()
+    production_stage = db.query(Stage).filter(Stage.type == StageType.PRODUCTION).first()
     if not production_stage or transitions[-1].to_stage_id != production_stage.id:
         return None
 

@@ -122,26 +122,6 @@ class MetricsCollector:
                     variant.get("conversion_rate", 0)
                 )
 
-    def update_segment_metrics(self, segments: list):
-        """Update user segment metrics"""
-        for segment in segments:
-            segment_name = segment.get("segment_name", "unknown")
-            self.segment_size.labels(segment_name=segment_name).set(segment.get("user_count", 0))
-            self.segment_engagement.labels(segment_name=segment_name).set(segment.get("avg_engagement", 0))
-
-    def update_funnel_metrics(self, funnels: dict):
-        """Update funnel metrics"""
-        for funnel_name, funnel_data in funnels.items():
-            self.funnel_conversion_rate.labels(funnel_name=funnel_name).set(
-                funnel_data.get("overall_conversion_rate", 0)
-            )
-            for step in funnel_data.get("steps", []):
-                step_name = step.get("step_name", "unknown")
-                self.funnel_step_completion.labels(funnel_name=funnel_name, step=step_name).set(
-                    step.get("completion_rate", 0)
-                )
-                self.funnel_drop_off.labels(funnel_name=funnel_name, step=step_name).set(step.get("drop_off_rate", 0))
-
     def record_api_request(self, endpoint: str, method: str, status: int):
         """Record API request"""
         self.api_requests.labels(endpoint=endpoint, method=method, status=str(status)).inc()
