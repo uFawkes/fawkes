@@ -27,7 +27,7 @@ outputs:
     description: Prometheus rule group with fast, medium and slow burn alerts
   dashboard:
     type: json
-    description: Grafana error-budget dashboard
+    description: Grafana error-budget dashboard, as a ConfigMap the grafana-dashboards Application syncs
 escalation: If the target is not between 0 and 1 or a window is missing, stop and ask instead of guessing a burn rate
 ---
 
@@ -48,16 +48,19 @@ Generate SLO-based burn rate alerts (Google SRE workbook style) for Prometheus/G
 ## MCP Tools Used
 
 - `prometheus-mcp`: Query SLI metrics, test rule expressions
-- `grafana` (mcp-grafana): Create/update dashboard
+- `grafana` (mcp-grafana): read only, to check the synced dashboard. Never create or update a
+  dashboard through it: Git is the source of truth (AGENTS.md §2).
 
 ## Process
 
 1. Collect SLO definition (service, SLI, target, windows)
 2. Calculate burn rate thresholds for each window
 3. Generate the rule group, one alert per burn-rate window
-4. Generate Grafana dashboard JSON
+4. Generate the Grafana dashboard JSON, wrapped in a ConfigMap
 5. Test expressions with `prometheus-mcp` against live data
-6. Write files to `platform/apps/prometheus/rules/` and `platform/apps/grafana/dashboards/`
+6. Write the PrometheusRule and the dashboard ConfigMap to `platform/apps/grafana-dashboards/`,
+   list both in its `kustomization.yaml` and open a PR; the `grafana-dashboards` Application
+   syncs them (nothing syncs `platform/apps/prometheus/rules` or `platform/apps/grafana/dashboards`)
 
 ## Prompt Template
 
@@ -102,6 +105,9 @@ For each alert, combine sub-expressions over different windows: [`templates/slo/
 
 ### Grafana Dashboard
 
+A ConfigMap in namespace `monitoring` with label `grafana_dashboard: "1"` and the JSON under
+`data`, like `platform/apps/grafana-dashboards/dora-metrics-dashboard-configmap.yaml`. Panels:
+
 - Error budget remaining (%), time to exhaustion
 - Burn rate multiplier over time (1h, 6h, 3d)
 - Active alerts table with burn rate
@@ -128,8 +134,9 @@ For each alert, combine sub-expressions over different windows: [`templates/slo/
 | PaymentAPIHighBurnRate3d | info | 3d | 1x | 10% | 1h |
 
 ### Files
-- platform/apps/prometheus/rules/slo-payment-api.yaml
-- platform/apps/grafana/dashboards/slo-payment-api.json
+- platform/apps/grafana-dashboards/slo-payment-api-rules.yaml
+- platform/apps/grafana-dashboards/slo-payment-api-dashboard.yaml
+- platform/apps/grafana-dashboards/kustomization.yaml (both files added to resources)
 ```
 
 ## Example Usage
