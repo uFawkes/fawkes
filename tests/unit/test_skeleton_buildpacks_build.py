@@ -41,7 +41,11 @@ def pod_security(name: str) -> tuple[dict, list[dict]]:
     return spec["securityContext"], [c.get("securityContext", {}) for c in spec["containers"]]
 
 
-@pytest.mark.parametrize("name", sorted(LANGUAGES))
+# The skeletons that still carry a pipeline copy; the others use the shared pipeline (#4048).
+PIPELINE_COPIES = ["java-service", "nodejs-service"]
+
+
+@pytest.mark.parametrize("name", PIPELINE_COPIES)
 def test_skeleton_builds_with_the_buildpacks_task(name: str) -> None:
     build = build_task(name)
     assert build["taskRef"] == {"name": "buildpacks-build"}
@@ -57,7 +61,8 @@ def test_skeleton_builds_with_the_buildpacks_task(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(LANGUAGES))
 def test_skeleton_has_no_dockerfile_or_kaniko(name: str) -> None:
     assert not (skeleton(name) / "Dockerfile").exists()
-    assert "kaniko" not in (skeleton(name) / "tekton-pipeline.yaml").read_text().lower()
+    if name in PIPELINE_COPIES:
+        assert "kaniko" not in (skeleton(name) / "tekton-pipeline.yaml").read_text().lower()
 
 
 @pytest.mark.parametrize("name", sorted(LANGUAGES))
