@@ -95,6 +95,12 @@ spec:
         # The pipeline's fetch-source clones anonymously, so the repo must be public.
         repoVisibility: public
         repoUrl: ${{ parameters.repoUrl }}
+        # Developers push to main through a pull request they can merge themselves (AC-BETA-01).
+        # The GitOps repo below stays approvers-only: prod also builds from its base/.
+        requiredApprovingReviewCount: 0
+        collaborators:
+          - team: developers
+            access: push
 
     # The same onboarding steps as python-service (#2599, #3804). The port is fixed at 8080 in the
     # skeletons, so no port value is passed.
