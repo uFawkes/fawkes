@@ -79,3 +79,17 @@ def test_no_job_can_write_to_the_repo() -> None:
     doc = _doc()
     assert doc["jobs"]["publish"]["permissions"]["contents"] == "read"
     assert doc["jobs"]["verify"].get("permissions", {}).get("contents", "read") == "read"
+
+
+def test_the_canary_runs_once_and_only_when_switched_on() -> None:
+    """#3057: one canary commit per night, red if it cannot be followed, off until its token exists."""
+    step = _steps()["Follow a canary commit end to end (#3057)"]
+    assert step["if"] == (
+        "${{ !cancelled() && matrix.service == 'python-fawkes-path' && vars.GOLDEN_PATH_CANARY == 'true' }}"
+    )
+    assert step["env"]["CANARY_GITHUB_TOKEN"] == "${{ secrets.CANARY_GITHUB_TOKEN }}"
+    assert step["timeout-minutes"] <= 17
+    assert "scripts/golden-path-canary.sh" in step["run"]
+    assert 'plane_rc"' in step["run"]
+    names = list(_steps())
+    assert names.index("Follow a canary commit end to end (#3057)") < names.index("Fail if any plane failed")

@@ -141,6 +141,18 @@ jobs:
           fi
           if [ "$rc" != 0 ]; then echo 1 > "$RUNNER_TEMP/plane_rc"; fi
 
+      # Off until the owner sets vars.GOLDEN_PATH_CANARY and a token that may push to the service. Once on, a
+      # commit that cannot be followed makes the run red. Runs after the planes above, which read current state.
+      - name: Follow a canary commit end to end (#3057)
+        if: ${{ !cancelled() && matrix.service == 'python-fawkes-path' && vars.GOLDEN_PATH_CANARY == 'true' }}
+        timeout-minutes: 17
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANARY_GITHUB_TOKEN: ${{ secrets.CANARY_GITHUB_TOKEN }}
+        run: |
+          set +e
+          bash scripts/golden-path-canary.sh || echo 1 > "$RUNNER_TEMP/plane_rc"
+
       - name: Upload reports as workflow artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
