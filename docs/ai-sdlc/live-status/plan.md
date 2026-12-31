@@ -58,3 +58,4 @@ Tool suite 2 (after 1.0), DORA from other tools (#3179), and writing to any non-
 ## Progress
 
 - 31 Dec 2026: the owner chose to start 0.8 now for research and the spec, and to open the trial accounts himself, tokens straight into OpenBao (Slack, questions 1 and 2). Task 1 done in [`research.md`](research.md): four tools have a token-reading plugin; Datadog's embeds read no API, so the spec must choose a proxy or another plugin.
+- 31 Dec 2026: task 2 drafted in [`intent.md`](intent.md) and [`spec.md`](spec.md). One open decision for the owner: D2, how the Datadog card reads status.
