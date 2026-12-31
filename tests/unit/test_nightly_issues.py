@@ -16,6 +16,7 @@ nightly_issues = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(nightly_issues)
 
 BOT = "github-actions[bot]"
+ROUTE = "exec-track: claude-code-cluster"
 AKS_MARKER = nightly_issues.SUITE_MARKER.format("aks-smoke")
 
 
@@ -27,7 +28,7 @@ class FakeGitHub:
         self.runs: dict[str, list[dict[str, Any]]] = {}
         self.issues: list[dict[str, Any]] = []
         self.comments: dict[int, list[dict[str, Any]]] = {}
-        self.labels: list[dict[str, Any]] = []
+        self.labels: list[dict[str, Any]] = [{"name": ROUTE}]  # the repository already has it
 
     def night(self, run_id: int, conclusion: str, report: str = "", suite: str = "aks-smoke", **run: Any) -> int:
         """Finish a run, publish its report (if it left one), then sweep."""
@@ -66,7 +67,7 @@ class FakeGitHub:
         if path == "labels":
             self.labels.append(body)
         elif path == "issues":
-            assert body["labels"] == [label["name"] for label in self.labels], "the label must exist first"
+            assert set(body["labels"]) <= {label["name"] for label in self.labels}, "a label must exist first"
             self.issues.insert(0, {"number": len(self.issues) + 1, "state": "open"} | body)
         elif method == "POST":
             self.comments.setdefault(int(path.split("/")[1]), []).append(body)
@@ -86,6 +87,13 @@ def test_a_red_night_opens_one_issue_with_the_failing_checks_and_the_run(gh: Fak
     assert issue["title"] == "Nightly red: aks-smoke" and not gh.comments
     assert "2 of 40 checks failed" in issue["body"] and "actions/runs/1)" in issue["body"]
     assert "- `smoke @paruff: Run 'tests'`" in issue["body"], "names stay in code, so nobody is mentioned"
+
+
+def test_an_opened_issue_is_routed_to_one_exec_track(gh: FakeGitHub) -> None:
+    """The suite board's routing check fails on an open issue without one (uFawkes.dev#295)."""
+    gh.night(1, "failure", "failure")
+    (issue,) = gh.issues
+    assert issue["labels"] == ["nightly-red", ROUTE]
 
 
 def test_a_second_red_run_comments_and_the_next_green_run_closes(gh: FakeGitHub) -> None:
