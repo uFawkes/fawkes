@@ -5,6 +5,63 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8](https://github.com/uFawkes/fawkes/compare/v0.4.7...v0.4.8) (2026-12-30)
+
+
+### Fixed
+
+* **bootstrap:** pin Fawkes apps to the release under either owner ([#3983](https://github.com/uFawkes/fawkes/issues/3983)) ([4d91db5](https://github.com/uFawkes/fawkes/commit/4d91db59a21a50e70559dfe2d859a7eda15e813c)), refs [#3418](https://github.com/uFawkes/fawkes/issues/3418)
+
+## [0.4.7](https://github.com/uFawkes/fawkes/compare/v0.4.6...v0.4.7) (2026-12-30)
+
+
+### Added
+
+* **config:** a command that writes a valid fawkes.config.yaml ([#3971](https://github.com/uFawkes/fawkes/issues/3971)) ([3d17b4d](https://github.com/uFawkes/fawkes/commit/3d17b4d5bf527b6d42254df42c9d3ec5c7122849))
+* **tooling:** pin hook tools in tools.versions, doctor checks them ([#3972](https://github.com/uFawkes/fawkes/issues/3972)) ([d9d4f5f](https://github.com/uFawkes/fawkes/commit/d9d4f5feb678951228f338a56eec29aab566216f)), refs [#2979](https://github.com/uFawkes/fawkes/issues/2979)
+
+
+### Fixed
+
+* **postgresql:** give a cluster with no backup store a database ([#3982](https://github.com/uFawkes/fawkes/issues/3982)) ([8a3681f](https://github.com/uFawkes/fawkes/commit/8a3681f71601b4bba2ddfd06135d5d681688178b))
+* **postgresql:** let a cluster choose whether to back up the database ([#3980](https://github.com/uFawkes/fawkes/issues/3980)) ([8674307](https://github.com/uFawkes/fawkes/commit/8674307d5e396f9f4e6abbaa3629c81abcba09a1))
+
+
+### Chores
+
+* **skills:** graduate failure-mode and GitOps drift chaos skills ([#3970](https://github.com/uFawkes/fawkes/issues/3970)) ([def9c05](https://github.com/uFawkes/fawkes/commit/def9c056e7b1761477d4002c1ccb0522a1de8df6)), refs [#3962](https://github.com/uFawkes/fawkes/issues/3962)
+
+## [0.4.6](https://github.com/uFawkes/fawkes/compare/v0.4.5...v0.4.6) (2026-12-30)
+
+
+### Added
+
+* **dora:** show commit-to-production lead time on the panels ([#3951](https://github.com/uFawkes/fawkes/issues/3951)) ([fa0158d](https://github.com/uFawkes/fawkes/commit/fa0158d1288e046bacc52c125c1b00a70893bba3))
+
+
+### Fixed
+
+* **dora-metrics:** time nothing from the first prod sync ([#3943](https://github.com/uFawkes/fawkes/issues/3943)) ([d5da6c9](https://github.com/uFawkes/fawkes/commit/d5da6c93be5686f553cf716ff211f67d7efd7bfc)), refs [#3671](https://github.com/uFawkes/fawkes/issues/3671)
+* **dora:** leave unlabelled series off the lead time panels ([#3952](https://github.com/uFawkes/fawkes/issues/3952)) ([f60eb20](https://github.com/uFawkes/fawkes/commit/f60eb2019dcca8f0139788827ed3c64532e3cd31))
+* **grafana:** keep change failure rate axes within 0% to 100% ([#3969](https://github.com/uFawkes/fawkes/issues/3969)) ([451c6b7](https://github.com/uFawkes/fawkes/commit/451c6b7b774f039d7a590b99c88424c14744ace9)), refs [#3958](https://github.com/uFawkes/fawkes/issues/3958)
+* **grafana:** lay out the DORA dashboard so rows and titles read ([#3957](https://github.com/uFawkes/fawkes/issues/3957)) ([77a0088](https://github.com/uFawkes/fawkes/commit/77a008839527ca6c59b85a41696a4daf99d2f4d4)), refs [#3956](https://github.com/uFawkes/fawkes/issues/3956)
+* **grafana:** link existing accounts by email until they sign in ([#3953](https://github.com/uFawkes/fawkes/issues/3953)) ([84306bf](https://github.com/uFawkes/fawkes/commit/84306bf6211fa08d2b0c974986787ed8cd815fa2))
+* **grafana:** stop linking accounts by email again ([#3954](https://github.com/uFawkes/fawkes/issues/3954)) ([d159433](https://github.com/uFawkes/fawkes/commit/d1594336c72c1b1ce2624fb8e02948d1f842f469))
+* **journeys:** find a scaffolded service's pipeline run ([#3945](https://github.com/uFawkes/fawkes/issues/3945)) ([6d5bc9f](https://github.com/uFawkes/fawkes/commit/6d5bc9fafa5c2e7fbafb1057100a4b91ad53c9e0))
+* **templates:** measure Java canary errors on canary pods ([#3950](https://github.com/uFawkes/fawkes/issues/3950)) ([a14ba10](https://github.com/uFawkes/fawkes/commit/a14ba10f8ae495145b227b7eda2f7bc6b73155e2))
+* **templates:** measure Node.js canary errors on canary pods ([#3949](https://github.com/uFawkes/fawkes/issues/3949)) ([5342e8c](https://github.com/uFawkes/fawkes/commit/5342e8cde1abb4d7684a4f4a5cb12460a2ea1400)), refs [#3936](https://github.com/uFawkes/fawkes/issues/3936)
+* **templates:** measure the canary error rate on canary pods ([#3944](https://github.com/uFawkes/fawkes/issues/3944)) ([04929ad](https://github.com/uFawkes/fawkes/commit/04929ad1ee0d28f18a466e34dc0258c7e8d68355)), refs [#3936](https://github.com/uFawkes/fawkes/issues/3936)
+
+
+### Docs
+
+* **runbooks:** a fresh cluster that does not converge ([#2438](https://github.com/uFawkes/fawkes/issues/2438)) ([#3961](https://github.com/uFawkes/fawkes/issues/3961)) ([dc78284](https://github.com/uFawkes/fawkes/commit/dc78284e6f266ae3004c6ecc78dbc7f5a9be4567))
+
+
+### Chores
+
+* **dora-metrics:** update image tag to d5da6c9 ([#3948](https://github.com/uFawkes/fawkes/issues/3948)) ([07672ea](https://github.com/uFawkes/fawkes/commit/07672eaded0f976a4aaace5a5fbfaad1c5406eb7))
+
 ## [0.4.5](https://github.com/uFawkes/fawkes/compare/v0.4.4...v0.4.5) (2026-12-30)
 
 

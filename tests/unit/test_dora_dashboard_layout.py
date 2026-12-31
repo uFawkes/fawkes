@@ -1,4 +1,5 @@
-"""The DORA dashboard reads correctly: rows hold their own panels, titles fit, no data is not green (#3956)."""
+"""The DORA dashboard reads correctly: rows hold their own panels, titles fit, no data is not green (#3956),
+rate axes stay within 0% to 100% (#3958)."""
 
 import json
 from itertools import combinations
@@ -77,3 +78,14 @@ def test_no_data_is_not_shown_in_a_pass_colour() -> None:
 def test_no_title_is_too_long_for_its_panel() -> None:
     """About eight characters of title fit in each of the 24 grid columns at a 1600px window."""
     assert [p["title"] for p in _panels() if len(p["title"]) > p["gridPos"]["w"] * 8] == []
+
+
+def test_rate_axes_stay_between_0_and_100_percent() -> None:
+    """An unbounded percentunit axis runs to 10000% when every value is 0 (#3958); a rate is 0 to 1."""
+    unbounded = []
+    for panel in _panels():
+        defaults = panel.get("fieldConfig", {}).get("defaults", {})
+        if panel["type"] == "timeseries" and defaults.get("unit") == "percentunit":
+            if (defaults.get("min"), defaults.get("max")) != (0, 1):
+                unbounded.append(panel["title"])
+    assert unbounded == []

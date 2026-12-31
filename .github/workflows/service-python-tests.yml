@@ -20,8 +20,8 @@
 
 name: Service Python Tests
 
-# Generalized test CI for every services/*/ directory with a
-# requirements.txt that ISN'T already covered by its own dedicated pipeline
+# Generalized test CI for every services/*/ and extensions/*/services/*/
+# directory with a requirements.txt that ISN'T already covered by its own dedicated pipeline
 # (python-fawkes-path-ci.yml, dora-metrics-ci.yml and smart-alerting-ci.yml
 # also build+push+sign images, so they're excluded
 # here to avoid double-testing).
@@ -34,10 +34,12 @@ on:
     branches: [main]
     paths:
       - "services/**"
+      - "extensions/**"
   pull_request:
     branches: [main]
     paths:
       - "services/**"
+      - "extensions/**"
       - ".github/workflows/service-python-tests.yml"
 
 permissions:
@@ -83,13 +85,17 @@ jobs:
             | sed 's|^services/||' \
             | grep -vE '^(python-fawkes-path|dora-metrics|smart-alerting|space-metrics)$' \
             | sort)
+          # Extension code is listed by its path, services by their name.
+          extensions=$(find extensions/*/services -mindepth 1 -maxdepth 1 -type d \
+            -exec test -e "{}/requirements.txt" \; -print | sort)
+          services=$(printf '%s\n%s\n' "$services" "$extensions")
           # A pull request tests only the services it changes. A change to
           # common or to this workflow, and every push to main, tests them all.
           if [ "$EVENT_NAME" = pull_request ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
             if ! grep -qE '^(services/common/|\.github/workflows/service-python-tests\.yml$)' <<<"$changed"; then
               services=$(for s in $services; do
-                pattern="^services/$s/"
+                case "$s" in extensions/*) pattern="^$s/" ;; *) pattern="^services/$s/" ;; esac
                 # common's tests read the monoliths' pins (ADR-039 rule 5)
                 if [ "$s" = common ]; then pattern="$pattern|^services/fawkes-[^/]+/requirements\.txt$"; fi
                 if grep -qE "$pattern" <<<"$changed"; then echo "$s"; fi
@@ -117,6 +123,8 @@ jobs:
       fail-fast: false
       matrix:
         service: ${{ fromJson(needs.discover.outputs.matrix) }}
+    env:
+      SERVICE_DIR: ${{ startsWith(matrix.service, 'extensions/') && matrix.service || format('services/{0}', matrix.service) }}
     steps:
       - name: job-start
         run: |
@@ -131,12 +139,13 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: "3.13"
+          # great-expectations 0.18 (data-quality) does not support 3.13.
+          python-version: ${{ endsWith(matrix.service, '/data-quality') && '3.11' || '3.13' }}
           cache: "pip"
-          cache-dependency-path: "services/${{ matrix.service }}/requirements*.txt"
+          cache-dependency-path: "${{ env.SERVICE_DIR }}/requirements*.txt"
 
       - name: Install dependencies
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ env.SERVICE_DIR }}
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
@@ -154,7 +163,7 @@ jobs:
           pip install pytest pytest-cov
 
       - name: Test
-        working-directory: services/${{ matrix.service }}
+        working-directory: ${{ env.SERVICE_DIR }}
         run: |
           if [ -d tests ]; then
             python -m pytest tests/ --cov=. --cov-report=term-missing

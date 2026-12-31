@@ -6,6 +6,7 @@ for AI assistants and code generation tools.
 """
 
 import asyncio
+import hmac
 import logging
 import os
 import time
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import weaviate
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from prometheus_client import Counter, Histogram, make_asgi_app
 from pydantic import BaseModel, Field
@@ -29,6 +30,20 @@ WEAVIATE_URL = os.getenv("WEAVIATE_URL", "http://weaviate.fawkes.svc:80")
 SCHEMA_NAME = os.getenv("SCHEMA_NAME", "FawkesDocument")
 DEFAULT_TOP_K = int(os.getenv("DEFAULT_TOP_K", "5"))
 DEFAULT_THRESHOLD = float(os.getenv("DEFAULT_THRESHOLD", "0.7"))
+
+RAG_API_TOKEN = os.getenv("RAG_API_TOKEN", "")
+
+
+def verify_api_token(authorization: str | None = Header(None)) -> None:
+    """Require the shared bearer token. Fails closed when no token is configured."""
+    if not RAG_API_TOKEN:
+        raise HTTPException(status_code=503, detail="RAG_API_TOKEN is not configured")
+    token = (authorization or "").removeprefix("Bearer ")  # pragma: allowlist secret
+    if not (authorization or "").startswith("Bearer ") or not hmac.compare_digest(
+        token.encode(), RAG_API_TOKEN.encode()
+    ):
+        raise HTTPException(status_code=401, detail="Missing or invalid API token")
+
 
 # Global Weaviate client
 weaviate_client = None
@@ -69,7 +84,6 @@ class HealthResponse(BaseModel):
     service: str = Field(..., description="Service name")
     version: str = Field(..., description="Service version")
     weaviate_connected: bool = Field(..., description="Weaviate connection status")
-    weaviate_url: str = Field(..., description="Weaviate URL")
 
 
 # Lifespan context manager for startup/shutdown
@@ -191,7 +205,7 @@ async def dashboard():
             <button onclick="location.reload()">🔄 Refresh Stats</button>
         </div>
         <script>
-            fetch('/api/v1/stats')
+            fetch('/api/v1/stats', { headers: { Authorization: 'Bearer ' + (sessionStorage.ragToken ||= prompt('RAG API token') || '') } })
                 .then(r => r.json())
                 .then(data => {
                     document.getElementById('stats').innerHTML = `
@@ -224,7 +238,7 @@ async def dashboard():
 
 
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["Health"])
-async def health():
+def health():
     """
     Health check endpoint.
 
@@ -242,12 +256,11 @@ async def health():
         service="rag-service",
         version="0.1.0",
         weaviate_connected=weaviate_connected,
-        weaviate_url=WEAVIATE_URL,
     )
 
 
-@app.post("/api/v1/query", response_model=QueryResponse, tags=["Query"])
-async def query_context(request: QueryRequest):
+@app.post("/api/v1/query", response_model=QueryResponse, tags=["Query"], dependencies=[Depends(verify_api_token)])
+def query_context(request: QueryRequest):
     """
     Query endpoint for context retrieval.
 
@@ -335,7 +348,7 @@ async def query_context(request: QueryRequest):
 
 
 @app.get("/ready", include_in_schema=False)
-async def ready():
+def ready():
     """
     Readiness check endpoint for Kubernetes.
 
@@ -363,8 +376,8 @@ class StatsResponse(BaseModel):
     avg_query_time_ms: float | None = Field(None, description="Average query time in milliseconds")
 
 
-@app.get("/api/v1/stats", response_model=StatsResponse, tags=["Stats"])
-async def get_stats():
+@app.get("/api/v1/stats", response_model=StatsResponse, tags=["Stats"], dependencies=[Depends(verify_api_token)])
+def get_stats():
     """
     Get indexing statistics and metrics.
 

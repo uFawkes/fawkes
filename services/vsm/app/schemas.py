@@ -14,6 +14,7 @@ class WorkItemCreate(BaseModel):
 
     title: str = Field(..., description="Work item title", min_length=1, max_length=500)
     type: WorkItemType = Field(..., description="Work item type")
+    component: str | None = Field(None, description="Catalog component name", max_length=200)
 
 
 class WorkItemResponse(BaseModel):
@@ -26,6 +27,7 @@ class WorkItemResponse(BaseModel):
     type: WorkItemType = Field(..., description="Work item type")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
+    component: str | None = Field(None, description="Catalog component name")
     current_stage: str | None = Field(None, description="Current stage name")
 
 
@@ -58,6 +60,13 @@ class WorkItemHistory(BaseModel):
 
 
 # Flow Metrics Schemas
+class StageTime(BaseModel):
+    """Average time completed items spent in one stage."""
+
+    stage: str = Field(..., description="Stage name")
+    avg_hours: float | None = Field(None, description="Average hours in the stage; null when no item left it")
+
+
 class FlowMetricsResponse(BaseModel):
     """Flow metrics response."""
 
@@ -67,6 +76,8 @@ class FlowMetricsResponse(BaseModel):
     cycle_time_p50: float | None = Field(None, description="Median cycle time in hours")
     cycle_time_p85: float | None = Field(None, description="85th percentile cycle time in hours")
     cycle_time_p95: float | None = Field(None, description="95th percentile cycle time in hours")
+    lead_time_avg: float | None = Field(None, description="Average hours from work item creation to production")
+    stage_times: list[StageTime] = Field(default_factory=list, description="Average hours per stage, in stage order")
     period_start: datetime = Field(..., description="Period start date")
     period_end: datetime = Field(..., description="Period end date")
 

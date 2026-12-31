@@ -6,6 +6,7 @@ generator and for any generated Application sourced from the Fawkes repo. An ado
 then pins a release by patching that one value to vX.Y.Z.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ import yaml
 BOOTSTRAP = Path(__file__).resolve().parents[2] / "platform" / "bootstrap"
 APPSETS = ["platform-applicationset.yaml", "path-based-applications.yaml"]
 FAWKES_REPO = "https://github.com/paruff/fawkes.git"
+FAWKES_SOURCE = re.compile(r"https://github\.com/[^/]+/fawkes")
 
 
 def _load(name: str) -> dict:
@@ -32,7 +34,9 @@ def _matrix_generators(appset: dict) -> list[dict]:
 def test_list_generator_supplies_fawkes_revision(name: str) -> None:
     list_gen, _ = _matrix_generators(_load(name))
     elements = list_gen["list"]["elements"]
-    assert elements == [{"fawkesRevision": "HEAD"}], "one element, defaulting to HEAD"
+    # postgresBackups is path-based only: it picks the postgresql app's folder (#3975).
+    switches = {"postgresBackups": "true"} if name == "path-based-applications.yaml" else {}
+    assert elements == [{"fawkesRevision": "HEAD", **switches}], "one element, defaulting to HEAD"
 
 
 @pytest.mark.parametrize("name", APPSETS)
@@ -58,3 +62,26 @@ def test_both_spellings_of_the_fawkes_repo_url_are_pinned(name: str) -> None:
     rev = _load(name)["spec"]["template"]["spec"]["source"]["targetRevision"]
     assert 'trimSuffix ".git" .spec.source.repoURL' in rev
     assert f'"{FAWKES_REPO.removesuffix(".git")}"' in rev
+
+
+@pytest.mark.parametrize("name", APPSETS)
+def test_every_fawkes_sourced_app_file_is_pinned_by_the_template(name: str) -> None:
+    """The repository moved to uFawkes and app files may name either owner. A spelling the template
+    does not list stays on HEAD under a release pin (v0.4.7, tekton)."""
+    appset = _load(name)
+    _, git_gen = _matrix_generators(appset)
+    rev = appset["spec"]["template"]["spec"]["source"]["targetRevision"]
+    unpinned = {}
+    for entry in git_gen["git"]["files"]:
+        app = yaml.safe_load((BOOTSTRAP.parents[1] / entry["path"]).read_text())
+        url = app["spec"]["source"]["repoURL"].removesuffix(".git")
+        if FAWKES_SOURCE.fullmatch(url) and f'"{url}"' not in rev:
+            unpinned[entry["path"]] = url
+    assert not unpinned, f"these would stay on HEAD under a release pin: {unpinned}"
+
+
+@pytest.mark.parametrize("name", APPSETS)
+def test_template_pins_the_repo_under_either_owner(name: str) -> None:
+    rev = _load(name)["spec"]["template"]["spec"]["source"]["targetRevision"]
+    for owner in ("paruff", "uFawkes"):
+        assert f'"https://github.com/{owner}/fawkes"' in rev
