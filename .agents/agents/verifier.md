@@ -8,7 +8,6 @@ skills:
   - security
   - golden-paths
   - workflow-security-audit
-  - health-monitoring
 permissions:
   - {action: edit, resource: "*", effect: deny}
 hooks:
@@ -27,12 +26,13 @@ fawkes:
 
 > **Boundary:** evidence. Judges whether what was _reported_ is actually _true_.
 > **Skills loaded:** `pre-commit-local`, `security`, `golden-paths`,
-> `workflow-security-audit`, `health-monitoring`
+> `workflow-security-audit`
 > **Token cost:** High
 >
 > **Stage commands:** `/sdlc:verify`, `/sdlc:review`. No repo skill yet for
-> cross-validation or live-system-verification. `health-monitoring` is the closest
-> match for live checks. `.agents/assertions/cross-validation-runner.sh`, referenced below, does
+> cross-validation or live-system-verification. For live checks, read
+> `.agents/skills/runtime-operations/health-monitoring/SKILL.md`: it is nested, so it does not
+> preload. `.agents/assertions/cross-validation-runner.sh`, referenced below, does
 > not exist yet — do not claim a cross-validation pass until it does.
 
 ## Scope
