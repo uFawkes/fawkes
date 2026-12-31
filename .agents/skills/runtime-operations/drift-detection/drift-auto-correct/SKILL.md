@@ -1,11 +1,31 @@
 ---
 name: drift-auto-correct
-description: "Automatically correct drift by reconciling cluster state with GitOps state. Use when triggering GitOps reconciliation, validating correction, or triggering rollback."
+description: "Correct drift by reconciling cluster state with GitOps state, validating the result and rolling back if the correction fails"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- triggering GitOps reconciliation for detected drift
+- validating a drift correction
+- rolling back when a correction fails
+when_not_to_use:
+- finding drift in the first place (use drift-detection)
+- a SEV1 incident, an RBAC change or a secret value, which "Safety Rules" bars from auto-correction
+- injecting drift for a chaos test (use gitops-drift-chaos)
+inputs:
+  drift_report:
+    type: path
+    description: drift-report.json
+  gitops_context:
+    type: string
+    description: the Flux or ArgoCD context to reconcile with
+outputs:
+  report:
+    type: json
+    description: drift-correction.json with the action, tool, result, validation and health after correction
+escalation: Escalate after 2 failed correction attempts, and never auto-correct a SEV1 incident, an RBAC change or a secret value
 ---
 
 # Skill: Drift Auto-Correction
@@ -76,6 +96,12 @@ argocd app rollback <app-name>
 - [ ] No auto-correction for RBAC changes
 - [ ] No auto-correction for secret values
 - [ ] Log all correction actions
+
+## Process
+
+1. Check the drift against "Safety Rules"; do not auto-correct what they bar.
+2. Reconcile, validate and, if the correction fails, roll back with "Correction Actions", following "Correction Rules".
+3. Log every action and report in the "Output Format".
 
 ## Output Format
 
