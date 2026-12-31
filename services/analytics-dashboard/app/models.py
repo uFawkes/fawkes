@@ -134,5 +134,5 @@ class DashboardData(BaseModel):
     usage_trends: UsageTrends
     feature_adoption: FeatureAdoption
     experiments: list[ExperimentResults]
-    user_segments: UserSegments
-    funnels: dict[str, FunnelData] = Field(description="Key funnels by name")
+    user_segments: UserSegments | None = Field(None, description="Not implemented: nothing records segments")
+    funnels: dict[str, FunnelData] = Field(default_factory=dict, description="Empty: nothing records funnel steps")
