@@ -22,97 +22,61 @@ escalation: If a layer still fails after auto-fix, stop and report the hook and 
 
 # Pre-commit Local Validation — Fawkes
 
+`git commit` runs the pre-commit-stage hooks on the staged files, and `git push` runs the
+pre-push ones. Run them by hand first to see a failure before the commit does.
+
+**Never run hooks with `--all-files` or `--files` while the tree holds unstaged edits.** The
+fixers among them (trailing-whitespace, end-of-file-fixer, mixed-line-ending, insert-license,
+markdownlint) then rewrite every file they match in place, someone else's uncommitted work
+included. Without either flag, pre-commit stashes the unstaged edits first and
+puts them back afterwards, so only staged content is checked and fixed.
+
 ## Layer mapping
 
-| Layer    | Make target          | Hooks                                                                                                                                                                          |
-| -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Base     | `make lint-base`     | trailing-whitespace, end-of-file-fixer, check-yaml, check-json, check-added-large-files, check-merge-conflict, mixed-line-ending, detect-private-key, prettier, insert-license |
-| Language | `make lint-lang`     | ruff, ruff-format, flake8, shellcheck, shfmt, golangci-lint, markdownlint                                                                                                      |
-| Tool     | `make lint-tool`     | yamllint, terraform_fmt, terraform_validate, terraform_tflint, terraform_docs                                                                                                  |
-| Platform | `make lint-platform` | kubeval, kustomize-validate, backstage-catalog-validate, argocd-validate, helm-lint, check-k8s-secrets, mkdocs-validate, gitleaks, detect-secrets                              |
+The CI workflow (`.github/workflows/pre-commit.yml`) runs four layers on the files a PR
+changes. Each hook has its own `files` pattern in `.pre-commit-config.yaml`, so a run on the
+staged files skips every hook that matches none of them; there is no need to pick layers by
+hand.
+
+| Layer | Hooks (CI job `Pre-commit · <layer>`) |
+| ----- | ------------------------------------- |
+| Base | `check-yaml`, `check-json`, `check-added-large-files`, `check-merge-conflict`, `detect-private-key`, `trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending`, `markdownlint`, `insert-license`, `gitleaks`, `requirements-pin-check`, `actionlint`, `check-github-workflows`, `check-dependabot`, `shift-left-parity`, `unit-tests` (pre-push), `semgrep` (pre-push) |
+| Language | `ruff`, `ruff-format`, `shellcheck`, `mypy`, `golangci-lint` |
+| Tool | `yamllint`, `terraform_fmt`, `terraform_tflint` |
+| Platform | `kubeval` (pre-push), `kustomize-validate`, `backstage-catalog-validate`, `argocd-validate` (pre-push), `helm-lint`, `check-k8s-secrets`, `mkdocs-validate` (pre-push), `promtool-test-rules` (pre-push) |
 
 ## Process
 
-1. Detect the staged files.
-2. Map them to the base, language, tool and platform layers.
-3. Run base first, then only the layers that match.
-4. If a hook fails, run the auto-fix variants and re-stage.
+1. List the staged files: `git diff --cached --name-only`.
+2. Run the pre-commit-stage hooks on them with `pre-commit run`, or one hook with
+   `pre-commit run <hook-id>`.
+3. If a fixer changed a file, read the change (`git diff <path>`) and re-stage it by explicit
+   path. ruff, ruff-format and shfmt only report; `scripts/fix.sh` applies their fixes to the
+   files the branch changes. Then run step 2 again until it passes.
+4. After the commit and before pushing, run the pre-push hooks on what the branch changes, as
+   CI does.
 
-## Workflow
-
-### Step 1 — Detect staged files
+## Commands
 
 ```bash
+# Step 1-2: staged files only; unstaged edits are stashed during the run
 git diff --cached --name-only
-```
-
-### Step 2 — Map files to layers
-
-| File pattern          | Layer(s) to run        |
-| --------------------- | ---------------------- |
-| `*.py`                | Base + Language        |
-| `*.sh`                | Base + Language        |
-| `*.go`                | Base + Language        |
-| `*.md`                | Base + Language        |
-| `*.yaml` / `*.yml`    | Base + Tool + Platform |
-| `*.tf`                | Base + Tool            |
-| `infra/kubernetes/**` | Base + Platform        |
-| `platform/**`         | Base + Platform        |
-| `services/**`         | Base + Language        |
-| `scripts/**`          | Base + Language        |
-| `tests/**`            | Base + Language        |
-| `docs/**`             | Base + Language        |
-| `.github/**`          | Base + Tool            |
-
-### Step 3 — Run targeted layer(s)
-
-```bash
-# Always run base first (fast-fail)
-make lint-base
-
-# Then run relevant layers based on staged files
-make lint-lang    # if *.py, *.sh, *.go, *.md staged
-make lint-tool    # if *.yaml, *.yml, *.tf staged
-make lint-platform # if infra/kubernetes/**, platform/** staged
-```
-
-### Step 4 — Auto-fix and re-stage
-
-```bash
-# Run the hook that failed on staged files only (no --all-files)
+pre-commit run
 pre-commit run <hook-id>
 
-# Re-stage by explicit path; `git add -u` would take someone else's edits
+# Step 3: re-stage by explicit path; `git add -u` or `-A` would take someone else's edits
+git diff <path>
 git add <path> <path>
+
+# Step 4: what CI runs, on the files the branch changes
+pre-commit run --from-ref origin/main --to-ref HEAD
+pre-commit run --hook-stage pre-push --from-ref origin/main --to-ref HEAD
 ```
 
-## Quick reference
+## The make targets
 
-```bash
-# Run all hooks (full validation)
-make lint
-
-# Run specific layers
-make lint-base
-make lint-lang
-make lint-tool
-make lint-platform
-
-# Run single hook
-pre-commit run <hook-id> --all-files
-
-# Run on staged files only (not --all-files)
-pre-commit run
-```
-
-## CI parity
-
-The CI workflow (`.github/workflows/pre-commit.yml`) runs the same 4 layers in parallel on separate runners. Running `make lint-base && make lint-lang && make lint-tool && make lint-platform` locally produces the same result as CI.
-
-## Validate
-
-```bash
-# Verify all layers pass locally
-make lint-base && make lint-lang && make lint-tool && make lint-platform
-echo "All layers passed"
-```
+`make lint` (`make validate`) and `make lint-base`, `lint-lang`, `lint-tool`, `lint-platform`
+run every hook with `--all-files`. Use them only on a clean tree (`git status --porcelain`
+prints nothing). They are not CI parity: CI runs on the changed files and its layers hold other
+hooks, and `make lint-lang` asks for a `flake8` hook that `.pre-commit-config.yaml` does not
+have, so it stops there.
