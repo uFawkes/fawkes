@@ -89,19 +89,29 @@ spec:
         #!/busybox/sh
         set -eu
         repo="${IMAGE%:*}"
+        # GHCR can answer MANIFEST_UNKNOWN for an image pushed seconds before, so wait and try again. Tekton's
+        # own retries start at once, which is too soon.
+        retry() {
+          for delay in 5 10 20; do
+            "$@" && return 0
+            echo "failed, trying again in ${delay}s: $*" >&2
+            sleep "$delay"
+          done
+          "$@"
+        }
         is_digest() { printf '%s' "$1" | grep -Eqx 'sha256:[0-9a-f]{64}'; }
         for digest in "$AMD64" "$ARM64"; do
           is_digest "$digest" || { echo "not an image digest: '$digest'" >&2; exit 1; }
         done
         # Two images of one architecture would leave the other's nodes with nothing to run.
         check() {
-          config=$(crane config "$repo@$2")
+          config=$(retry crane config "$repo@$2")
           arch=$(printf '%s' "$config" | sed -n 's/.*"architecture": *"\([a-z0-9]*\)".*/\1/p')
           [ "$arch" = "$1" ] || { echo "$repo@$2 is $arch, not $1" >&2; exit 1; }
         }
         check amd64 "$AMD64"
         check arm64 "$ARM64"
-        pushed=$(crane index append -m "$repo@$AMD64" -m "$repo@$ARM64" -t "$IMAGE")
+        pushed=$(retry crane index append -m "$repo@$AMD64" -m "$repo@$ARM64" -t "$IMAGE")
         digest="${pushed##*@}"
         is_digest "$digest" || { echo "crane returned no digest: '$pushed'" >&2; exit 1; }
         printf '%s' "$digest" > "$(results.digest.path)"

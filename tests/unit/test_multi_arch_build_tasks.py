@@ -173,3 +173,49 @@ def test_index_task_is_synced_and_its_image_is_pinned() -> None:
     kustomization = yaml.safe_load((TEKTON / "kustomization.yaml").read_text())
     assert "image-index-task.yaml" in kustomization["resources"]
     assert all(re.search(r"@sha256:[0-9a-f]{64}$", s["image"]) for s in task("image-index")["steps"])
+
+
+def flaky_index(tmp: Path, failing: str, times: int) -> subprocess.CompletedProcess:
+    """The index step, with a registry that refuses the call starting `failing` the first `times` times."""
+    (tmp / "result").touch()
+    count = tmp / "failures"
+    crane = f"""echo "crane $*" >> {tmp / "calls"}
+case "$*" in
+  "{failing}"*)
+    n=$(cat {count} 2> /dev/null || echo 0)
+    if [ "$n" -lt {times} ]; then echo $((n + 1)) > {count}; echo "MANIFEST_UNKNOWN" >&2; exit 1; fi ;;
+esac
+case "$1 $2" in
+  "config ghcr.io/paruff/app@{AMD64}") echo '{{"architecture":"amd64"}}' ;;
+  "config ghcr.io/paruff/app@{ARM64}") echo '{{"architecture":"arm64"}}' ;;
+  "index append") echo "ghcr.io/paruff/app@{INDEX}" ;;
+esac"""
+    values = {
+        "params__image": IMAGE,
+        "params__amd64_digest": AMD64,
+        "params__arm64_digest": ARM64,
+        "results__digest__path": str(tmp / "result"),
+        "workspaces__source__path": "",
+        "workspaces__dockerconfig__path": "",
+    }
+    stubs = {"crane": crane, "sleep": f'echo "sleep $*" >> {tmp / "calls"}'}
+    return run_step("image-index", "index", tmp, stubs, **values)
+
+
+@pytest.mark.parametrize("failing", [f"config ghcr.io/paruff/app@{ARM64}", "index append"])
+def test_index_waits_and_tries_again_when_the_registry_does_not_have_the_image_yet(
+    tmp_path: Path, failing: str
+) -> None:
+    """GHCR answered MANIFEST_UNKNOWN for an arm64 image pushed seconds before (2026-12-31)."""
+    result = flaky_index(tmp_path, failing, times=2)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "result").read_text() == INDEX
+    assert [c for c in calls(tmp_path).splitlines() if c.startswith("sleep")] == ["sleep 5", "sleep 10"]
+
+
+def test_index_gives_up_on_an_image_that_never_appears(tmp_path: Path) -> None:
+    result = flaky_index(tmp_path, f"config ghcr.io/paruff/app@{ARM64}", times=99)
+    assert result.returncode != 0
+    assert "MANIFEST_UNKNOWN" in result.stderr
+    assert "index append" not in calls(tmp_path)
+    assert [c for c in calls(tmp_path).splitlines() if c.startswith("sleep")] == ["sleep 5", "sleep 10", "sleep 20"]
