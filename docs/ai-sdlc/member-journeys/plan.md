@@ -68,3 +68,8 @@ The first run of the journey (v0.4.7, 30 December 2026) found `tekton` on `HEAD`
 repository under `uFawkes`, and the ApplicationSet templates pinned only the `paruff` spelling. Both templates now
 pin either owner. Verified by `tests/unit/test_release_pinning.py`; the next release's Verify Release Cluster run
 is the live check.
+
+Three reads still stayed on `HEAD` under a pin (31 December 2026): `fawkes-networking`, the golden-paths
+ApplicationSet's app list, and `openbao-github-oauth`. The bootstrap now copies `fawkesRevision` into the first two,
+and `path-based-applications` patches it into the `openbao-secrets` render for the third. Verified by
+`tests/unit/test_release_pinning.py`, which builds the bootstrap pinned to a made-up tag.
