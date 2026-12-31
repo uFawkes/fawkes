@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 import redis.asyncio as redis
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
 from pydantic import BaseModel, Field, ValidationError
 from redis.exceptions import WatchError
@@ -43,6 +43,7 @@ MATTERMOST_WEBHOOK_URL = os.getenv("MATTERMOST_WEBHOOK_URL", "")
 SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "")
 PAGERDUTY_API_KEY = os.getenv("PAGERDUTY_API_KEY", "")
 ALERTING_API_TOKEN = os.getenv("ALERTING_API_TOKEN", "")
+ALERT_RETENTION_SECONDS = int(os.getenv("ALERT_RETENTION_SECONDS", str(7 * 24 * 3600)))
 
 
 def verify_api_token(authorization: str | None = Header(None)) -> None:
@@ -290,52 +291,53 @@ async def ready():
     return {"status": "READY", "service": "smart-alerting"}
 
 
+async def _process_or_503(alerts: list[Alert], source: str) -> None:
+    """Process before answering, so a sender retries what was not handled."""
+    try:
+        await process_alerts(alerts, source)
+    except Exception as e:
+        logger.error(f"Error processing alerts from {source}: {e}", exc_info=True)
+        raise HTTPException(status_code=503, detail="Alerts were not processed, retry") from None
+
+
 @app.post("/api/v1/alerts/prometheus")
-async def ingest_prometheus_alerts(
-    payload: PrometheusAlertPayload, background_tasks: BackgroundTasks, _: None = Depends(verify_api_token)
-):
+async def ingest_prometheus_alerts(payload: PrometheusAlertPayload, _: None = Depends(verify_api_token)):
     """Ingest alerts from Prometheus."""
     ALERTS_RECEIVED.labels(source="prometheus").inc(len(payload.alerts))
 
-    background_tasks.add_task(process_alerts, payload.alerts, "prometheus")
+    await _process_or_503(payload.alerts, "prometheus")
 
-    return {"message": f"Received {len(payload.alerts)} alerts", "status": "processing"}
+    return {"message": f"Received {len(payload.alerts)} alerts", "status": "processed"}
 
 
 @app.post("/api/v1/alerts/grafana")
-async def ingest_grafana_alerts(
-    alerts: list[Alert], background_tasks: BackgroundTasks, _: None = Depends(verify_api_token)
-):
+async def ingest_grafana_alerts(alerts: list[Alert], _: None = Depends(verify_api_token)):
     """Ingest alerts from Grafana."""
     ALERTS_RECEIVED.labels(source="grafana").inc(len(alerts))
 
-    background_tasks.add_task(process_alerts, alerts, "grafana")
+    await _process_or_503(alerts, "grafana")
 
-    return {"message": f"Received {len(alerts)} alerts", "status": "processing"}
+    return {"message": f"Received {len(alerts)} alerts", "status": "processed"}
 
 
 @app.post("/api/v1/alerts/datahub")
-async def ingest_datahub_alerts(
-    alerts: list[Alert], background_tasks: BackgroundTasks, _: None = Depends(verify_api_token)
-):
+async def ingest_datahub_alerts(alerts: list[Alert], _: None = Depends(verify_api_token)):
     """Ingest alerts from DataHub."""
     ALERTS_RECEIVED.labels(source="datahub").inc(len(alerts))
 
-    background_tasks.add_task(process_alerts, alerts, "datahub")
+    await _process_or_503(alerts, "datahub")
 
-    return {"message": f"Received {len(alerts)} alerts", "status": "processing"}
+    return {"message": f"Received {len(alerts)} alerts", "status": "processed"}
 
 
 @app.post("/api/v1/alerts/generic")
-async def ingest_generic_alerts(
-    alerts: list[Alert], background_tasks: BackgroundTasks, _: None = Depends(verify_api_token)
-):
+async def ingest_generic_alerts(alerts: list[Alert], _: None = Depends(verify_api_token)):
     """Ingest generic alerts."""
     ALERTS_RECEIVED.labels(source="generic").inc(len(alerts))
 
-    background_tasks.add_task(process_alerts, alerts, "generic")
+    await _process_or_503(alerts, "generic")
 
-    return {"message": f"Received {len(alerts)} alerts", "status": "processing"}
+    return {"message": f"Received {len(alerts)} alerts", "status": "processed"}
 
 
 @app.get("/api/v1/alert-groups")
@@ -398,7 +400,7 @@ async def _mutate_alert(alert_id: str, change: Callable[[Alert], None]) -> Alert
                     raise HTTPException(status_code=503, detail="Alert state is unavailable") from None
                 change(alert)
                 pipe.multi()
-                pipe.set(key, alert.model_dump_json())
+                pipe.set(key, alert.model_dump_json(), keepttl=True)
                 await pipe.execute()
                 return alert
             except WatchError:
@@ -548,52 +550,47 @@ async def get_reduction_stats(_: None = Depends(verify_api_token)):
 
 
 async def process_alerts(alerts: list[Alert], source: str):
-    """Process incoming alerts through correlation, suppression, and routing."""
+    """Process incoming alerts through correlation, suppression, and routing. Raises when it cannot."""
     if not correlator or not suppression_engine or not router or not redis_client:
-        logger.error("Cannot process alerts: service dependencies are not initialized")
-        return
+        raise RuntimeError("service dependencies are not initialized")
 
     start_time = datetime.now(UTC)
 
-    try:
-        # Keep each alert individually so it can be read, acknowledged or resolved later.
-        for alert in alerts:
-            await redis_client.set(f"alert:{alert.id}", alert.model_dump_json())
+    # Keep each alert individually so it can be read, acknowledged or resolved later.
+    for alert in alerts:
+        await redis_client.setex(f"alert:{alert.id}", ALERT_RETENTION_SECONDS, alert.model_dump_json())
 
-        # Correlate alerts
-        groups = await correlator.correlate_alerts(alerts)
-        for group in groups:
-            ALERT_GROUPS_CREATED.labels(service=group["grouping_key"].split(":", 1)[0]).inc()
+    # Correlate alerts
+    groups = await correlator.correlate_alerts(alerts)
+    for group in groups:
+        ALERT_GROUPS_CREATED.labels(service=group["grouping_key"].split(":", 1)[0]).inc()
 
-        # Apply suppression rules
-        for group in groups:
-            suppressed, reason = await suppression_engine.should_suppress(group)
-            group["suppressed"] = suppressed
-            group["suppression_reason"] = reason
+    # Apply suppression rules
+    for group in groups:
+        suppressed, reason = await suppression_engine.should_suppress(group)
+        group["suppressed"] = suppressed
+        group["suppression_reason"] = reason
 
-            if suppressed:
-                ALERTS_SUPPRESSED.labels(reason=reason).inc(len(group["alerts"]))
-                await redis_client.incr("stats:total_suppressed", len(group["alerts"]))
-            else:
-                # Route non-suppressed alerts
-                channels = await router.route_alert_group(group)
-                group["routed_to"] = channels
+        if suppressed:
+            ALERTS_SUPPRESSED.labels(reason=reason).inc(len(group["alerts"]))
+            await redis_client.incr("stats:total_suppressed", len(group["alerts"]))
+        else:
+            # Route non-suppressed alerts
+            channels = await router.route_alert_group(group)
+            group["routed_to"] = channels
 
-                for channel in channels:
-                    ALERTS_ROUTED.labels(channel=channel).inc()
+            for channel in channels:
+                ALERTS_ROUTED.labels(channel=channel).inc()
 
-                await redis_client.incr("stats:total_routed", len(group["alerts"]))
+            await redis_client.incr("stats:total_routed", len(group["alerts"]))
 
-        await redis_client.incr("stats:total_received", len(alerts))
-        await redis_client.incr("stats:total_grouped", len(groups))
+    await redis_client.incr("stats:total_received", len(alerts))
+    await redis_client.incr("stats:total_grouped", len(groups))
 
-        duration = (datetime.now(UTC) - start_time).total_seconds()
-        PROCESSING_DURATION.observe(duration)
+    duration = (datetime.now(UTC) - start_time).total_seconds()
+    PROCESSING_DURATION.observe(duration)
 
-        logger.info(f"Processed {len(alerts)} alerts from {source} in {duration:.2f}s")
-
-    except Exception as e:
-        logger.error(f"Error processing alerts: {e}", exc_info=True)
+    logger.info(f"Processed {len(alerts)} alerts from {source} in {duration:.2f}s")
 
 
 if __name__ == "__main__":

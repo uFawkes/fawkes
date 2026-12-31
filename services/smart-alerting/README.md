@@ -132,6 +132,7 @@ Environment variables:
 | `SLACK_WEBHOOK_URL`       | -                                                              | Slack webhook URL                            |
 | `PAGERDUTY_API_KEY`       | -                                                              | PagerDuty API key                            |
 | `CORRELATION_TIME_WINDOW` | `300`                                                          | Time window for correlation (seconds)        |
+| `ALERT_RETENTION_SECONDS` | `604800`                                                       | How long each alert record is kept (7 days)  |
 | `FLAPPING_THRESHOLD`      | `3`                                                            | Number of alerts to consider flapping        |
 | `FLAPPING_WINDOW`         | `600`                                                          | Time window for flapping detection (seconds) |
 | `ESCALATION_TIMEOUT`      | `900`                                                          | Time before escalation (seconds, 15 min)     |
