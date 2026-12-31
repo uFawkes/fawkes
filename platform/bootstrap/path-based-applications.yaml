@@ -77,6 +77,8 @@ spec:
                 - path: "platform/apps/smart-alerting/smart-alerting-application.yaml"
                 # Audit-only signature policy (#3058); platform/policies (Enforce) is not deployed here.
                 - path: "platform/apps/kyverno/kyverno-policies-audit-application.yaml"
+                # Backstage gets the webhook address for new repos from this ConfigMap (#3055).
+                - path: "platform/apps/backstage/platform-endpoints-application.yaml"
   template:
     metadata:
       name: '{{ .metadata.name }}'

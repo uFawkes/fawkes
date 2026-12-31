@@ -26,7 +26,7 @@ labels:
     app.kubernetes.io/managed-by: argocd
     app.kubernetes.io/part-of: fawkes-platform
 namespace: fawkes
+# Synced by platform-endpoints-application.yaml. Only the per-deployment addresses: the chart in
+# backstage-application.yaml owns backstage-app-config, so app-config.yaml must not be listed here.
 resources:
-- app-config.yaml
 - platform-endpoints.yaml
-- secrets/backstage-argocd-credentials-sealed.yaml
