@@ -67,6 +67,12 @@ def skill_exists(root: Path, name: str) -> bool:
     return any(skills.rglob(f"{name}/SKILL.md")) or any(skills.rglob(f"{name}/skill.md"))
 
 
+def skill_loads(root: Path, name: str) -> bool:
+    """Claude Code lists only top-level skills, so a nested one never preloads (#3939)."""
+    skill = root / ".agents" / "skills" / name
+    return (skill / "SKILL.md").is_file() or (skill / "skill.md").is_file()
+
+
 def has_write_scope_hook(fm: dict[str, Any], agent: str) -> bool:
     """Claude Code has no write-path field, so each agent runs the guard as its own hook."""
     hooks = fm.get("hooks")
@@ -106,6 +112,8 @@ def check_agent(path: Path, root: Path, names: set[str]) -> list[str]:
     for skill in as_list(fm.get("skills")):
         if not skill_exists(root, skill):
             errors.append(f"{where}: skill '{skill}' not found under .agents/skills/")
+        elif not skill_loads(root, skill):
+            errors.append(f"{where}: skill '{skill}' is nested; only top level .agents/skills/<name>/ loads")
 
     contract = fm.get("fawkes")
     if not isinstance(contract, dict):

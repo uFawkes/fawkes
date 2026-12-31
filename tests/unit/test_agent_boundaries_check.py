@@ -159,6 +159,17 @@ def test_skills_must_exist(tmp_path: Path) -> None:
     assert any("lang-cobol" in e for e in agent_errors(repo, "builder"))
 
 
+def test_skills_must_be_top_level_so_claude_code_loads_them(tmp_path: Path) -> None:
+    # Claude Code lists only .agents/skills/<name>/SKILL.md, not nested skills (#3939;
+    # docs/ai-sdlc/cloud-session-harness/spec.md F4).
+    repo = make_repo(tmp_path)
+    nested = repo / ".agents" / "skills" / "runtime-operations" / "health-monitoring"
+    nested.mkdir(parents=True)
+    (nested / "SKILL.md").write_text("---\nname: health-monitoring\n---\n")
+    rewrite(repo, "builder", "  - lang-python\n", "  - lang-python\n  - health-monitoring\n")
+    assert any("health-monitoring" in e and "top level" in e for e in agent_errors(repo, "builder"))
+
+
 def test_agent_must_declare_the_write_scope_hook(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
     path = repo / ".agents" / "agents" / "builder.md"
