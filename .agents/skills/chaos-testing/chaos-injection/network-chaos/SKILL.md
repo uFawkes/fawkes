@@ -1,11 +1,27 @@
 ---
 name: network-chaos
-description: "Inject network faults between PIPE, OBS, registry, and cluster. Use when adding latency, packet loss, bandwidth limits, or creating network partitions."
+description: "Inject latency, packet loss, bandwidth limits or partitions between PIPE, OBS, the registry and the cluster"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- adding latency, packet loss or bandwidth limits between services
+- creating a network partition between PIPE and OBS
+when_not_to_use:
+- killing or restarting processes (use process-chaos)
+- a full chaos run across targets (use chaos-injection)
+- a registry outage with retry and fallback checks (use registry-failure-simulation)
+inputs:
+  targets:
+    type: list[string]
+    description: target services, as in "Network Fault Types"
+outputs:
+  report:
+    type: json
+    description: network-chaos.json with the faults injected and recovery per service
+escalation: If a service does not tolerate the degraded network, does not recover in the expected time, or corrupts data, record it in the report and do not report the run as a success
 ---
 
 # Skill: Network Chaos
@@ -63,6 +79,12 @@ Inject network faults between PIPE, OBS, registry, and cluster.
 - [ ] Services tolerate degraded network
 - [ ] Recovery within expected time
 - [ ] No data corruption
+
+## Process
+
+1. Pick faults from "Network Fault Types" and inject them with the "Toxiproxy Config".
+2. Watch the services tolerate and recover, then tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 
