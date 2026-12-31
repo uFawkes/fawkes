@@ -83,7 +83,7 @@ PRs under 400 lines.
 | --- | --- | --- | --- |
 | **0.4 Golden paths you can trust** | Python, Java and JavaScript services go from commit to staging on verified paths; Argo CD and Grafana use GitHub sign-in, and no UI shows platform data without a sign-in; no high or critical finding in an image Fawkes builds, and no critical one in any other running image, unless the owner has accepted it with a review date | AC-BETA-02, 04, 06 | #2992, #3052, #3054, #3058 |
 | **0.5 Self-serve delivery** | A developer who isn't a maintainer signs in to Backstage with GitHub, scaffolds a service and ships to production through a reviewed promotion; DORA shows real per-service numbers | AC-BETA-01, 05 | #2354, #2629, #3463, #3034, #3053, #3057, #2355 |
-| **0.6 Install from releases** (waits for a request, R4) | An empty Azure subscription becomes a working Fawkes from tagged releases, through CI-gated apply only; docs match what was built | AC-BETA-03, 07 | #2353, #2636 |
+| **0.6 Install from releases** (waits for a request, R4) | An empty Azure subscription becomes a working Fawkes from tagged releases, through CI-gated apply only; docs match what was built | AC-BETA-03, 07 | #2353, #2636, #4036 |
 | **0.7 Heads-up display** | Every service has one Backstage page linking its repo, pipeline, board, image, dashboards and on-call, in whatever tools the team uses | AC-CP-01 | new 0.7 goal; config system #3076 |
 | **0.8 Live status** (waits for a request, R4) | That page shows live status from non-Fawkes tools (GitLab, Jira, Jenkins, Datadog, PagerDuty first) | AC-CP-02 | new 0.8 goal; #2976 |
 | **DORA for your own tools** (after 0.7, R7) | DORA metrics for services built and deployed by tools Fawkes doesn't run | AC-CP-03 | #3179 |
