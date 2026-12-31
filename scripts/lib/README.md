@@ -231,7 +231,8 @@ To add a new cloud provider (e.g., DigitalOcean):
    source "${LIB_DIR}/providers/digitalocean.sh"
    ```
 4. Add case in `cluster.sh` and destroy logic
-5. Update `flags.sh` provider validation
+5. Add its row to `providers.tsv`, the one table of providers (#4039); `flags.sh` accepts only the providers
+   listed there, and `tests/unit/test_provider_table.py` checks the row against `infra/`, the schema and `prereqs.sh`
 6. Add tests in `tests/unit/test_ignite_modules.sh`
 
 ## State Management
