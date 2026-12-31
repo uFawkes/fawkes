@@ -2,6 +2,7 @@
 
 import logging
 import os
+from datetime import UTC, datetime
 from typing import List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
@@ -209,6 +210,13 @@ async def get_insight(insight_id: int, db: Session = Depends(get_db)):
     return insight
 
 
+def _naive_utc(value: datetime | None) -> datetime | None:
+    """The database stores UTC without a time zone: match it so dates can be subtracted."""
+    if value and value.tzinfo:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
+
+
 @app.put("/api/v1/insights/{insight_id}", response_model=DiscoveryInsightResponse, tags=["Insights"])
 async def update_insight(insight_id: int, insight_data: DiscoveryInsightUpdate, db: Session = Depends(get_db)):
     """Update a discovery insight."""
@@ -219,10 +227,11 @@ async def update_insight(insight_id: int, insight_data: DiscoveryInsightUpdate, 
     for key, value in insight_data.model_dump(exclude_unset=True).items():
         setattr(insight, key, value)
 
-    # Calculate time to validation if validated
-    if insight_data.validated_date and insight.captured_date:
-        days = (insight_data.validated_date - insight.captured_date).days
-        insight.time_to_validation_days = days
+    # Recalculate whenever the validation date changes, including when it is removed.
+    if "validated_date" in insight_data.model_fields_set:
+        validated, captured = _naive_utc(insight_data.validated_date), _naive_utc(insight.captured_date)
+        insight.validated_date = validated
+        insight.time_to_validation_days = (validated - captured).days if validated and captured else None
 
     db.commit()
     db.refresh(insight)

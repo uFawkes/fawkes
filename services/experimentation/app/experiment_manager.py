@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .metrics import MetricsCollector
@@ -188,7 +189,20 @@ class ExperimentManager:
         )
 
         self.db.add(assignment)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:
+            # Another request assigned this user first: theirs is the answer.
+            self.db.rollback()
+            stored = self.db.query(Assignment).filter_by(experiment_id=experiment_id, user_id=user_id).first()
+            if not stored:
+                raise
+            return VariantAssignment(
+                experiment_id=experiment_id,
+                user_id=user_id,
+                variant=stored.variant,  # type: ignore
+                assigned_at=stored.assigned_at,  # type: ignore
+            )
         self.db.refresh(assignment)
 
         # Update metrics
