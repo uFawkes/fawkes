@@ -96,6 +96,14 @@ def test_no_credentials_or_cloud_config_in_the_image() -> None:
     assert "az login" not in text and ".kube/config" not in text
 
 
+def test_the_image_runs_as_a_non_root_user_by_default() -> None:
+    # Trivy DS-0002: the last USER must be a non-root numeric id, so a plain docker run is not root.
+    users = re.findall(r"^USER\s+(\S+)", dockerfile(), re.MULTILINE)
+    assert users, "the Dockerfile sets no USER"
+    uid = users[-1].split(":")[0]
+    assert uid.isdigit() and int(uid) > 10000, users[-1]
+
+
 def test_make_ignite_image_builds_the_dockerfile() -> None:
     assert "docker build -t $(IGNITE_IMAGE) tools/ignite" in makefile_recipe("ignite-image")
 

@@ -55,5 +55,7 @@ RUN set -eux; \
     kubectl version --client | grep -qx "Client Version: v${KUBECTL_VERSION}"; \
     for tool in kubectl terraform jq base64 openssl az kubelogin awk htpasswd curl; do command -v "$tool"; done
 
+# Not root by default (Trivy DS-0002); make ignite-docker still runs as your own --user.
+USER 10001:10001
 WORKDIR /workspace
 CMD ["bash"]
