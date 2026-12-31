@@ -67,14 +67,14 @@ go.sum
 
 ```yaml
 - name: Set up Go
-  uses: actions/setup-go@v5
+  uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7
   with:
     go-version: "1.22"
 
 - name: Lint
-  uses: golangci/golangci-lint-action@v6
+  uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6  # v10.0.0
   with:
-    version: latest
+    version: v2.16.0
 
 - name: Vet
   run: go vet ./...

@@ -101,7 +101,7 @@ You are an OpenBao ↔ ExternalSecret sync auditor. Analyze sync for <namespace>
 - [ ] OpenBao secret has `ttl` set (e.g., 24h)
 - [ ] ExternalSecret `refreshInterval` < TTL
 - [ ] `bao lease list` shows active lease for token
-- [ ] Manual rotation: `bao kv put -ttl=24h secret/path key=new` → ES picks up in < refreshInterval
+- [ ] Manual rotation: a person stores the new value with `scripts/put-secret.sh <namespace> <name> <key>=-` (value on stdin) → ES picks up in < refreshInterval
 
 ### Output Format
 ```
@@ -140,8 +140,10 @@ You are an OpenBao ↔ ExternalSecret sync auditor. Analyze sync for <namespace>
 # Manual refresh
 kubectl annotate externalsecret -n <ns> <es> force-refresh=$(date +%s) --overwrite
 
-# Or rotate OpenBao secret
-bao kv put -ttl=24h secret/fawkes/<path> api-key=new-value
+# Or store a new value. Give this to the person to run; never handle the value yourself.
+# put-secret.sh reads it from stdin, so it stays out of shell history and the process list.
+# It replaces every key at the path: pass the others too, each as <key>=@<file>.
+scripts/put-secret.sh <namespace> <name> api-key=-
 ```
 ```
 
