@@ -1,11 +1,34 @@
 ---
 name: slo-management
-description: "Define, monitor, and enforce service-level objectives (SLOs). Use when tracking error budget burn rate, detecting SLO violations, or producing SLO reports."
+description: "Monitor and enforce SLOs by tracking error budget burn rate, detecting violations and triggering rollback or remediation"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- tracking error budget burn rate against SLO definitions
+- detecting SLO violations and triggering the response
+- producing an SLO report
+when_not_to_use:
+- only computing burn rate and budget remaining (use error-budget)
+- only responding to a violation already detected (use slo-violation-response)
+- writing Prometheus burn-rate alert rules (use slo-burn-rate-alert)
+inputs:
+  slo_definitions:
+    type: list[string]
+    description: SLO definitions with target and window, as in "SLO Definitions"
+  metrics:
+    type: string
+    description: latency, availability and error rate metrics
+outputs:
+  report:
+    type: json
+    description: slo-report.json with each SLO's status and burn rates
+  error_budget:
+    type: json
+    description: error-budget.json
+escalation: Act on the burn rate as "Burn Rate Thresholds" says (over 14.4x is CRITICAL and means immediate rollback), through slo-violation-response and its Safety Rules
 ---
 
 # Skill: SLO Management
@@ -39,7 +62,7 @@ Define, monitor, and enforce service-level objectives (SLOs).
 | Skill                               | Purpose                      |
 | ----------------------------------- | ---------------------------- |
 | `slo-management/error-budget`       | Track error budget burn rate |
-| `slo-management/violation-response` | Respond to SLO violations    |
+| `slo-management/slo-violation-response` | Respond to SLO violations |
 
 ## SLO Definitions
 
@@ -57,6 +80,12 @@ Define, monitor, and enforce service-level objectives (SLOs).
 | > 6x      | HIGH     | Alert + prepare rollback |
 | > 3x      | MEDIUM   | Alert + investigate      |
 | > 1x      | LOW      | Monitor                  |
+
+## Process
+
+1. Track burn rate and budget remaining with error-budget from "Sub-Skills".
+2. Grade the burn rate with "Burn Rate Thresholds" and respond with slo-violation-response.
+3. Report in the "Output Format".
 
 ## Output Format
 

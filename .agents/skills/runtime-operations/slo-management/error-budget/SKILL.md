@@ -1,11 +1,30 @@
 ---
 name: error-budget
-description: "Track how quickly the service is burning its error budget. Use when computing burn rate, detecting fast burn, or triggering alerts."
+description: "Compute error budget burn rate over 1h, 6h and 24h windows, detect fast and slow burn, and track the budget remaining"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- computing error budget burn rate for an SLO
+- detecting fast burn in the 1h or slow burn in the 6h window
+- tracking how much error budget remains
+when_not_to_use:
+- acting on a violation with rollback or escalation (use slo-violation-response)
+- writing Prometheus burn-rate alert rules (use slo-burn-rate-alert)
+inputs:
+  metrics:
+    type: string
+    description: error rate and latency metrics
+  slo_definitions:
+    type: list[string]
+    description: SLO definitions with target and window
+outputs:
+  error_budget:
+    type: json
+    description: error-budget.json with budget consumed and remaining, burn rates per window and fast_burn_detected
+escalation: Flag fast burn with its severity from "Detection Rules" in error-budget.json; the rollback or escalation decision belongs to slo-violation-response, which takes that file as input
 ---
 
 # Skill: Error Budget Tracking
@@ -65,6 +84,12 @@ burn_rate = (1 - actual_success_rate) / (1 - slo_target)
 
 - [ ] Burn rate > 1x → Budget consumed at 100%
 - [ ] Burn rate > 3x → Budget consumed at 300%
+
+## Process
+
+1. Compute burn rate with the "Burn Rate Calculation" formula for each window.
+2. Check it against "Detection Rules" for fast and slow burn.
+3. Report in the "Output Format".
 
 ## Output Format
 
