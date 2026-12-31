@@ -72,13 +72,6 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: User
 metadata:
-  name: alanruff
-spec:
-  memberOf: [approvers]
----
-apiVersion: backstage.io/v1alpha1
-kind: User
-metadata:
   name: auker315
 spec:
   memberOf: [developers]
