@@ -1,11 +1,26 @@
 ---
 name: node-failure-chaos
-description: "Simulate node failures to validate cluster resilience. Use when draining nodes, deleting nodes, or validating workload rescheduling."
+description: "Drain, cordon or delete cluster nodes to check that workloads reschedule with no data loss and availability is kept"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- draining, cordoning or deleting nodes
+- validating workload rescheduling and PVC migration after a node failure
+when_not_to_use:
+- killing single pods (use pod-failure-chaos)
+- a full cluster chaos run (use cluster-chaos)
+inputs:
+  nodes:
+    type: list[string]
+    description: cluster nodes to fail, as in "Chaos Mesh Config"
+outputs:
+  report:
+    type: json
+    description: node-failure.json with the node, method, pods evicted and rescheduled, and availability
+escalation: If workloads do not reschedule, availability drops, data is lost or a PVC fails to migrate, record it in the report and do not report the run as a success
 ---
 
 # Skill: Node Failure Chaos
@@ -62,6 +77,12 @@ spec:
 - [ ] Service availability maintained
 - [ ] No data loss
 - [ ] PVC migration successful
+
+## Process
+
+1. Pick a method from "Node Failure Methods", or apply the "Chaos Mesh Config".
+2. Watch workloads reschedule and tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 
