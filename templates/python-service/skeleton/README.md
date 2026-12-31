@@ -22,9 +22,9 @@ uvicorn app.main:app --reload --port ${{ values.port }}
 # Run tests
 pytest tests/ -v
 
-# Lint
-black app/ tests/
-flake8 app/ tests/
+# Lint (the same checks the pipeline runs)
+ruff check app/ tests/
+ruff format --check app/ tests/
 ```
 
 ### API Documentation
