@@ -1,0 +1,39 @@
+# Copyright (c) 2025  Philip Ruff
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+# OR OTHER DEALINGS IN THE SOFTWARE.
+
+# The k3s-lan bootstrap (#3463): platform/bootstrap plus this cluster's own Backstage addresses, which the
+# platform-applications ApplicationSet turns into Helm parameters. scripts/lib/argocd.sh applies this directory
+# when the current context is k3s-lan. The Dex address follows configs.cm.url in
+# infra/terraform/argocd/values-lan.yaml; if the LAN ingress IP changes, change both.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../bootstrap
+patches:
+  - target:
+      kind: ApplicationSet
+      name: platform-applications
+    patch: |
+      - op: add
+        path: /spec/generators/0/matrix/generators/0/list/elements/0/backstageHost
+        value: backstage.192.168.1.15.nip.io
+      - op: add
+        path: /spec/generators/0/matrix/generators/0/list/elements/0/backstageDexMetadataUrl
+        value: http://argocd.192.168.1.15.nip.io/api/dex/.well-known/openid-configuration

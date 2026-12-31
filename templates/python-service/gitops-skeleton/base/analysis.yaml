@@ -18,7 +18,8 @@
 # OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 # OR OTHER DEALINGS IN THE SOFTWARE.
 
-# The canary's error-rate check and its smoke test, as in uFawkes/python-fawkes-path-gitops.
+# The canary's error-rate check and its smoke test, as in uFawkes/python-fawkes-path-gitops. The error rate counts the
+# canary's own pods only (#3936): the service label also covers the stable pods, whose traffic would dilute it.
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
@@ -31,6 +32,7 @@ spec:
   args:
     - name: service-name
     - name: namespace
+    - name: canary-hash
     - name: error-rate-threshold
       value: "0.05"
     - name: prometheus-endpoint
@@ -49,11 +51,13 @@ spec:
           address: "{{args.prometheus-endpoint}}"
           query: |
             (sum(rate(http_requests_total{
-              namespace="{{args.namespace}}", service="{{args.service-name}}", status=~"5.."
+              namespace="{{args.namespace}}", service="{{args.service-name}}", status=~"5..",
+              pod=~"{{args.service-name}}-{{args.canary-hash}}-.+"
             }[2m])) or vector(0))
             /
             sum(rate(http_requests_total{
-              namespace="{{args.namespace}}", service="{{args.service-name}}"
+              namespace="{{args.namespace}}", service="{{args.service-name}}",
+              pod=~"{{args.service-name}}-{{args.canary-hash}}-.+"
             }[2m]))
 ---
 # A failed smoke test aborts the rollout.

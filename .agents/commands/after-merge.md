@@ -1,5 +1,5 @@
 ---
-description: "After a PR merges: confirm it, update main, run preflight, report the verdict"
+description: "After a PR merges: confirm it, update main, check CI and preflight, report the verdict"
 argument-hint: "<pr number>"
 ---
 Follow up on the merge of PR `$ARGUMENTS`. Read-only against clusters; the only write is a
@@ -12,5 +12,7 @@ fast-forward of your local `main`.
    or force anything.
 3. Run `make preflight FOR=test CLUSTER=all`. Quote the verdict line and every FAIL line with its
    fix; don't run a fix. Fixes that change a cluster wait for the user's go-ahead.
-4. Report: PR title and merge commit, the preflight verdict, and what changed since the last run
-   if you know it.
+4. Check CI on the merge commit: `gh run list --commit <merge commit sha> --json name,status,conclusion`.
+   Name every run that failed or is still running; don't wait or rerun it.
+5. Report: PR title and merge commit, the CI result, the preflight verdict, and what changed since
+   the last run if you know it.

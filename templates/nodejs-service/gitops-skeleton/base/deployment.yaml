@@ -47,6 +47,10 @@ spec:
           # Each overlay replaces this with its namespace.
           - name: namespace
             value: default
+          # The canary's pods are named <rollout>-<this hash>-<suffix>, so the analysis reads them alone (#3936).
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
       canaryService: ${{ values.name }}-canary
       steps:
         - setWeight: 50

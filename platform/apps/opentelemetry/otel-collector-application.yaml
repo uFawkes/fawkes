@@ -252,17 +252,21 @@ spec:
                   # Scrape applications with prometheus.io annotations
                   - job_name: 'kubernetes-pods'
                     kubernetes_sd_configs:
+                      # This is a DaemonSet: each agent scrapes only its own node's pods (#3899)
                       - role: pod
+                        selectors:
+                          - role: pod
+                            field: spec.nodeName=${env:K8S_NODE_NAME}
                     relabel_configs:
                       # Only scrape pods with prometheus.io/scrape=true
                       - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
                         action: keep
                         regex: true
-                      # Every annotated pod in staging and prod has a ServiceMonitor, so
+                      # Every annotated pod in these namespaces has a ServiceMonitor, so
                       # Prometheus already scrapes it; a copy from here doubles its series (#3899)
                       - source_labels: [__meta_kubernetes_namespace]
                         action: drop
-                        regex: staging|prod
+                        regex: staging|prod|fawkes
                       # Use custom port if specified
                       - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
                         action: replace

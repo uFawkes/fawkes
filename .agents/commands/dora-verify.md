@@ -83,7 +83,7 @@ if [[ "$PROMTOOL" == "true" ]]; then
         -w "/w/tests/prometheus" \
         --entrypoint promtool \
         prom/prometheus@sha256:a75c5a35bc21d7afe69551eefa3cb1e1fb1775fe759408007a66b54ec3de1f29 \
-        test rules dora_rules_test.yml dora_alerts_test.yml
+        test rules dora_rules_test.yml dora_cfr_incidents_test.yml
 fi
 
 if [[ "$DASHBOARD" == "true" ]]; then

@@ -1,11 +1,27 @@
 ---
 name: gitops-repo-failure-simulation
-description: "Validate OBS behavior when GitOps repo is unavailable or locked. Use when simulating repo lock, unreachable repo, or validating retry and backoff logic."
+description: "Validate OBS retry and backoff when the GitOps repo is locked, unreachable, out of disk or rejecting expired auth"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- simulating a locked or unreachable GitOps repo
+- validating OBS retry and backoff logic against the GitOps repo
+when_not_to_use:
+- registry outages (use registry-failure-simulation)
+- the full set of failure scenarios (use failure-modes)
+- changing the repo outside OBS to test drift (use repo-drift-injection)
+inputs:
+  gitops_repo:
+    type: string
+    description: the GitOps repo to make unavailable
+outputs:
+  report:
+    type: json
+    description: gitops-repo-failure.json with retry, backoff and graceful-fail results per mode
+escalation: If OBS leaves a partial commit, a corrupted repo or inconsistent state after recovery, record it in the report and do not report the run as a success
 ---
 
 # Skill: GitOps Repo Failure Simulation
@@ -47,6 +63,12 @@ Validate OBS behavior when GitOps repo is unavailable or locked.
 - [ ] No corrupted repo
 - [ ] Alerts triggered
 - [ ] State consistent after recovery
+
+## Process
+
+1. Apply each mode in "Failure Modes" for its duration.
+2. Check OBS against the expected behavior and tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 

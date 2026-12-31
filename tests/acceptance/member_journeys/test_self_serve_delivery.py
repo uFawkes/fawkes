@@ -45,15 +45,17 @@ _run: dict = {}
 def _commit() -> str:
     """The one commit this run pushes, shared by the scenarios that follow it."""
     if "sha" not in _run:
-        token = os.environ.get("JOURNEY_GITHUB_TOKEN")
+        token = os.environ.get("JOURNEY_GITHUB_TOKEN")  # pragma: allowlist secret
         if not token:
             pytest.skip("JOURNEY_GITHUB_TOKEN is not set")
         _run["sha"] = journey_delivery.push_marker(f"{OWNER}/{SERVICE}", token)
     return _run["sha"]
 
 
-def _passes(plane: str) -> bool:
-    return journey_delivery.run_plane(plane, SERVICE, _commit()).returncode == 0
+def _wait_for(plane: str, failure: str) -> None:
+    """Fail with the plane's own output, so a red night says why."""
+    ok, output = journey_delivery.wait_for_plane(plane, SERVICE, _commit(), TIMEOUT, INTERVAL)
+    assert ok, f"{failure}\n{output}"
 
 
 @when('I create a service from the "python-service" template in Backstage')
@@ -79,18 +81,19 @@ def push() -> None:
 @given("the PipelineRun for my commit succeeded")
 def pipeline_succeeded() -> None:
     if not _run.get("pipeline"):
-        assert journey_delivery.wait_for(lambda: _passes("pipeline"), TIMEOUT, INTERVAL), "no successful PipelineRun"
+        _wait_for("pipeline", "no successful PipelineRun")
         _run["pipeline"] = True
 
 
 @then("the image for that commit is signed and has an SBOM attached")
 def signed() -> None:
-    assert _passes("security"), "the image for the commit is not signed or has no SBOM"
+    # It reads the live image, and staging can still be rolling out when the pipeline has just finished.
+    _wait_for("security", "the image for the commit is not signed or has no SBOM")
 
 
 @then("Argo CD syncs my service in staging to that commit")
 def synced() -> None:
-    assert journey_delivery.wait_for(lambda: _passes("gitops"), TIMEOUT, INTERVAL), "staging never ran the commit"
+    _wait_for("gitops", "staging never ran the commit")
 
 
 @then("my service answers on its health endpoint in staging")
@@ -108,7 +111,7 @@ def runs_in_staging() -> None:
 @when("I open a pull request that promotes it to production")
 def promotion_opened() -> None:
     """The pipeline opens it for the member once staging runs the commit; the journey waits for it."""
-    token = os.environ.get("JOURNEY_GITHUB_TOKEN")
+    token = os.environ.get("JOURNEY_GITHUB_TOKEN")  # pragma: allowlist secret
     found: dict = {}
 
     def opened() -> bool:
@@ -121,12 +124,17 @@ def promotion_opened() -> None:
 
 @then("it cannot merge until an approver reviews it")
 def needs_approver() -> None:
-    token = os.environ.get("JOURNEY_GITHUB_TOKEN")
+    token = os.environ.get("JOURNEY_GITHUB_TOKEN")  # pragma: allowlist secret
     number = _run["promotion"]
     # GitHub reports "unknown" for a moment after a PR opens, so give it a few tries before judging.
     journey_delivery.wait_for(lambda: journey_delivery.approver_required(GITOPS, number, token)[0], 120, 15)
     ok, missing = journey_delivery.approver_required(GITOPS, number, token)
     assert ok, f"{GITOPS} PR #{number} could merge without an approver: {missing}"
+
+
+@given("my promotion pull request is waiting for an approver")
+def promotion_waiting() -> None:
+    assert _run.get("promotion"), "no promotion pull request was opened by the scenario before this one"
 
 
 @then("after an approver merges it, production runs my commit")

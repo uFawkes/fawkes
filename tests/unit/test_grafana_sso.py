@@ -56,7 +56,7 @@ def test_a_user_with_no_groups_does_not_break_the_role_rule() -> None:
 
 
 def test_accounts_are_not_linked_by_email() -> None:
-    """On only for the move from GitHub to Dex (#3418): with it, a matching email address takes over an account."""
+    """With it, a matching email address takes over an account. On only while old GitHub accounts moved (#3418)."""
     assert not grafana()["grafana.ini"]["auth"].get("oauth_allow_insecure_email_lookup")
 
 
@@ -67,7 +67,10 @@ def test_client_secret_comes_from_the_openbao_key_dex_reads() -> None:
     secret = next(d for d in docs if d["metadata"]["name"] == "grafana-dex-oauth")
     assert secret["metadata"]["namespace"] == "monitoring"
     assert secret["spec"]["data"] == [
-        {"secretKey": "clientSecret", "remoteRef": {"key": "argocd/argocd-grafana-dex", "property": "clientSecret"}}
+        {
+            "secretKey": "clientSecret",  # pragma: allowlist secret
+            "remoteRef": {"key": "argocd/argocd-grafana-dex", "property": "clientSecret"},
+        }
     ]
     assert not any("secret" in k for k in oauth()), "secrets never go in the values"
 

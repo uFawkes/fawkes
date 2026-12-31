@@ -223,11 +223,11 @@ deploy_argocd() {
       echo "🔐 Setting ArgoCD admin password to a local default for developers..."
       local svc_ports svc_scheme svc_target_port
       svc_ports=$(kubectl -n "${ARGO_NS}" get svc argocd-server -o jsonpath='{.spec.ports[*].port}' 2> /dev/null || echo "")
-      if echo "${svc_ports}" | grep -qw 80; then
+      if grep -qw 80 <<< "${svc_ports}"; then
         svc_target_port=80
         svc_scheme="http"
         local argocd_login_flag="--plaintext"
-      elif echo "${svc_ports}" | grep -qw 443; then
+      elif grep -qw 443 <<< "${svc_ports}"; then
         svc_target_port=443
         svc_scheme="https"
         local argocd_login_flag="--insecure"
@@ -292,10 +292,10 @@ deploy_argocd() {
   fi
   local svc_ports_summary svc_scheme_summary svc_target_port_summary
   svc_ports_summary=$(kubectl -n "${ARGO_NS}" get svc argocd-server -o jsonpath='{.spec.ports[*].port}' 2> /dev/null || echo "")
-  if echo "${svc_ports_summary}" | grep -qw 80; then
+  if grep -qw 80 <<< "${svc_ports_summary}"; then
     svc_target_port_summary=80
     svc_scheme_summary="http"
-  elif echo "${svc_ports_summary}" | grep -qw 443; then
+  elif grep -qw 443 <<< "${svc_ports_summary}"; then
     svc_target_port_summary=443
     svc_scheme_summary="https"
   else
@@ -337,7 +337,7 @@ wait_for_argocd_endpoints() {
   local ENDPOINTS_TIMEOUT=120
   local end=$((SECONDS + ENDPOINTS_TIMEOUT))
   while [[ ${SECONDS} -lt ${end} ]]; do
-    if kubectl get endpoints argocd-server -n "${ARGO_NS}" -o jsonpath='{.subsets}' | grep -q .; then
+    if grep -q . < <(kubectl get endpoints argocd-server -n "${ARGO_NS}" -o jsonpath='{.subsets}'); then
       echo "✅ argocd-server has endpoints"
       return 0
     fi
@@ -347,8 +347,21 @@ wait_for_argocd_endpoints() {
   error_exit "argocd-server service has no endpoints after ${ENDPOINTS_TIMEOUT}s"
 }
 
+# A cluster with its own addresses has an overlay under platform/bootstrap-overlays/ (#3463). It cannot sit
+# inside platform/bootstrap: kustomize rejects an overlay nested in its own base as a cycle.
+argocd_bootstrap_dir_for_context() {
+  case "$1" in
+    k3s-lan) echo "${ROOT_DIR}/platform/bootstrap-overlays/k3s-lan" ;;
+    *) echo "${ROOT_DIR}/platform/bootstrap" ;;
+  esac
+}
+
 seed_applications() {
-  echo "🌐 Applying bootstrap kustomization from platform/bootstrap..."
-  kubectl apply -k "${ROOT_DIR}/platform/bootstrap"
+  local context dir
+  # Unknown cluster: applying the default would put another cluster's addresses on it.
+  context="$(kubectl config current-context)" || error_exit "Cannot read the current cluster; nothing was applied"
+  dir="$(argocd_bootstrap_dir_for_context "$context")"
+  echo "🌐 Applying bootstrap kustomization from ${dir}..."
+  kubectl apply -k "${dir}"
   echo "✅ Bootstrap applied — ArgoCD will pick up Applications and sync."
 }

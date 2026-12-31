@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import subprocess
 import sys
 import threading
 from datetime import UTC, datetime
@@ -104,3 +105,41 @@ def test_wait_for_gives_up_at_the_timeout() -> None:
     naps: list[float] = []
     assert not journey_delivery.wait_for(lambda: False, timeout=0, interval=60, sleep=naps.append)
     assert naps == []
+
+
+def _plane(monkeypatch: pytest.MonkeyPatch, *codes: int) -> list[tuple[str, str, str]]:
+    """run_plane answers with these exit codes in turn; returns the calls it got."""
+    answers = iter(codes)
+    calls: list[tuple[str, str, str]] = []
+
+    def run(plane: str, service: str, sha: str) -> subprocess.CompletedProcess[str]:
+        calls.append((plane, service, sha))
+        code = next(answers)
+        return subprocess.CompletedProcess([], code, stdout=f"stdout {code}\n", stderr="stderr\n")
+
+    monkeypatch.setattr(journey_delivery, "run_plane", run)
+    return calls
+
+
+def test_a_plane_that_is_not_ready_yet_is_checked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _plane(monkeypatch, 1, 0)
+    ok, _ = journey_delivery.wait_for_plane("security", "svc", "abc", timeout=600, interval=60, sleep=lambda _: None)
+    assert ok
+    assert calls == [("security", "svc", "abc")] * 2
+
+
+def test_a_plane_that_never_passes_reports_what_its_last_check_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    _plane(monkeypatch, 1)
+    ok, output = journey_delivery.wait_for_plane("security", "svc", "abc", timeout=0, interval=60)
+    assert not ok
+    assert "stdout 1" in output and "stderr" in output
+
+
+def test_the_merge_a_person_does_is_not_in_the_scenario_that_checks_the_promotion_pr() -> None:
+    """It always skips, and a skip in that scenario reports the checked promotion PR as SKIPPED too (#3416)."""
+    feature = (MODULE.parent / "self_serve_delivery.feature").read_text()
+    scenarios = feature.split("Scenario: ")
+    promotion = next(s for s in scenarios if s.startswith("Promotion to production"))
+    assert "approver reviews it" in promotion
+    assert "after an approver merges it" not in promotion
+    assert "after an approver merges it" in feature

@@ -110,8 +110,8 @@ def test_every_step_of_a_bound_feature_has_a_definition(feature: Path) -> None:
 
 def test_scenario_count_is_recorded() -> None:
     """Changes here are deliberate: update the count with the scenarios (43 through 1.0 on 2026-12-20)."""
-    assert sum(_runnable_scenarios(f) for f in FEATURES) == 43
-    assert sum(len(SCENARIO.findall(f.read_text())) for f in FEATURES) == 27
+    assert sum(_runnable_scenarios(f) for f in FEATURES) == 44
+    assert sum(len(SCENARIO.findall(f.read_text())) for f in FEATURES) == 28
 
 
 README = JOURNEYS / "README.md"

@@ -7,7 +7,7 @@ import yaml
 APP = Path(__file__).resolve().parents[2] / "platform/apps/prometheus/prometheus-application.yaml"
 
 
-def test_prometheus_has_4gi_of_burst_and_the_same_requests() -> None:
+def test_prometheus_memory_request_covers_normal_use_and_limit_bounds_it() -> None:
     apps = [d for d in yaml.safe_load_all(APP.read_text()) if d and d["kind"] == "Application"]
     source = next(a for a in apps if a["metadata"]["name"] == "prometheus-stack")["spec"]
     source = source.get("source") or next(s for s in source["sources"] if "helm" in s)
@@ -15,4 +15,4 @@ def test_prometheus_has_4gi_of_burst_and_the_same_requests() -> None:
     values = helm.get("valuesObject") or yaml.safe_load(helm["values"])
     resources = values["prometheus"]["prometheusSpec"]["resources"]
     assert resources["limits"]["memory"] == "4Gi"
-    assert resources["requests"] == {"cpu": "250m", "memory": "512Mi"}
+    assert resources["requests"] == {"cpu": "250m", "memory": "2Gi"}

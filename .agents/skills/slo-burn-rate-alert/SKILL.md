@@ -87,12 +87,6 @@ errorBudgetPolicy:
 
 ### Burn Rate Math
 
-| Window | Target | Budget | 1% Budget | 2% Budget | 5% Budget | 10% Budget |
-|--------|--------|--------|-----------|-----------|-----------|------------|
-| 1h     | 99.9%  | 36s    | 0.36s     | 0.72s     | 1.8s      | 3.6s       |
-| 6h     | 99.9%  | 216s   | 2.16s     | 4.32s     | 10.8s     | 21.6s      |
-| 3d     | 99.9%  | 2592s  | 25.9s     | 51.8s     | 129.6s    | 259.2s     |
-
 Burn Rate = Error Rate / (1 - Target)
 - 2% budget in 1h → 14.4x normal burn rate
 - 10% budget in 6h → 6x normal burn rate

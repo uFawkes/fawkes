@@ -46,7 +46,7 @@ resources:
   limits: { cpu: 500m, memory: 512Mi }
 ```
 
-Namespaces: `argocd`, `fawkes-platform`, `fawkes-observability`, `fawkes-cicd`, `fawkes-security`, `fawkes-apps`
+Namespaces in use include `fawkes`, `tekton-pipelines`, `argocd`, `monitoring`, `openbao`, `external-secrets` and `logging`; check the neighbouring manifests.
 
 Validate:
 

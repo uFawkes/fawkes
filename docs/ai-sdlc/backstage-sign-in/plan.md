@@ -33,9 +33,9 @@ for every task (`AGENTS.md` §2).
 | 5c | Checks after task 5 (#3463): `scripts/validate-at-beta-04-sso.sh` checks the oidc provider (Dex `metadataUrl`), `/api/auth/oidc/start?env=production` (302) and `/api/auth/oidc/handler/frame` (200), not `/api/auth/github`; it and `scripts/validate-plane-portal.sh` check `backstage-dex-oauth`/`clientSecret` and `backstage-session`/`AUTH_SESSION_SECRET` with a template that prints only `set`, never a value. Tests failed first: 5 of 7 (`tests/unit/test_validate_at_beta_04_sso.py`), 4 of 4 (`tests/bats/unit/test_validate_plane_portal_oauth.bats`); both pass now. No Application manifest changes | S | Claude Code (Duet) | 5 |
 | 6 | Live walk-through (AC1 to AC5), on each button: allowed developer in, outsider refused, same Backstage user both ways. Then anonymous 401, and a non-maintainer scaffolds one service. Evidence on #3463, #2629 and #3229 | S | Claude Code Sonnet with owner and a non-maintainer | 3b, 5 |
 | 7 | LAN check before building: run the signed image locally against the LAN Dex to show it accepts an `http` issuer and that a Dex login yields a `preferred_username` (GitHub, and the test users). If `http` is refused, stop and return to the owner: TLS for LAN Argo CD becomes its own change | S | Claude Code | plan merged |
-| 8 | Per-cluster values: a `k3s-lan` overlay of `platform/bootstrap` and a template change in `platform-applicationset.yaml` that passes Backstage's `ingress.host`, `app.baseUrl`, `backend.baseUrl`, `cors.origin` and Dex `metadataUrl` as Helm parameters; `scripts/lib/argocd.sh` applies the overlay on that context. Failing render tests first, including AKS unchanged. **Edits an ApplicationSet: owner approval** | M | Claude Code Sonnet | 7 |
+| 8 | Per-cluster values: a `k3s-lan` overlay, `platform/bootstrap-overlays/k3s-lan` (kustomize rejects one nested in its base), and a `templatePatch` in `platform-applicationset.yaml` that passes Backstage's `ingress.host`, `app.baseUrl`, `backend.baseUrl`, `cors.origin` and Dex `metadataUrl` as Helm parameters; `scripts/lib/argocd.sh` applies the overlay on that context. Failing render tests first, including AKS unchanged. **Edits an ApplicationSet: owner approval** | M | Claude Code Sonnet | 7 |
 | 9 | Owner creates a GitHub OAuth app (callback `http://argocd.192.168.1.15.nip.io/api/dex/callback`) and stores it with `scripts/put-secret.sh` as `argocd/argocd-github-oauth` on `k3s-lan` only | S | owner | plan merged |
-| 10 | `infra/terraform/argocd/values-lan.yaml`: the GitHub connector (teams `developers`, `approvers`) and the `backstage` static client, no `offline_access`; test users kept. Update `tests/smoke/lan_scope.py` and the preflight list so that secret is no longer optional. Failing tests first. **`infra/`: second human reviewer**; apply only after 9 is synced | M | Claude Code (security) | 8, 9 |
+| 10 | `infra/terraform/argocd/values-lan.yaml`: the GitHub connector (teams `developers`, `approvers`) and the `backstage` static client, no `offline_access`; test users kept, each with `preferredUsername` equal to `username` (task 7: without it Backstage refuses them). Update `tests/smoke/lan_scope.py` and the preflight list so that secret is no longer optional. Failing tests first. **`infra/`: second human reviewer**; apply only after 9 is synced | M | Claude Code (security) | 8, 9 |
 | 11 | Walk-through on `k3s-lan` (AC8, AC9), browser trusting the LAN CA. Evidence on #3463 | S | Claude Code with owner | 10 |
 
 Order of risk: task 5 changes what runs in front of a public URL. Merge it only after tasks 2b and 4 are live and
@@ -68,6 +68,9 @@ Task 5 (2026-12-26): `tests/unit/test_backstage_sign_in.py` red first (3 failed)
 locally with the rendered config and PostgreSQL over TLS: ready, anonymous catalog 401, sign-in redirects to the real Dex with
 client `backstage`, the three templates load. With Dex unreachable it still becomes ready; only sign-in fails (500).
 
+Task 7 (30 Dec 2026): the signed image accepts the LAN's `http` issuer; a Dex password user without `preferredUsername` is
+refused ([evidence](https://github.com/uFawkes/fawkes/issues/3463#issuecomment-8218192867)).
+
 On `fawkes-dev-aks` after task 5 syncs (evidence on #3463, #2629, #3229):
 
 ```bash
@@ -83,7 +86,7 @@ PipelineRun of the scaffolded service (AC5). A merged PR is not evidence.
 ```bash
 uv run pytest tests/unit/test_backstage_lan_overlay.py tests/unit/test_dex_lan_sign_in.py -q   # new, red first
 kubectl kustomize platform/bootstrap > aks.yaml   # AKS: no Backstage parameters
-kubectl kustomize platform/bootstrap/overlays/k3s-lan | grep -A12 'backstage'
+kubectl kustomize platform/bootstrap-overlays/k3s-lan | grep -B2 -A2 'backstageHost'
 ```
 
 Then on the cluster: `/api/auth/oidc/start?env=production` on `backstage.192.168.1.15.nip.io` redirects to the LAN Dex, the

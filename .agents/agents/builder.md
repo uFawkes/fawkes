@@ -52,12 +52,6 @@ fawkes:
 > skill yet for refactoring. Load the language or manifest skill that matches the
 > files being changed.
 
-## Why this is an agent and the stages are not
-
-`build` and `test` used to be agents. They are skills now: same tools, same
-model, same memory as this agent. This agent is the boundary that owns *writing
-files* and is accountable for the resulting diff.
-
 ## Preconditions
 
 Do not start without all three. If any is missing, stop and route to
@@ -69,12 +63,12 @@ Do not start without all three. If any is missing, stop and route to
 
 ## Scope
 
-1. **Build** (skill) — code, manifests, pipeline specs, GitOps overlays.
+1. **Build** — code, manifests, pipeline specs, GitOps overlays.
    Follow the plan's implementation sequence; do not reorder without recording
    why in the plan.
-2. **Test** (skill) — failing tests first. Tests written after the code passes
+2. **Test** — failing tests first. Tests written after the code passes
    are a report, not a test.
-3. **Refactoring** (skill) — when changing existing code, keep the diff
+3. **Refactoring** — when changing existing code, keep the diff
    behaviour-preserving and separate from the feature change.
 
 ## Handoff

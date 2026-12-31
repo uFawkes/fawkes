@@ -40,12 +40,14 @@ def prod_syncs(application: dict, image: str, read_file: ReadFile) -> list[ProdS
     history = application.get("status", {}).get("history")
     if not history:
         raise ValueError("the production Application has no sync history")
-    # Argo CD numbers the syncs from 0 and drops the oldest, so a first id above 0 means some are gone.
+    # The oldest sync only sets a starting point. If its id is above 0, Argo CD dropped older syncs that may have
+    # shipped its changes. If it is 0, it is the first-ever production sync, which carried months of history: the
+    # owner chose to time nothing from it (#3671, 29 Dec 2026).
     return [
         ProdSync(
             image_tag=_image_tag(entry["revision"], image, read_file),
             synced_at=datetime.fromisoformat(entry["deployedAt"]),
-            baseline=position == 0 and entry.get("id", 0) > 0,
+            baseline=position == 0,
         )
         for position, entry in enumerate(history)
     ]

@@ -28,4 +28,7 @@ Feature: A member delivers a new service without a maintainer (AC-BETA-01)
     Given my service runs my commit in staging
     When I open a pull request that promotes it to production
     Then it cannot merge until an approver reviews it
-    And after an approver merges it, production runs my commit
+
+  Scenario: Production runs the commit once an approver merges
+    Given my promotion pull request is waiting for an approver
+    Then after an approver merges it, production runs my commit

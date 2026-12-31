@@ -1,11 +1,34 @@
 ---
 name: gitops-drift-chaos
-description: "Introduce drift into the cluster or GitOps repo to validate detection and correction. Use when modifying cluster resources outside GitOps, modifying manifests without OBS, or validating reconciliation behavior."
+description: "Inject drift into the cluster or GitOps repo, outside GitOps and OBS, to validate drift detection and reconciliation"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- modifying cluster resources outside GitOps to test drift detection
+- modifying GitOps manifests without OBS
+- validating reconciliation behavior after drift
+when_not_to_use:
+- only drift in the GitOps repo (use repo-drift-injection)
+- only drift in the cluster (use cluster-drift-injection)
+- detecting real drift in a running platform (use drift-detection)
+inputs:
+  gitops_repo:
+    type: string
+    description: the GitOps repo to drift
+  cluster:
+    type: string
+    description: the cluster to drift
+outputs:
+  report:
+    type: json
+    description: drift-chaos.json with detection and correction times
+  diff:
+    type: text
+    description: drift-diff.txt
+escalation: If drift is not detected within 60s, not corrected within 300s, or needs manual intervention, record it in the report and do not report the run as a success
 ---
 
 # Skill: GitOps Drift Chaos
@@ -39,7 +62,7 @@ Introduce drift into the cluster or GitOps repo to validate detection and correc
 | Skill                              | Purpose                       |
 | ---------------------------------- | ----------------------------- |
 | `gitops-drift-chaos/cluster-drift` | Modify cluster state directly |
-| `gitops-drift-chaos/repo-drift`    | Modify GitOps repo directly   |
+| `gitops-drift-chaos/repo-drift-injection` | Modify GitOps repo directly |
 
 ## Drift Types
 
@@ -57,6 +80,12 @@ Introduce drift into the cluster or GitOps repo to validate detection and correc
 - [ ] Drift corrected within 300s
 - [ ] No manual intervention required
 - [ ] State consistent after correction
+
+## Process
+
+1. Inject the drifts in "Drift Types" with the sub-skills in "Sub-Skills".
+2. Time detection and correction, then tick "Validation Rules".
+3. Report in the "Output Format", with the diff in drift-diff.txt.
 
 ## Output Format
 

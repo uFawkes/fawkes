@@ -1,5 +1,8 @@
 """CI builds a cluster from a tagged release, verifies it and destroys it, only inside fawkes-verify-rg (#2353, AC-BETA-03)."""
 
+import os
+import re
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -221,3 +224,114 @@ def test_the_journey_tests_come_from_the_workflows_commit_with_pinned_tools() ->
     assert "inputs.mode != 'destroy-only'" in checkout["if"]
     installs = [w for w in step("Run the infra_from_releases journey")["run"].split() if "==" in w]
     assert {w.split("==")[0] for w in installs} >= {"pytest", "pytest-bdd"}
+
+
+# G8 (#3673), owner's answer on #1805: option (a). The workflow runs the secret bootstrap with generated values and
+# names the apps that need a person's tokens as expected-unhealthy (run 51131814108 had neither).
+ROOT = WORKFLOW.parents[2]
+NEEDS_HUMAN_TOKENS = {"backstage", "dora-metrics", "openbao-secrets"}
+
+
+def test_the_secret_bootstrap_runs_around_the_argo_cd_bootstrap() -> None:
+    names = [str(s.get("name", "")) for s in steps()]
+    unseal = step("Create OpenBao's unseal key")
+    store = step("Store the platform's secrets")
+    assert names.index("Install Argo CD from the release") < names.index(unseal["name"])
+    assert names.index(unseal["name"]) < names.index("Point Argo CD at the release"), "OpenBao needs it to start"
+    assert names.index("Point Argo CD at the release") < names.index(store["name"]), "Argo CD creates OpenBao"
+    assert names.index(store["name"]) < names.index("Verify every application is Synced and Healthy")
+    assert "scripts/bootstrap-secrets.sh" in unseal["run"]
+    assert "scripts/store-secrets.sh" in store["run"]
+    for found in (unseal, store):
+        assert "inputs.mode != 'destroy-only'" in found["if"]
+        assert found["timeout-minutes"] <= 25, "it must not eat the destroy's time"
+    assert "steps.secrets.outcome == 'failure'" in step("Explain the unhealthy applications")["if"]
+
+
+def test_only_the_apps_that_need_a_persons_token_are_expected_unhealthy() -> None:
+    assert set(load()["env"]["EXPECTED_UNHEALTHY_APPS"].split()) == NEEDS_HUMAN_TOKENS
+
+
+def test_the_expected_secrets_are_exactly_those_no_script_generates() -> None:
+    """A tolerated app must not hide a generated secret that failed, so ExternalSecrets are listed one by one."""
+    store = (ROOT / "scripts/store-secrets.sh").read_text()
+    generated = {f"{ns}/{name}" for ns, name in (ln.split()[1:3] for ln in store.splitlines() if ln[:6] == "store ")}
+    human = set()
+    for path in ("externalsecrets.yaml", "openbao-backup.yaml"):
+        for doc in yaml.safe_load_all((ROOT / "platform/apps/openbao-secrets" / path).read_text()):
+            if not doc or doc.get("kind") != "ExternalSecret":
+                continue
+            spec = doc["spec"]
+            keys = {d["extract"]["key"] for d in spec.get("dataFrom", [])}
+            keys |= {d["remoteRef"]["key"] for d in spec.get("data", [])}
+            if not keys <= generated:
+                human.add(f"{doc['metadata']['namespace']}/{doc['metadata']['name']}")
+    assert set(load()["env"]["EXPECTED_MISSING_SECRETS"].split()) == human
+
+
+def run_step(name_part: str, tmp_path: Path, kubectl: str, **env: str) -> subprocess.CompletedProcess[str]:
+    """Run a step's script as written, against a stand-in kubectl."""
+    stub = tmp_path / "bin" / "kubectl"
+    stub.parent.mkdir(exist_ok=True)
+    stub.write_text(f"#!/usr/bin/env bash\n{kubectl}\n")
+    stub.chmod(0o755)
+    env = {**load()["env"], "PATH": f"{stub.parent}:{os.environ['PATH']}", "RUNNER_TEMP": str(tmp_path), **env}
+    return subprocess.run(
+        ["bash", "-c", step(name_part)["run"]],
+        check=False,
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def verify(tmp_path: Path, apps: str, secrets: str) -> subprocess.CompletedProcess[str]:
+    kubectl = f"""case "$*" in
+  *jsonpath*externalsecret* | *externalsecret*jsonpath*) printf '%b' '{secrets}' ;;
+  *jsonpath*) printf '%b' '{apps}' ;;
+  *) printf '%b' '{apps}' ;;
+esac"""
+    return run_step("Verify every application", tmp_path, kubectl, RELEASE_TAG="v0.4.5", APPS_TIMEOUT_MINUTES="0")
+
+
+def test_verify_passes_when_only_the_expected_apps_and_secrets_are_not_ready(tmp_path: Path) -> None:
+    result = verify(
+        tmp_path,
+        "grafana Synced Healthy\\nbackstage Synced Degraded\\n",
+        "fawkes/unleash-secret True\\nfawkes/dora-metrics-github-token False\\n",
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "backstage" in result.stdout.split("verified:")[1], "name what was tolerated"
+
+
+def test_verify_fails_on_any_other_unhealthy_app(tmp_path: Path) -> None:
+    result = verify(tmp_path, "grafana Synced Degraded\\n", "fawkes/unleash-secret True\\n")
+    assert result.returncode == 1
+    assert "grafana" in result.stdout.split("::error::")[1]
+
+
+def test_verify_fails_on_a_generated_secret_that_did_not_sync(tmp_path: Path) -> None:
+    result = verify(tmp_path, "backstage Synced Degraded\\n", "fawkes/db-backstage-credentials False\\n")
+    assert result.returncode == 1
+    assert "fawkes/db-backstage-credentials" in result.stdout
+
+
+def test_verify_fails_when_the_secrets_cannot_be_read(tmp_path: Path) -> None:
+    kubectl = """case "$*" in
+  *externalsecret*) exit 1 ;;
+  *) printf 'grafana Synced Healthy\\n' ;;
+esac"""
+    result = run_step("Verify every application", tmp_path, kubectl, RELEASE_TAG="v0.4.5", APPS_TIMEOUT_MINUTES="0")
+    assert result.returncode == 1
+
+
+def test_everything_the_bootstrap_reads_from_fawkes_is_pinned_to_the_tag(tmp_path: Path) -> None:
+    """The journey after the check refuses an app on HEAD, and fawkes-networking was one."""
+    result = run_step("Point Argo CD at the release", tmp_path, "exit 0", RELEASE_TAG="v0.4.5")
+    assert result.returncode == 0, result.stdout + result.stderr
+    applied = yaml.safe_load((tmp_path / "bootstrap/kustomization.yaml").read_text())["resources"]
+    for manifest in (tmp_path / "bootstrap" / name for name in applied):
+        unpinned = [ln for ln in manifest.read_text().splitlines() if re.match(r"[\s-]*\w*[rR]evision: HEAD", ln)]
+        assert not unpinned, f"{manifest.name}: {unpinned}"

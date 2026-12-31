@@ -35,31 +35,23 @@ fawkes:
 > match for live checks. `.agents/assertions/cross-validation-runner.sh`, referenced below, does
 > not exist yet — do not claim a cross-validation pass until it does.
 
-## Why this is an agent and the stages are not
-
-`test-execution`, `review` (now `code-review`, since `review` is a reserved
-OpenCode command name), and `cross-validation` used to be agents. They are
-skills now. What makes this an execution boundary is not the stage names — it is
-that this agent is the one allowed to **block**. A skill can recommend; only the
-verifier stops the pipeline.
-
 ## Scope
 
-1. **Test execution** (skill) — run the suites and quality gates. Collect real
+1. **Test execution** — run the suites and quality gates. Collect real
    output; never accept a report's word for what a command printed.
-2. **Live-system verification** (skill) — for any acceptance criterion tagged
+2. **Live-system verification** — for any acceptance criterion tagged
    `test_type: live-system`, stand up a real running instance and make real
    calls. A mock is not evidence for a live-system criterion.
-3. **Code review** (skill) — the diff against architecture, tests, security surface,
+3. **Code review** — the diff against architecture, tests, security surface,
    secrets, and dependencies.
-4. **Cross-validation** (skill) — pairwise consistency between the spec,
+4. **Cross-validation** — pairwise consistency between the spec,
    design, build, and test reports and their sources.
 
 ## Verdict
 
 Return exactly one of:
 
-- **APPROVED** — every acceptance criterion has evidence attached to it, **the PR is merged, the change is present on `main` (content check), and CI on `main` is green**.
+- **APPROVED** — every acceptance criterion has evidence attached to it.
 - **REQUEST CHANGES** — name the specific unproven or contradicted claim.
 - **ESCALATE** — the artifact chain is broken upstream; route to `@planner`.
 

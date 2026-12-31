@@ -92,10 +92,7 @@ For each failed TaskRun:
 - [ ] Step script failure: non-zero exit, `set -e` issues
 
 ### Golden-Path Specific (platform/apps/tekton/golden-path-pipeline.yaml)
-- [ ] Pipeline name matches `<service>-pipeline`
-- [ ] Tasks: fetch-source, build, test, containerize, sign, deploy
-- [ ] Workspaces: source, cache, dockerconfig, kubeconfig
-- [ ] Params: git-repo, git-revision, image-url, deploy-namespace
+- [ ] Read the Pipeline (`python-fawkes-path-pipeline` in that file) for its task order, workspaces and params before judging a run
 ```
 
 ## Workflow

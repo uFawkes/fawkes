@@ -100,3 +100,24 @@ def test_reads_argo_cd_through_kubectl(monkeypatch) -> None:
     monkeypatch.setattr(rc.subprocess, "run", fake_run)
     assert rc.kubectl_json("applicationsets") == appset("v0.6.2")
     assert calls == [["kubectl", "-n", "argocd", "get", "applicationsets", "-o", "json"]]
+
+
+def test_accepts_only_the_applications_the_run_names_as_expected_unhealthy() -> None:
+    """Verify Release Cluster has no person's tokens, and says which apps stay unhealthy without them (#3673)."""
+    apps = {
+        "items": [
+            app("backstage", CHART, "1.0.0", health="Degraded"),
+            app("grafana", CHART, "1.0.0", health="Degraded"),
+        ]
+    }
+    assert rc.not_running(apps, {"backstage"}) == ["grafana"]
+    with pytest.raises(AssertionError, match="grafana"):
+        rc.assert_running(apps, {"backstage"})
+    rc.assert_running({"items": apps["items"][:1]}, {"backstage"})
+
+
+def test_reads_the_expected_unhealthy_list_the_workflow_sets(monkeypatch) -> None:
+    monkeypatch.delenv("FAWKES_EXPECTED_UNHEALTHY", raising=False)
+    assert rc.expected_unhealthy() == set()
+    monkeypatch.setenv("FAWKES_EXPECTED_UNHEALTHY", "backstage dora-metrics")
+    assert rc.expected_unhealthy() == {"backstage", "dora-metrics"}

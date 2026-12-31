@@ -1,11 +1,26 @@
 ---
 name: repo-drift-injection
-description: "Modify GitOps repo outside OBS to test drift detection. Use when changing manifests, overlays, or image tags directly in the GitOps repo."
+description: "Change manifests, overlays or image tags directly in the GitOps repo, outside OBS, to test drift detection and correction"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- changing manifests, overlays or image tags directly in the GitOps repo
+- testing that the controller detects and corrects repo drift
+when_not_to_use:
+- changing cluster resources directly (use cluster-drift-injection)
+- a drift chaos run on both cluster and repo (use gitops-drift-chaos)
+inputs:
+  gitops_repo:
+    type: string
+    description: the GitOps repo to change, as in "Injection Commands"
+outputs:
+  report:
+    type: json
+    description: repo-drift.json with each drift and whether it was detected and corrected
+escalation: If the controller does not detect or correct a drift without manual intervention, record it in the report and do not report the run as a success
 ---
 
 # Skill: GitOps Repo Drift Injection
@@ -54,6 +69,12 @@ git add . && git commit -m "drift: inject env drift"
 - [ ] Drift detected by controller
 - [ ] Drift corrected automatically
 - [ ] No manual intervention required
+
+## Process
+
+1. Inject drift with the "Injection Commands".
+2. Watch the controller detect and correct it, then tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 

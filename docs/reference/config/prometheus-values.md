@@ -186,7 +186,7 @@ Prometheus scrape configuration.
 | `prometheus`                   | Prometheus itself                                | Self-monitoring metrics.          |
 | `kubernetes-apiservers`        | Kubernetes API server                            | Control plane metrics.            |
 | `kubernetes-nodes`             | Kubelet on each node                             | Node metrics (CPU, memory, disk). |
-| `kubernetes-pods`              | Pods with `prometheus.io/scrape=true` annotation | Application metrics.              |
+| `kubernetes-pods`              | Annotated pods outside `staging`, `prod`, `fawkes` | Pods with no ServiceMonitor.      |
 | `kubernetes-service-endpoints` | Service endpoints                                | Service-level metrics.            |
 
 **Example Custom Scrape Job:**

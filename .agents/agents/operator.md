@@ -33,14 +33,6 @@ fawkes:
 > under `.agents/commands/` yet, so run those checklists by hand from the Scope
 > section below.
 
-## Why this is an agent and the stages are not
-
-`release` and `measure` used to be agents. They are commands now because they
-run on a **cadence** — weekly and monthly — rather than being chosen by
-relevance. A skill is selected because the work is relevant; a command is
-invoked because it is time. This agent is the boundary because these actions
-have consequences outside the working tree.
-
 ## Scope
 
 1. **Commit and branch discipline** — conventional commits, feature branches,

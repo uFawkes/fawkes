@@ -39,9 +39,8 @@ Elite: on-demand (multiple times/day). High: daily to weekly.
 
 **Lead Time for Changes** — DORA definition: time from first commit to production deployment.
 Elite: < 1 hour. High: < 1 day.
-Note: this template tracks lead time as **issue → deploy** (time from issue creation to
-production merge), which is documented in `docs/METRICS.md` as "Lead time (issue → deploy)",
-target < 3 days. Use the template's definition when updating `docs/METRICS.md`.
+In this repo, `docs/METRICS.md` measures change lead time as how long the Tekton pipeline ran
+(`dora:lead_time_hours:p50_30d`), which leaves out review, waiting and production promotion.
 
 **Change Failure Rate** — % of deployments causing incidents requiring hotfix.
 Elite: 0–5%. High: 5–10%.
@@ -58,11 +57,10 @@ Monitor: change failure rate trend over 90 days of AI adoption.
 ## Implementation patterns
 
 - Calculate deployment frequency from git tags or CI deployment events, not commit frequency
-- Lead time (template definition): measure issue creation → production merge using GitHub
-  Projects/Issues; not reliably derivable from local git history alone
+- Lead time: say which definition a number uses (see above)
 - Rework rate: this template measures lines substantially changed or reverted within the
   period as a % of total lines authored, using `git log --numstat` (see
-  `scripts/weekly-metrics.sh`). Run `npm run metrics` to get the current value.
+  `scripts/weekly-metrics.sh`). Run that script for the current value.
 - FDRT: time from incident label on issue to `resolved` label, rolling average
 
 ## Process

@@ -32,8 +32,8 @@ Scaffold new services from the Fawkes golden-path template. Generates Backstage 
 
 ## MCP Tools Used
 
-- `kubernetes` (mcp-server-kubernetes): Apply manifests, create secrets
-- `argocd-mcp`: Create/sync Application
+- `kubernetes` (mcp-server-kubernetes): Read what Argo CD deployed
+- `argocd-mcp`: Read Application sync and health
 - `github` (if available): Create repo, branch protection
 - `backstage` (if available): Register component
 
@@ -46,7 +46,7 @@ Scaffold new services from the Fawkes golden-path template. Generates Backstage 
 5. Initialize git repo, commit
 6. Create GitHub repo (if gh CLI available)
 7. Push to GitHub, configure branch protection
-8. Apply ArgoCD Application (dev overlay)
+8. Open the `platform/apps/golden-paths/<name>/config.yaml` PR; Argo CD creates the dev Application once it merges
 9. Register in Backstage (catalog-info.yaml)
 10. Output next steps for developer
 

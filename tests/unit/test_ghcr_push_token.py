@@ -60,7 +60,10 @@ def test_every_service_caller_passes_the_named_secret() -> None:
     wrong = []
     for path in _callers():
         job = next(j for j in _load(path)["jobs"].values() if j.get("uses") == CALLER_USES)
-        if job.get("secrets") != {"ghcr-push-token": "${{ secrets." + SECRET + " }}"}:
+        if job.get("secrets") != {
+            "ghcr-push-token": "${{ secrets." + SECRET + " }}",
+            "gitops-app-private-key": "${{ secrets.GITOPS_APP_PRIVATE_KEY }}",
+        }:
             wrong.append(f"{path.name}: {job.get('secrets')!r}")
     assert not wrong, "\n".join(wrong)
 
@@ -71,3 +74,21 @@ def test_service_runs_when_its_pipeline_changes(service: str) -> None:
     wanted = {f".github/workflows/{service}-ci.yml", ".github/workflows/reusable-python-service-golden-path.yml"}
     for event in ("push", "pull_request"):
         assert wanted <= set(triggers[event]["paths"]), f"{service} {event}"
+
+
+def test_the_image_tag_pr_is_opened_as_the_gitops_app_once_it_is_set_up() -> None:
+    """GitHub starts no workflow for events made with GITHUB_TOKEN, so image-tag PRs never ran the required checks.
+
+    The GitOps GitHub App's token opens the PR when vars.GITOPS_APP_CLIENT_ID is set; until then GITHUB_TOKEN does,
+    as before (#3913).
+    """
+    workflow = _load(REUSABLE)
+    assert workflow[True]["workflow_call"]["secrets"]["gitops-app-private-key"]["required"] is False
+    steps = workflow["jobs"]["update-gitops"]["steps"]
+    token = next(s for s in steps if s.get("id") == "app-token")
+    opener = next(s for s in steps if "gh pr create" in s.get("run", ""))
+    assert token["uses"].startswith("actions/create-github-app-token@")
+    assert token["if"] == "vars.GITOPS_APP_CLIENT_ID != ''"
+    assert token["with"]["private-key"] == "${{ secrets.gitops-app-private-key }}"
+    assert steps.index(token) < steps.index(opener)
+    assert opener["env"]["GH_TOKEN"] == "${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}"

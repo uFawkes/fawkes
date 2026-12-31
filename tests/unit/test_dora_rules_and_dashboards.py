@@ -44,6 +44,7 @@ EXTERNAL_SERIES = {
     "fawkes_repo_deployment_frequency_per_day",  # services/dora-metrics/app/main.py
     "fawkes_repo_lead_time_hours",  # services/dora-metrics/app/main.py
     "nginx_ingress_controller_requests",  # ingress-nginx controller, for availability (#3031)
+    "fawkes_service_change_lead_time_hours",  # services/dora-metrics/app/service_lead_time.py
 }
 
 # The chart provisions these implicitly (kube-prometheus-stack sidecar); not verifiable from manifests.
@@ -392,6 +393,50 @@ def _rows(dash: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     return rows
 
 
+# #3671 batch 3: lead time panels read the commit-to-production series. Its own `service` label is the
+# scraped Service, so the measured service is `exported_service`. The OTel collector has also sent the series
+# without that label (30 Dec 2026), which drew a second line named "Value", so the queries require it.
+LEAD_TIME_SERIES = "fawkes_service_change_lead_time_hours"
+LEAD_TIME = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!=""}})'
+LEAD_TIME_BY_SERVICE = (
+    f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!="",exported_service=~"$app"}})'
+)
+
+
+@pytest.mark.parametrize(
+    ("title", "expr"),
+    [
+        ("Change Lead Time (hours)", LEAD_TIME),
+        ("Change Lead Time Trend (hours)", LEAD_TIME),
+        ("Change Lead Time Band (hours)", LEAD_TIME),
+        ("Change Lead Time by service (hours)", LEAD_TIME_BY_SERVICE),
+    ],
+)
+def test_lead_time_panels_show_commit_to_production(title: str, expr: str) -> None:
+    (panel,) = [p for p in _panels(_dora_dashboard()["panels"]) if p.get("title") == title]
+    (target,) = panel["targets"]
+    assert target["expr"] == expr
+    assert target["legendFormat"] == "{{exported_service}}"
+    for text in ("first commit", "production", "python-fawkes-path"):
+        assert text in panel["description"], text
+    assert panel["fieldConfig"]["defaults"]["noValue"] == "No change deployed in 30 days"
+
+
+def test_every_panel_titled_change_lead_time_reads_the_lead_time_series() -> None:
+    wrong = [
+        (panel, expr)
+        for _, _, panel, expr in dashboard_expressions(ROOT)
+        if "Change Lead Time" in panel and LEAD_TIME_SERIES not in expr
+    ]
+    assert not wrong, wrong
+
+
+def test_pipeline_run_time_keeps_its_own_row() -> None:
+    rows = _rows(_dora_dashboard())
+    panels = rows["Pipeline run time (not one of the five metrics)"]
+    assert {p["title"] for p in panels} == {"Pipeline Run Time (hours)", "Pipeline Run Time Trend (hours)"}
+
+
 def test_five_metrics_row_has_recovery_time_and_reliability_and_rework_is_not_dora() -> None:
     """#3033: the five DORA 2026 metrics in one row, rework rate on its own panel not labelled DORA."""
     ((_, dash),) = list(_dashboards(ROOT))
@@ -400,7 +445,7 @@ def test_five_metrics_row_has_recovery_time_and_reliability_and_rework_is_not_do
     exprs = {t["expr"] for p in rows[five] for t in p.get("targets", [])}
     for rule in (
         "dora:deployment_frequency:rate30d",
-        "dora:lead_time_hours:p50_30d",
+        LEAD_TIME,
         "dora:change_failure_rate:ratio30d",
         "dora:fdrt_hours:avg30d",
         "dora:availability:ratio30d_by_service",

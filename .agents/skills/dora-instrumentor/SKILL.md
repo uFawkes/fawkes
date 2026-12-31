@@ -22,14 +22,11 @@ escalation: 'If a job cannot emit a finish timestamp with if: always(), report i
 
 # DORA Instrumentor — Fawkes
 
-## What DORA metrics we track
+## Where DORA numbers come from
 
-| Metric                    | Source               | How                                      |
-| ------------------------- | -------------------- | ---------------------------------------- |
-| **Deployment Frequency**  | ArgoCD sync events   | `dora_deployments_total` counter         |
-| **Lead Time for Changes** | Git push → deploy    | `dora_lead_time_seconds` histogram       |
-| **Change Failure Rate**   | ArgoCD sync failures | `dora_deployment_failures_total` counter |
-| **Mean Time to Restore**  | Incident → resolve   | `dora_mttr_seconds` histogram            |
+PromQL recording rules in `platform/apps/prometheus/rules/dora.yml` compute them (ADR-038).
+`services/dora-metrics/` exposes repo-level `fawkes_repo_*` series from GitHub data. Read
+those two before naming a metric.
 
 ## Process
 
@@ -85,20 +82,6 @@ timestamp is captured when ArgoCD reports sync complete.
   run: |
     echo "lead-time-start=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 ```
-
-## DORA metrics exporter
-
-`services/dora-metrics/` queries:
-
-- ArgoCD API: `GET /api/v1/applications` for sync status
-- GitHub API: `GET /repos/{owner}/{repo}/actions/runs` for workflow runs
-
-Prometheus metrics exposed on port 8000:
-
-- `dora_deployments_total{service, environment, status}`
-- `dora_lead_time_seconds{service, environment}`
-- `dora_deployment_failures_total{service, environment, reason}`
-- `dora_mttr_seconds{service, environment}`
 
 ## Validate
 

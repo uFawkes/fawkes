@@ -27,7 +27,7 @@ escalation: If a prerequisite in "Prerequisites" is not met, stop and report whi
 
 # Skill: Pipeline Bootstrap
 
-> **Load trigger:** `"load pipeline-bootstrap skill"` > **Agent:** Used by pipe-agent
+> **Load trigger:** `"load pipeline-bootstrap skill"`
 > **DORA:** Cap 4 + Cap 6
 > **Token cost:** Medium
 
@@ -40,7 +40,7 @@ and the fawkes platform delivery infrastructure.
 
 Before starting, confirm these are in place:
 
-- [ ] `AGENTS.md` populated (run onboarding agent if not)
+- [ ] `AGENTS.md` populated
 - [ ] `ci-quality.yml` passing on main branch
 - [ ] `OTEL_SERVICE_NAME` decided (format: `[org]-[service]-[env]`, e.g. `fawkes-payments-prod`)
 - [ ] ArgoCD application name decided (same as service name by convention)
@@ -93,12 +93,12 @@ Create `docs/PIPELINE_CONTRACT.md`:
 
 ```dockerfile
 # Minimal production Dockerfile
-FROM [language-base-image]:latest AS builder
+FROM [language-base-image]:[version]@sha256:[digest] AS builder
 WORKDIR /app
 COPY . .
 RUN [build command]
 
-FROM [language-runtime]:slim
+FROM [language-runtime]:[version]-slim@sha256:[digest]
 WORKDIR /app
 COPY --from=builder /app/[binary or dist] .
 # Run as non-root
@@ -114,7 +114,7 @@ not flagged by Trivy before pushing.
 ## Step 3 — Create ArgoCD Application Manifest
 
 ```yaml
-# infra/argocd/[service-name].yaml
+# platform/apps/[service-name]/[service-name]-application.yaml (needs the owner's approval, AGENTS.md §6)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -125,7 +125,7 @@ spec:
   source:
     repoURL: https://github.com/[org]/[repo]
     targetRevision: main
-    path: infra/k8s/[service-name]
+    path: platform/apps/[service-name]/k8s
   destination:
     server: https://kubernetes.default.svc
     namespace: [namespace]
@@ -145,7 +145,7 @@ your stack. Choose one — do not use raw curl in production CI.
 **Option A — OTEL SDK in application code (preferred)**
 Emit `deployment.completed` span from the application's own startup sequence
 after a successful health check. This is the most reliable — it only fires
-when the application is actually running. See obs-bootstrap skill for SDK patterns.
+when the application is actually running. See the observability skill for SDK patterns.
 
 **Option B — GitHub Actions OTEL action (recommended for CI emission)**
 
@@ -190,7 +190,6 @@ Checklist after completing above steps:
 - [ ] ArgoCD UI shows new application (http://localhost:8080/argocd)
 - [ ] Deployment span appears in Grafana Tempo traces
 - [ ] Deployment frequency metric appears in DORA dashboard
-- [ ] `@dora-agent` can see the new service in metrics output
 
 ## Common Failure Modes
 

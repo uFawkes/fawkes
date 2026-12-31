@@ -50,3 +50,14 @@ def test_the_bump_branch_is_cut_from_the_checked_out_main():
     run = _step()["run"]
     assert 'git checkout -b "${BRANCH}"' in run
     assert "GITHUB_SHA}" not in run.split('git checkout -b "${BRANCH}"')[0]
+
+
+def test_a_newer_bump_closes_the_older_ones_for_the_same_service():
+    """Merging an older bump after a newer one would put an older image back (#3913)."""
+    run = _step()["run"]
+    after_create = run.split("gh pr create", 1)[1]
+    assert "gh pr list --state open --base main" in after_create
+    assert '"^gitops/" + env.SERVICE_NAME + "-[0-9a-f]+$"' in after_create  # only this service's bump branches
+    assert "export BRANCH" in after_create and ".headRefName != env.BRANCH" in after_create  # not the one just opened
+    assert 'gh pr close "${old}"' in after_create
+    assert "--delete-branch" not in run  # deleting branches stays the owner's call

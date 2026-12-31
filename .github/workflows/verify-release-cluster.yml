@@ -51,6 +51,29 @@ concurrency:
 env:
   TF_VERSION: "1.17.3"
   APPS_TIMEOUT_MINUTES: "40"
+  # What "verified" means (#1805, option (a), #3673): the run generates the secrets a script can generate and has no
+  # person's tokens. Only these apps may be left not Synced and Healthy, and only these ExternalSecrets not Ready.
+  EXPECTED_UNHEALTHY_APPS: >-
+    backstage
+    dora-metrics
+    openbao-secrets
+  EXPECTED_MISSING_SECRETS: >-
+    argocd/argocd-github-oauth
+    fawkes/backstage-github-credentials
+    fawkes/backstage-plane-token
+    fawkes/backstage-scaffolder-token
+    fawkes/cosign-signing-key
+    fawkes/db-shared-backups
+    fawkes/dora-metrics-github-token
+    fawkes/ghcr-pull
+    fawkes/ghcr-push-creds
+    fawkes/sonarqube-scan-token
+    fawkes/tekton-gitops-github-token
+    kyverno/ghcr-pull-creds
+    monitoring/alertmanager-slack-webhook
+    openbao/openbao-backups
+    prod/ghcr-pull
+    staging/ghcr-pull
 
 jobs:
   verify:
@@ -220,6 +243,15 @@ jobs:
           terraform plan -out=argocd.tfplan -var kubeconfig_path="$KUBECONFIG"
           terraform apply argocd.tfplan
 
+      # Before the applications sync, or OpenBao never starts (run 51131814108).
+      - name: Create OpenBao's unseal key
+        if: inputs.mode != 'destroy-only'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          export KUBECONFIG
+          ./scripts/bootstrap-secrets.sh
+
       - name: Point Argo CD at the release
         if: inputs.mode != 'destroy-only'
         env:
@@ -232,7 +264,23 @@ jobs:
           cp -R platform/bootstrap/. "$BOOT/"
           sed -i -E "s/fawkesRevision: .*/fawkesRevision: ${RELEASE_TAG}/" \
             "$BOOT/platform-applicationset.yaml" "$BOOT/path-based-applications.yaml"
+          # A fresh cluster has no Postgres backup store, and naming one it lacks leaves it with no database (#3975).
+          sed -i -E 's/postgresBackups: .*/postgresBackups: "false"/' "$BOOT/path-based-applications.yaml"
+          # These two name the Fawkes repository directly; on HEAD the run would not be from the tag.
+          sed -i -E "s/targetRevision: HEAD/targetRevision: ${RELEASE_TAG}/" "$BOOT/networking-application.yaml"
+          sed -i -E "s/revision: HEAD/revision: ${RELEASE_TAG}/" "$BOOT/golden-paths-applicationset.yaml"
           kubectl apply -k "$BOOT"
+
+      # Waits for Argo CD to create and start OpenBao, then stores the generated values (never replaces one).
+      - name: Store the platform's secrets
+        if: inputs.mode != 'destroy-only'
+        id: secrets
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          export KUBECONFIG
+          command -v htpasswd > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q apache2-utils; }
+          ./scripts/store-secrets.sh
 
       - name: Verify every application is Synced and Healthy
         if: inputs.mode != 'destroy-only'
@@ -246,13 +294,20 @@ jobs:
             kubectl -n argocd get applications \
               -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REV:.spec.source.targetRevision || true
             total="$(kubectl -n argocd get applications --no-headers 2>/dev/null | wc -l | tr -d ' ')"
-            bad="$(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.sync.status}{" "}{.status.health.status}{"\n"}{end}' | grep -vc ' Synced Healthy$' || true)"
-            if [ "$total" -gt 0 ] && [ "$bad" -eq 0 ]; then
-              echo "verified: ${total} applications Synced and Healthy at ${RELEASE_TAG}"
+            bad="$(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.sync.status}{" "}{.status.health.status}{"\n"}{end}' \
+              | awk -v ok="$EXPECTED_UNHEALTHY_APPS" 'BEGIN { split(ok, a); for (i in a) skip[a[i]] = 1 }
+                  NF && !($2 == "Synced" && $3 == "Healthy") && !($1 in skip) { printf "%s ", $1 }' \
+              || echo "applications-unreadable")"
+            unsynced="$(kubectl get externalsecret -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{" "}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' \
+              | awk -v ok="$EXPECTED_MISSING_SECRETS" 'BEGIN { split(ok, a); for (i in a) skip[a[i]] = 1 }
+                  NF && $2 != "True" && !($1 in skip) { printf "%s ", $1 }' \
+              || echo "externalsecrets-unreadable")"
+            if [ "$total" -gt 0 ] && [ -z "$bad" ] && [ -z "$unsynced" ]; then
+              echo "verified: ${total} applications at ${RELEASE_TAG} are Synced and Healthy, except those that need a person's tokens: ${EXPECTED_UNHEALTHY_APPS}"
               exit 0
             fi
             if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::error::${bad} of ${total} applications are not Synced and Healthy after ${APPS_TIMEOUT_MINUTES} minutes"
+              echo "::error::after ${APPS_TIMEOUT_MINUTES} minutes, of ${total} applications these are not Synced and Healthy: ${bad:-none}; ExternalSecrets not synced: ${unsynced:-none}"
               exit 1
             fi
             sleep 60
@@ -262,7 +317,7 @@ jobs:
       # 16 applications not healthy and no reason in the log). Pod logs of an ephemeral cluster are printed;
       # GitHub masks the registered secrets.
       - name: Explain the unhealthy applications
-        if: failure() && steps.verify.outcome == 'failure'
+        if: failure() && (steps.secrets.outcome == 'failure' || steps.verify.outcome == 'failure')
         timeout-minutes: 10
         run: |
           set -uo pipefail
@@ -331,6 +386,7 @@ jobs:
         timeout-minutes: 10
         env:
           FAWKES_RELEASE_TAG: ${{ inputs.release_tag }}
+          FAWKES_EXPECTED_UNHEALTHY: ${{ env.EXPECTED_UNHEALTHY_APPS }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/journeys-venv"

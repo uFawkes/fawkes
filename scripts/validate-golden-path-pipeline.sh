@@ -102,8 +102,11 @@ check_latest_run() {
     -l "tekton.dev/pipeline=$PIPELINE_NAME" \
     --sort-by=.metadata.creationTimestamp \
     -o json 2> /dev/null)
-  # Every language shares this Pipeline; only runs named for this service count (python-fawkes-path-xxxxx).
-  run_json=$(echo "$run_json" | jq --arg prefix "${IMAGE_REPO##*/}-" '.items |= map(select(.metadata.name | startswith($prefix)))')
+  # Every service shares this Pipeline. A golden path's own runs are named for it (python-fawkes-path-xxxxx); a
+  # scaffolded service's are all scaffolded-fawkes-path-xxxxx, so the image the run builds says whose it is (#3416).
+  run_json=$(echo "$run_json" | jq --arg prefix "${IMAGE_REPO##*/}-" --arg image "ghcr.io/$IMAGE_REPO" \
+    '.items |= map(select((.metadata.name | startswith($prefix))
+                          or any(.spec.params[]?; .name=="image-name" and .value==$image)))')
 
   local run_count
   run_count=$(echo "$run_json" | jq '.items | length')
@@ -127,6 +130,15 @@ check_latest_run() {
 
   RUN_NAME=$(echo "$run_json" | jq -r '.items[-1].metadata.name')
   RUN_JSON=$(echo "$run_json" | jq '.items[-1]')
+  # The run says which lint task it should have; a scaffolded service's name does not give its language.
+  local language
+  language=$(echo "$RUN_JSON" | jq -r '.spec.params[]? | select(.name=="language") | .value')
+  if [ -n "$language" ] && [ "$language" != "python" ]; then
+    GP_LINT_TASK="lint-and-test-${language}"
+  elif echo "$RUN_JSON" | jq -e '.spec.params' > /dev/null; then
+    GP_LINT_TASK="lint-and-test" # the Pipeline's default language is python
+  fi
+  EXPECTED_TASKS[1]="$GP_LINT_TASK"
   local succeeded_status succeeded_reason
   succeeded_status=$(echo "$RUN_JSON" | jq -r '.status.conditions[]? | select(.type=="Succeeded") | .status')
   succeeded_reason=$(echo "$RUN_JSON" | jq -r '.status.conditions[]? | select(.type=="Succeeded") | .reason')

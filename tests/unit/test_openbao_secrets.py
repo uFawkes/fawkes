@@ -52,11 +52,16 @@ def docs(path: Path) -> list[dict]:
     return [d for d in yaml.safe_load_all(path.read_text()) if d]
 
 
+GITHUB_OAUTH = APPS / "openbao-secrets" / "github-oauth" / "externalsecrets.yaml"
+
+
+def external_secrets() -> list[dict]:
+    """Every ExternalSecret: the ones openbao-secrets applies everywhere and the GitHub OAuth ones (#3699)."""
+    return docs(APPS / "openbao-secrets" / "externalsecrets.yaml") + docs(GITHUB_OAUTH)
+
+
 def test_every_stored_secret_has_an_external_secret() -> None:
-    found = {
-        (d["metadata"]["namespace"], d["metadata"]["name"]): d["spec"]
-        for d in docs(APPS / "openbao-secrets" / "externalsecrets.yaml")
-    }
+    found = {(d["metadata"]["namespace"], d["metadata"]["name"]): d["spec"] for d in external_secrets()}
     assert set(found) == stored() | BY_HAND | set(SHARED)
     for (namespace, name), spec in found.items():
         assert spec["target"]["name"] == name
@@ -178,15 +183,43 @@ def test_the_app_applies_only_stores_the_running_openbao_can_serve() -> None:
     environment-stores.yaml, outside the kustomization, until the roles exist."""
     base = APPS / "openbao-secrets"
     kustomization = yaml.safe_load((base / "kustomization.yaml").read_text())
-    assert kustomization["resources"] == ["clustersecretstore.yaml", "externalsecrets.yaml", "openbao-backup.yaml"]
+    assert kustomization["resources"] == [
+        "clustersecretstore.yaml",
+        "externalsecrets.yaml",
+        "openbao-backup.yaml",
+        "github-oauth-applicationset.yaml",
+    ]
     assert {d["metadata"]["name"] for d in docs(base / "clustersecretstore.yaml")} == {"openbao"}
 
 
 def test_every_external_secret_uses_a_store_the_app_applies() -> None:
     base = APPS / "openbao-secrets"
     applied = {d["metadata"]["name"] for d in docs(base / "clustersecretstore.yaml")}
-    for d in docs(base / "externalsecrets.yaml"):
+    for d in external_secrets():
         assert d["spec"]["secretStoreRef"]["name"] in applied, d["metadata"]["name"]
+
+
+def test_github_oauth_secrets_sync_only_to_clusters_labelled_for_them() -> None:
+    """k3s-lan has no GitHub OAuth apps, so their ExternalSecrets fail there and hold openbao-secrets Degraded (#3699).
+
+    They live in github-oauth/, which an ApplicationSet syncs only to clusters labelled fawkes.io/github-oauth; AKS's
+    Argo CD values set that label (tests/unit/test_azure_argocd_root.py). argocd-github-oauth stays everywhere: the LAN
+    Dex needs it.
+    """
+    moved = {(d["metadata"]["namespace"], d["metadata"]["name"]) for d in docs(GITHUB_OAUTH)}
+    assert moved == {("fawkes", "backstage-github-oauth"), ("monitoring", "grafana-github-oauth")}
+    everywhere = {d["metadata"]["name"] for d in docs(APPS / "openbao-secrets" / "externalsecrets.yaml")}
+    assert "argocd-github-oauth" in everywhere
+    assert not {name for _, name in moved} & everywhere
+    (appset,) = docs(APPS / "openbao-secrets" / "github-oauth-applicationset.yaml")
+    assert appset["kind"] == "ApplicationSet"
+    assert appset["metadata"]["namespace"] == "argocd"
+    (generator,) = appset["spec"]["generators"]
+    assert generator == {"clusters": {"selector": {"matchLabels": {"fawkes.io/github-oauth": "true"}}}}
+    template = appset["spec"]["template"]["spec"]
+    assert template["source"]["path"] == "platform/apps/openbao-secrets/github-oauth"
+    assert template["destination"]["server"] == "{{ .server }}"
+    assert template["syncPolicy"]["automated"] == {"prune": True, "selfHeal": True}
 
 
 # Nightly OpenBao backup (#3486 task 3, D5 option 1): stop OpenBao, tar its data volume to the cluster's container, start it

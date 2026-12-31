@@ -11,11 +11,10 @@ compatibility: opencode
 
 ## Purpose
 
-Route every user request to exactly ONE primary skill from `.agents/skills/` based on verbatim trigger phrases from each skill's "when to use" section. Resolve all known ambiguity pairs deterministically. Return NO_SKILL for out-of-domain or nonsense requests.
+Route a request that several skills could match to exactly ONE primary skill from `.agents/skills/` based on verbatim trigger phrases from each skill's "when to use" section. Resolve all known ambiguity pairs deterministically. Return NO_SKILL for out-of-domain or nonsense requests.
 
 ## When to Use
 
-- Before any agent task begins, to select the correct skill
 - When multiple skills could apply, to pick the single best match
 - When no skill clearly matches, to return NO_SKILL with near-misses
 

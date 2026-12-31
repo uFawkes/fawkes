@@ -126,5 +126,5 @@ def test_overlay_builds_into_its_namespace(tmp_path, overlay, namespace):
     docs = [d for d in yaml.safe_load_all(out) if d]
     assert {d["metadata"].get("namespace") for d in docs} == {namespace}
     args = _kind(docs, "Rollout")["spec"]["strategy"]["canary"]["analysis"]["args"]
-    assert {a["name"]: a["value"] for a in args}["namespace"] == namespace
+    assert {a["name"]: a.get("value") for a in args}["namespace"] == namespace
     assert _kind(docs, "ServiceAccount")["imagePullSecrets"] == [{"name": "ghcr-pull"}]
