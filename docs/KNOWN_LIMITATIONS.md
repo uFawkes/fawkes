@@ -11,22 +11,27 @@
 
 ---
 
-## KL-01 — AWS Terraform Root Uses Local State
+## KL-01 — AWS Terraform Root Has No Working State Backend
 
 **Description:** The Azure roots (`infra/azure/`, `infra/azure-argocd/`) use the
 `azurerm` remote backend with Azure Blob Storage state and lease locking
 (`infra/azure/backend.tf`, `infra/azure-argocd/backend.tf`). The AWS root
-(`infra/aws/backend.tf`) still has its S3 + DynamoDB backend commented out, so its
-state is local by default.
+(`infra/aws/backend.tf`) declares an S3 backend with every value commented out, so `terraform init`
+stops with `The attribute "bucket" is required by the backend`. It does not fall back
+to local state (corrected 2026-12-31).
+
+`infra/terraform/argocd` has no backend on purpose. On every cluster except AKS, Argo CD's
+Terraform state is a workspace on the machine that ran `ignite.sh`.
 
 **Impact:**
 
-- AWS state can be lost with the local checkout and has no state locking until the
-  S3 bucket and DynamoDB lock table are provisioned.
+- `ignite.sh --provider aws` cannot get past `terraform init` until the S3 bucket and
+  DynamoDB lock table are provisioned and passed as backend settings.
+- Argo CD's state on a non-AKS cluster can be lost with that machine and has no shared lock.
 - Azure state is remote and locked; no action is needed there.
-- Collaborative IaC on the AWS root is unsafe without a shared backend.
 
-**Tracking:** GAP-7 — configure and migrate the AWS S3 + DynamoDB backend.
+**Tracking:** GAP-7 and #1569 — configure the AWS S3 + DynamoDB backend. #4036 — one table of
+roots, their state and who applies them.
 
 ---
 
