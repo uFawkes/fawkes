@@ -1,11 +1,28 @@
 ---
 name: process-chaos
-description: "Kill or restart PIPE or OBS processes during critical operations. Use when validating recovery behavior after process termination."
+description: "Kill or restart PIPE, OBS or the GitOps controller during critical operations to validate recovery"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- killing PIPE during a build or image push
+- killing OBS during a reconcile or GitOps commit
+- validating recovery after a process is terminated
+when_not_to_use:
+- network faults (use network-chaos)
+- killing Kubernetes pods (use pod-failure-chaos)
+- a full chaos run across targets (use chaos-injection)
+inputs:
+  process:
+    type: string
+    description: target process, from "Kill Scenarios"
+outputs:
+  report:
+    type: json
+    description: process-chaos.json with each kill, its recovery time, state integrity and partial writes
+escalation: If a kill leaves corrupted state, a partial GitOps write or inconsistent state, or recovery misses SLA, record it in the report and do not report the run as a success
 ---
 
 # Skill: Process Chaos
@@ -58,6 +75,12 @@ pumba kill --name "obs-kill" obs
 - [ ] No partial GitOps writes
 - [ ] Recovery within SLA
 - [ ] State consistent after recovery
+
+## Process
+
+1. Pick a kill point from "Kill Scenarios" and kill the process with the "Pumba Command".
+2. Check the expected behavior and tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 

@@ -3,11 +3,71 @@
 # stage does each hook run at (#2730)? Offline; exits 1 on any problem.
 # For the deeper shift-left check (stamps, CI parity) run `make doctor`.
 # --skill-lint: only say whether the skill lint can run on this python3 (`make doctor` runs it).
+# --tools: only check the PATH tools pinned in tools.versions, printing a fix for each one
+#          missing or at another version (`make doctor` and `make dev-setup` run it, #2979).
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)" || {
   echo "hooks-doctor: not in a git repository" >&2
   exit 1
 }
+
+# The command that installs <tool> <version> into ~/.local/bin (shift-left.sh puts it on PATH).
+install_hint() {
+  local tool="$1" v="$2" os arch get
+  os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  case "$(uname -m)" in
+    x86_64 | amd64) arch=amd64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *) arch="$(uname -m)" ;;
+  esac
+  get="mkdir -p ~/.local/bin && curl -fsSL"
+  case "$tool" in
+    terraform) echo "$get -o /tmp/terraform.zip https://releases.hashicorp.com/terraform/$v/terraform_${v}_${os}_${arch}.zip && unzip -o -d ~/.local/bin /tmp/terraform.zip terraform" ;;
+    tflint) echo "$get -o /tmp/tflint.zip https://github.com/terraform-linters/tflint/releases/download/v$v/tflint_${os}_${arch}.zip && unzip -o -d ~/.local/bin /tmp/tflint.zip tflint" ;;
+    terraform-docs) echo "$get https://github.com/terraform-docs/terraform-docs/releases/download/v$v/terraform-docs-v$v-$os-$arch.tar.gz | tar -xz -C ~/.local/bin terraform-docs" ;;
+    kubeconform) echo "$get https://github.com/yannh/kubeconform/releases/download/v$v/kubeconform-$os-$arch.tar.gz | tar -xz -C ~/.local/bin kubeconform" ;;
+    kustomize) echo "$get https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv$v/kustomize_v${v}_${os}_${arch}.tar.gz | tar -xz -C ~/.local/bin kustomize" ;;
+    helm) echo "$get https://get.helm.sh/helm-v$v-$os-$arch.tar.gz | tar -xz -C ~/.local/bin --strip-components=1 $os-$arch/helm" ;;
+    kubectl) echo "$get -o ~/.local/bin/kubectl https://dl.k8s.io/release/v$v/bin/$os/$arch/kubectl && chmod +x ~/.local/bin/kubectl" ;;
+    yq) echo "$get -o ~/.local/bin/yq https://github.com/mikefarah/yq/releases/download/v$v/yq_${os}_${arch} && chmod +x ~/.local/bin/yq" ;;
+    uv) echo "curl -LsSf https://astral.sh/uv/$v/install.sh | sh" ;;
+    mkdocs) echo "make hooks-env && eval \"\$(scripts/hooks-env.sh --print-path)\"   # mkdocs==$v from requirements.txt" ;;
+    *) echo "install $tool $v and put it on PATH" ;;
+  esac
+}
+
+# PATH tools a hook runs must match tools.versions (a missing tool fails the hook itself).
+check_tools() {
+  local file="$root/tools.versions" tool want cmd got want_re bad=0
+  if [[ ! -f "$file" ]]; then
+    echo "ok       no tools.versions in this repo"
+    return 0
+  fi
+  while read -r tool want cmd; do
+    [[ -z "$tool" || "$tool" == \#* ]] && continue
+    if ! command -v "$tool" > /dev/null; then
+      echo "absent   $tool not on PATH (its hook would fail)"
+      echo "         fix: $(install_hint "$tool" "$want")"
+      bad=1
+      continue
+    fi
+    got="$($cmd 2>&1 || true)"
+    # Whole-token match with an optional v, so 1.17.3 accepts v1.17.3 but not 1.17.30.
+    want_re="$(printf '%s' "${want#v}" | sed 's/\./\\./g')"
+    if grep -Eq "(^|[^0-9A-Za-z.])v?${want_re}([^0-9A-Za-z.]|$)" <<< "$got"; then
+      echo "ok       $tool $want"
+    else
+      echo "version drift: $tool wants $want, found: $(echo "$got" | head -1)"
+      echo "         fix: $(install_hint "$tool" "$want")"
+      bad=1
+    fi
+  done < "$file"
+  return "$bad"
+}
+if [[ "${1:-}" == --tools ]]; then
+  check_tools || exit 1
+  exit 0
+fi
 # 0. The skill-lint hook runs check.py and check_router.py on the python3 on PATH (#3176). They
 #    need PyYAML and must load on macOS system Python 3.9; say so here, not as a hook traceback.
 skill_lint() {
@@ -64,26 +124,8 @@ for t in $types; do
   fi
 done
 
-# 2a. PATH tools a hook runs must match .hook-tools (a missing tool fails the hook itself).
-if [[ -f "$root/.hook-tools" ]]; then
-  while read -r tool want cmd; do
-    [[ -z "$tool" || "$tool" == \#* ]] && continue
-    if ! command -v "$tool" > /dev/null; then
-      echo "absent   $tool not on PATH (its hook would fail)"
-      rc=1
-      continue
-    fi
-    got="$($cmd 2>&1 || true)"
-    # Whole-token match, so v4.3.2 does not accept v4.3.20.
-    want_re="$(printf '%s' "$want" | sed 's/\./\\./g')"
-    if grep -Eq "(^|[^0-9A-Za-z.])${want_re}([^0-9A-Za-z.]|$)" <<< "$got"; then
-      echo "ok       $tool $want"
-    else
-      echo "version drift: $tool wants $want, found: $(echo "$got" | head -1)"
-      rc=1
-    fi
-  done < "$root/.hook-tools"
-fi
+# 2a. PATH tools a hook runs must match tools.versions.
+check_tools || rc=1
 
 # 2b. Every rev is a tag or SHA, every additional_dependency is pinned with ==.
 #    Then the stage -> CI map, from the config and .shift-left.yml.

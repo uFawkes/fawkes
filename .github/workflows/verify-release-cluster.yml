@@ -264,6 +264,8 @@ jobs:
           cp -R platform/bootstrap/. "$BOOT/"
           sed -i -E "s/fawkesRevision: .*/fawkesRevision: ${RELEASE_TAG}/" \
             "$BOOT/platform-applicationset.yaml" "$BOOT/path-based-applications.yaml"
+          # A fresh cluster has no Postgres backup store, and naming one it lacks leaves it with no database (#3975).
+          sed -i -E 's/postgresBackups: .*/postgresBackups: "false"/' "$BOOT/path-based-applications.yaml"
           # These two name the Fawkes repository directly; on HEAD the run would not be from the tag.
           sed -i -E "s/targetRevision: HEAD/targetRevision: ${RELEASE_TAG}/" "$BOOT/networking-application.yaml"
           sed -i -E "s/revision: HEAD/revision: ${RELEASE_TAG}/" "$BOOT/golden-paths-applicationset.yaml"
