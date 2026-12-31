@@ -6,13 +6,20 @@
 
 set -euo pipefail
 
+# The provider names, in table order, from scripts/lib/providers.tsv (#4039).
+provider_names() {
+  awk -F'\t' '!/^#/ && NF { print $1 }' "$(dirname "${BASH_SOURCE[0]}")/providers.tsv"
+}
+
 usage() {
-  echo "Usage: $0 [--provider local|aws|azure|gcp] [--cluster-name NAME] [--region REGION|--location LOCATION] [--only-cluster|--only-apps|--skip-cluster] [--dry-run] [--resume] [--verbose] [--access] <environment|cleanup|destroy>"
+  local providers
+  providers="$(provider_names | paste -sd'|' -)"
+  echo "Usage: $0 [--provider ${providers}] [--cluster-name NAME] [--region REGION|--location LOCATION] [--only-cluster|--only-apps|--skip-cluster] [--dry-run] [--resume] [--verbose] [--access] <environment|cleanup|destroy>"
   echo "  environment: local | dev | stage | production"
   echo "  cleanup: remove ArgoCD and Fawkes resources for a fresh start"
   echo "  destroy: run Terraform destroy for the selected provider"
   echo "  flags:"
-  echo "    --provider|-p        One of local|aws|azure|gcp"
+  echo "    --provider|-p        One of ${providers}"
   echo "    --cluster-name|-n    Cluster name for provider Terraform (TF_VAR_cluster_name)"
   echo "    --region|-r          Region for AWS/GCP (TF_VAR_region)"
   echo "    --location           Location for Azure (TF_VAR_location)"
@@ -37,7 +44,7 @@ parse_flags() {
       --provider | -p)
         local next_index=$((i + 1))
         if [[ $next_index -ge ${#argv[@]} ]]; then
-          error_exit "--provider requires a value: local|aws|azure|gcp"
+          error_exit "--provider requires a value: $(provider_names | paste -sd'|' -)"
         fi
         PROVIDER="${argv[$next_index]}"
         i=$((i + 2))
@@ -136,8 +143,8 @@ parse_flags() {
   fi
 
   # Validate provider
-  if [[ -n "${PROVIDER}" ]] && ! [[ "${PROVIDER}" =~ ^(local|aws|azure|gcp)$ ]]; then
-    error_exit "Unknown provider '${PROVIDER}'. Expected one of: local, aws, azure, gcp."
+  if [[ -n "${PROVIDER}" ]] && ! grep -qxF -- "${PROVIDER}" <(provider_names); then
+    error_exit "Unknown provider '${PROVIDER}'. Expected one of: $(provider_names | paste -sd, - | sed 's/,/, /g')."
   fi
 
   # Validate mutually exclusive flags
