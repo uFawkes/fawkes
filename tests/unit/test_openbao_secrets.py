@@ -103,8 +103,8 @@ def test_both_apps_are_deployed() -> None:
 
 
 def test_ignite_stores_secrets_after_argo_cd_starts_openbao() -> None:
-    ignite = (ROOT / "scripts" / "ignite.sh").read_text()
-    assert ignite.index('"seed_applications"') < ignite.index("store-secrets.sh")
+    ignite = (ROOT / "scripts" / "lib" / "steps.sh").read_text()
+    assert ignite.index('"seed_applications|') < ignite.index("store-secrets.sh")
 
 
 def test_only_the_platform_namespaces_may_use_the_store() -> None:
