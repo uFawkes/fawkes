@@ -14,10 +14,11 @@ standard behind it.
 | --- | --- | --- |
 | link | Your service's page in the portal links to the tool | A link in `catalog-info.yaml`: [register your repo](../how-to/register-an-existing-repo.md) |
 | status | The page shows live data from the tool | Not available for any tool yet |
-| DORA | The tool's deploys or runs count in the [DORA metrics](../METRICS.md) | Nothing: Fawkes runs Argo CD and Tekton itself |
+| DORA | The tool's deploys or runs count in the [DORA metrics](../METRICS.md) | Nothing for Argo CD and Tekton, which Fawkes runs. For any other tool, a deploy event after each production deploy |
 
-DORA metrics for services that other CI/CD tools deploy are being built in
-[#3179](https://github.com/uFawkes/fawkes/issues/3179). Those tools will send Fawkes a CDEvents deploy event.
+A deploy event is a CDEvents `service.deployed`, sent as OpenTelemetry metrics. It gives deployment frequency, change
+failure rate and change lead time. Until the public endpoint in
+[#3179](https://github.com/uFawkes/fawkes/issues/3179) is live, only a runner that can reach the cluster can send one.
 
 ## Tools
 
@@ -41,16 +42,16 @@ link. A link itself is only a URL.
 | GitHub Projects | `planning` | link | REST API |
 | Linear | `planning` | link | REST API |
 | Azure Boards | `planning` | link | REST API |
-| GitHub Actions | `ci` | link | CDEvents, REST API |
-| GitLab CI | `ci` | link | CDEvents, REST API |
-| Jenkins | `ci` | link | CDEvents, REST API |
-| Azure Pipelines | `ci` | link | CDEvents, REST API |
-| CircleCI | `ci` | link | CDEvents, REST API |
+| GitHub Actions | `ci` | link, DORA | CDEvents, REST API |
+| GitLab CI | `ci` | link, DORA | CDEvents, REST API |
+| Jenkins | `ci` | link, DORA | CDEvents, REST API |
+| Azure Pipelines | `ci` | link, DORA | CDEvents, REST API |
+| CircleCI | `ci` | link, DORA | CDEvents, REST API |
 | Tekton | `ci` | link, DORA | Prometheus metrics |
 | Argo CD | `cd` | link, DORA | Prometheus metrics |
-| Flux | `cd` | link | CDEvents, REST API |
-| Spinnaker | `cd` | link | CDEvents, REST API |
-| Octopus | `cd` | link | CDEvents, REST API |
+| Flux | `cd` | link, DORA | CDEvents, REST API |
+| Spinnaker | `cd` | link, DORA | CDEvents, REST API |
+| Octopus | `cd` | link, DORA | CDEvents, REST API |
 | Prometheus | `observability` | link | OpenTelemetry, PromQL |
 | Grafana | `observability` | link | OpenTelemetry, PromQL |
 | Datadog | `observability` | link | OpenTelemetry, PromQL |
