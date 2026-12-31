@@ -17,3 +17,6 @@ Only `python-service`: the listener may run only `python-fawkes-path-pipeline`, 
 - `pytest tests/unit/test_template_webhook.py` (red first, three cases).
 - The token behind `backstage-github-credentials` needs the Webhooks read and write permission, or the step fails with a 403.
 - After merge: a `python-service` task creates the repo and the webhook, and a push produces a PipelineRun in `fawkes`.
+- `platform-endpoints` had no Argo CD Application, so it was not on AKS and the step failed with
+  `requires property "webhookUrl"`. After merge: apply `platform/bootstrap/path-based-applications.yaml` by hand
+  (KNOWN_LIMITATIONS), see `kubectl -n fawkes get cm platform-endpoints`, then restart Backstage.

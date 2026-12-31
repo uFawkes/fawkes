@@ -66,3 +66,20 @@ def test_this_deployments_endpoint_is_one_https_config_map_an_adopter_replaces()
 def test_no_webhook_url_is_written_in_the_backstage_app():
     text = (ROOT / "platform/apps/backstage/backstage-application.yaml").read_text()
     assert not re.search(r"https?://\S*tekton-webhook", text)
+
+
+def test_argocd_applies_the_endpoint_config_map():
+    """Without an Application for it the ConfigMap never reaches the cluster and the webhook step fails."""
+    appset = (ROOT / "platform/bootstrap/path-based-applications.yaml").read_text()
+    name = "platform/apps/backstage/platform-endpoints-application.yaml"
+    assert f'- path: "{name}"' in appset
+
+    application = yaml.safe_load((ROOT / name).read_text())
+    assert application["spec"]["source"]["path"] == "platform/apps/backstage"
+    assert application["spec"]["destination"]["namespace"] == "fawkes"
+
+
+def test_the_backstage_kustomization_holds_only_the_endpoint_config_map():
+    """Argo CD syncs this directory; app-config.yaml there would fight the chart's backstage-app-config."""
+    kustomization = yaml.safe_load((ROOT / "platform/apps/backstage/kustomization.yaml").read_text())
+    assert kustomization["resources"] == ["platform-endpoints.yaml"]
