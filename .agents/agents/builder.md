@@ -54,18 +54,17 @@ fawkes:
 
 ## Preconditions
 
-Do not start without all three. If any is missing, stop and route to
+Do not start without both. If either is missing, stop and route to
 `@planner` — building without a plan is how code and spec silently diverge.
 
 1. `docs/ai-sdlc/<feature>/plan.md` exists, on the feature branch.
 2. It has a `## Verification Strategy` section.
-3. `tasks.json` exists, or the plan carries its own sequenced task list.
 
 ## Scope
 
 1. **Build** — code, manifests, pipeline specs, GitOps overlays.
-   Follow the plan's implementation sequence; do not reorder without recording
-   why in the plan.
+   Follow the plan and the issues it links; record in the plan any change
+   of approach and why.
 2. **Test** — failing tests first. Tests written after the code passes
    are a report, not a test.
 3. **Refactoring** — when changing existing code, keep the diff
