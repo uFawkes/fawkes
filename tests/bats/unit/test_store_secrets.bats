@@ -91,7 +91,7 @@ value() { jq -r ".\"$2\"" "$STORE/$1"; }
 @test "stores every generated secret with non-empty values" {
   store
   [ "$status" -eq 0 ]
-  [ "$(find "$STORE" -type f | wc -l | tr -d ' ')" -eq 23 ]
+  [ "$(find "$STORE" -type f | wc -l | tr -d ' ')" -eq 24 ]
   [ "$(value fawkes_db-backstage-credentials password | wc -c)" -eq 49 ]
   [ "$(value fawkes_smart-alerting-secrets alerting-api-token | wc -c)" -eq 65 ]
   [ "$(value fawkes_space-metrics-secrets api-token | wc -c)" -eq 65 ]
@@ -108,6 +108,12 @@ value() { jq -r ".\"$2\"" "$STORE/$1"; }
     [ "$(value argocd_argocd-dex-test-users "${role}-password" | wc -c)" -eq 49 ]
     [[ "$(value argocd_argocd-dex-test-users "${role}-hash")" =~ ^\$2a\$10\$.{53}$ ]]
   done
+}
+
+@test "the deploy-event endpoint gets a generated bearer token (#3179)" {
+  store
+  [ "$status" -eq 0 ]
+  [[ "$(value monitoring_otel-ingest-token token)" =~ ^[0-9a-f]{64}$ ]]
 }
 
 @test "Backstage gets a client secret for Dex and its own session secret (#3463)" {
@@ -165,7 +171,7 @@ value() { jq -r ".\"$2\"" "$STORE/$1"; }
 @test "waits for a pod Argo CD has not created yet (fresh cluster)" {
   POD_AFTER=2 OPENBAO_POLL=0 store
   [ "$status" -eq 0 ]
-  [ "$(find "$STORE" -type f | wc -l | tr -d ' ')" -eq 23 ]
+  [ "$(find "$STORE" -type f | wc -l | tr -d ' ')" -eq 24 ]
 }
 
 @test "gives up, writing nothing, if the pod never appears" {
