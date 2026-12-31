@@ -60,12 +60,12 @@ def init_db():
         if existing_stages == 0:
             logger.info("Initializing default stages")
             default_stages = [
-                Stage(name="Backlog", order=1, type=StageType.BACKLOG),
-                Stage(name="Analysis", order=2, type=StageType.ANALYSIS),
-                Stage(name="Development", order=3, type=StageType.DEVELOPMENT),
-                Stage(name="Testing", order=4, type=StageType.TESTING),
-                Stage(name="Deployment", order=5, type=StageType.DEPLOYMENT),
-                Stage(name="Production", order=6, type=StageType.PRODUCTION),
+                Stage(name="Work item", order=1, type=StageType.BACKLOG),
+                Stage(name="Commit", order=2, type=StageType.DEVELOPMENT),
+                Stage(name="Pull request", order=3, type=StageType.TESTING),
+                Stage(name="Build", order=4, type=StageType.TESTING),
+                Stage(name="Deploy to staging", order=5, type=StageType.DEPLOYMENT),
+                Stage(name="Promotion to production", order=6, type=StageType.PRODUCTION),
             ]
             db.add_all(default_stages)
             db.commit()

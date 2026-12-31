@@ -1,22 +1,17 @@
 """Unit tests for alert correlation engine."""
 
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock
 
+import fakeredis
+import fakeredis.aioredis
 import pytest
 from app.correlation import AlertCorrelator
 
 
 @pytest.fixture
 def redis_mock():
-    """Mock Redis client."""
-    mock = AsyncMock()
-    mock.get = AsyncMock(return_value=None)
-    mock.setex = AsyncMock()
-    mock.lpush = AsyncMock()
-    mock.ltrim = AsyncMock()
-    mock.lrange = AsyncMock(return_value=[])
-    return mock
+    """In-memory Redis: groups are written in a transaction, which a mock cannot stand in for."""
+    return fakeredis.aioredis.FakeRedis(server=fakeredis.FakeServer(), decode_responses=True)
 
 
 @pytest.fixture

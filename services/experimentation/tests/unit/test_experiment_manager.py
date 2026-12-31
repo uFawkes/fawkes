@@ -7,6 +7,7 @@ import pytest
 from app.database import Base
 from app.experiment_manager import ExperimentManager
 from app.models import ExperimentCreate, ExperimentUpdate
+from app.schema import Assignment
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -215,3 +216,24 @@ def test_stats_count_assignments_and_distinct_converters_for_tracked_metrics_onl
     assert control.mean_value == pytest.approx(15.0)
     assert stats.total_conversions == 1
     assert stats.status == "running"
+
+
+def test_a_concurrent_first_assignment_returns_the_one_that_was_stored(tmp_path) -> None:
+    """Another request inserts after this one has looked and found nothing."""
+    engine = create_engine(f"sqlite:///{tmp_path / 'race.db'}")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine)
+    first, second = (ExperimentManager(sessions(), MagicMock()) for _ in range(2))
+    experiment_id = running(first)
+    select = second._select_variant
+
+    def interleaved(*args):
+        first.assign_variant(experiment_id, "u1", {})
+        return "treatment" if select(*args) == "control" else "control"
+
+    second._select_variant = interleaved
+
+    lost = second.assign_variant(experiment_id, "u1", {})
+
+    assert lost.variant == first.assign_variant(experiment_id, "u1", {}).variant
+    assert second.db.query(Assignment).filter(Assignment.user_id == "u1").count() == 1

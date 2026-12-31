@@ -193,7 +193,7 @@ Environment variables:
 
 If Plausible or the experimentation service can't answer, the endpoints that need it return **503** naming the
 source; they never fall back to sample numbers. Feature adoption is the share of visitors who completed each
-Plausible goal (one goal per feature). User segments and funnels are still fixed sample data (#2857).
+Plausible goal (one goal per feature). User segments and funnels have no source: they answer 501 and the dashboard leaves them empty.
 - `EXPERIMENTATION_URL` - Experimentation Service URL (default: `http://experimentation.fawkes.svc:8000`)
 - `FEEDBACK_URL` - Feedback Service URL (default: `http://feedback-service.fawkes.svc:8000`)
 - `REFRESH_INTERVAL` - Background refresh interval in seconds (default: `300`)

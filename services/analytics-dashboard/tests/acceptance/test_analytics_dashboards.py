@@ -69,6 +69,8 @@ def plausible(stats: dict[str, int], breakdowns: dict[str, list[dict]]) -> Handl
         assert params["site_id"], "Plausible needs site_id"
         if request.url.path == "/api/v1/stats/aggregate":
             return httpx.Response(200, json={"results": {k: {"value": v} for k, v in stats.items()}})
+        if request.url.path == "/api/v1/stats/timeseries":
+            return httpx.Response(200, json={"results": breakdowns.get("timeseries", [])})
         assert request.url.path == "/api/v1/stats/breakdown", request.url
         return httpx.Response(200, json={"results": breakdowns.get(params["property"], [])})
 
@@ -84,6 +86,21 @@ def plausible_top_page(upstream: dict[str, Handler], page: str, views: int) -> N
     def answer(request: httpx.Request) -> httpx.Response:
         page_breakdown = request.url.params.get("property") == "event:page"
         return with_pages(request) if page_breakdown else previous(request)
+
+    upstream["http://plausible"] = answer
+
+
+@given(parsers.parse("Plausible reports {first:d} then {second:d} visitors on two days"))
+def plausible_days(upstream: dict[str, Handler], first: int, second: int) -> None:
+    previous = upstream["http://plausible"]
+    days = [
+        {"date": "2026-12-01", "visitors": first, "pageviews": first * 2},
+        {"date": "2026-12-02", "visitors": second, "pageviews": second * 2},
+    ]
+    series = plausible({}, {"timeseries": days})
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return series(request) if request.url.path.endswith("/timeseries") else previous(request)
 
     upstream["http://plausible"] = answer
 
@@ -174,6 +191,24 @@ def experiment_results(client: TestClient) -> httpx.Response:
 @when("I open feature adoption", target_fixture="response")
 def feature_adoption(client: TestClient) -> httpx.Response:
     return client.get("/api/v1/feature-adoption")
+
+
+@when("I open the user segments and the onboarding funnel", target_fixture="responses")
+def segments_and_funnel(client: TestClient) -> list[httpx.Response]:
+    return [client.get("/api/v1/user-segments"), client.get("/api/v1/funnel/onboarding")]
+
+
+@then("the dashboard says neither is implemented")
+def not_implemented(responses: list[httpx.Response]) -> None:
+    assert [r.status_code for r in responses] == [501, 501]
+
+
+@then(parsers.parse("the chart shows {first:d} then {second:d} users, all of them active"))
+def chart(response: httpx.Response, first: int, second: int) -> None:
+    body = response.json()
+    assert [p["value"] for p in body["users_over_time"]] == [first, second]
+    assert [p["value"] for p in body["pageviews_over_time"]] == [first * 2, second * 2]
+    assert body["active_users"] == body["unique_visitors"]
 
 
 @then("it reports itself healthy")

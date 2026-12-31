@@ -2,6 +2,7 @@
 Unit tests for RAG service main application.
 """
 
+import asyncio
 import os
 import sys
 from unittest.mock import MagicMock, patch
@@ -16,9 +17,10 @@ from app.main import DEFAULT_TOP_K, SCHEMA_NAME, app
 
 
 @pytest.fixture
-def client():
-    """Create test client."""
-    return TestClient(app)
+def client(monkeypatch):
+    """Create test client that sends the API token."""
+    monkeypatch.setattr("app.main.RAG_API_TOKEN", "test-token", raising=False)
+    return TestClient(app, headers={"Authorization": "Bearer test-token"})
 
 
 @pytest.fixture
@@ -329,3 +331,45 @@ def test_dashboard_endpoint(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "RAG Service" in response.text or "Dashboard" in response.text
+
+
+@pytest.mark.parametrize("method, path", [("get", "/api/v1/stats"), ("post", "/api/v1/query")])
+@pytest.mark.parametrize(
+    "configured, header, expected",
+    [("secret", None, 401), ("secret", "Bearer wrong", 401), ("", "Bearer anything", 503)],
+)
+def test_data_routes_refuse_callers_without_the_token(monkeypatch, method, path, configured, header, expected):
+    monkeypatch.setattr("app.main.RAG_API_TOKEN", configured, raising=False)
+    headers = {"Authorization": header} if header else {}
+    body = {"json": {"query": "q"}} if method == "post" else {}
+
+    response = getattr(TestClient(app), method)(path, headers=headers, **body)
+
+    assert response.status_code == expected
+
+
+def test_health_does_not_name_the_weaviate_server(client):
+    with patch("app.main.weaviate_client", None):
+        assert "weaviate_url" not in client.get("/api/v1/health").json()
+
+
+def test_weaviate_calls_run_off_the_event_loop(client, mock_weaviate_client):
+    """The client is synchronous: a call on the event loop would block every other request."""
+    loops = []
+
+    def ready():
+        try:
+            asyncio.get_running_loop()
+            loops.append("event loop")
+        except RuntimeError:
+            loops.append("worker thread")
+        return True
+
+    mock_weaviate_client.is_ready.side_effect = ready
+    mock_weaviate_client.query.get.return_value.with_limit.return_value.do.return_value = {}
+    with patch("app.main.weaviate_client", mock_weaviate_client):
+        for path in ("/api/v1/health", "/ready", "/api/v1/stats"):
+            client.get(path)
+        client.post("/api/v1/query", json={"query": "q"})
+
+    assert loops == ["worker thread"] * 4

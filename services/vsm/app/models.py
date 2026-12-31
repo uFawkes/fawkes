@@ -71,6 +71,7 @@ class WorkItem(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(500), nullable=False)
     type: WorkItemType = Column(_values_enum(WorkItemType), nullable=False)  # type: ignore[var-annotated,assignment]
+    component = Column(String(200), nullable=True, index=True)  # Catalog component name, e.g. python-fawkes-path
     created_at = Column(UtcDateTime, default=utcnow, nullable=False)
     updated_at = Column(UtcDateTime, default=utcnow, onupdate=utcnow, nullable=False)
 

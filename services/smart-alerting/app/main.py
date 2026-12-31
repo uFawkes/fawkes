@@ -566,23 +566,37 @@ async def process_alerts(alerts: list[Alert], source: str):
         ALERT_GROUPS_CREATED.labels(service=group["grouping_key"].split(":", 1)[0]).inc()
 
     # Apply suppression rules
-    for group in groups:
-        suppressed, reason = await suppression_engine.should_suppress(group)
-        group["suppressed"] = suppressed
-        group["suppression_reason"] = reason
+    for index, group in enumerate(groups):
+        pending = group.pop("pending")
+        try:
+            # Asked for repeats too: cascade rules refresh their root cause here.
+            suppressed, reason = await suppression_engine.should_suppress(group)
+            if not pending:  # every alert here was already sent
+                continue
+            channels: list[str] = []
 
-        if suppressed:
-            ALERTS_SUPPRESSED.labels(reason=reason).inc(len(group["alerts"]))
-            await redis_client.incr("stats:total_suppressed", len(group["alerts"]))
-        else:
-            # Route non-suppressed alerts
-            channels = await router.route_alert_group(group)
-            group["routed_to"] = channels
+            if suppressed:
+                ALERTS_SUPPRESSED.labels(reason=reason).inc(len(pending))
+                await redis_client.incr("stats:total_suppressed", len(pending))
+            else:
+                # Route non-suppressed alerts
+                channels = await router.route_alert_group({**group, "alerts": pending, "count": len(pending)})
 
-            for channel in channels:
-                ALERTS_ROUTED.labels(channel=channel).inc()
+                for channel in channels:
+                    ALERTS_ROUTED.labels(channel=channel).inc()
 
-            await redis_client.incr("stats:total_routed", len(group["alerts"]))
+                if channels:
+                    await redis_client.incr("stats:total_routed", len(pending))
+        except Exception:
+            # Release every claim not yet handled, so a retry can send it.
+            for unsent in groups[index:]:
+                claimed = pending if unsent is group else unsent.pop("pending")
+                await correlator.record_outcome(
+                    unsent["id"], claimed, unsent["suppressed"], unsent["suppression_reason"], []
+                )
+            raise
+
+        await correlator.record_outcome(group["id"], pending, suppressed, reason, channels)
 
     await redis_client.incr("stats:total_received", len(alerts))
     await redis_client.incr("stats:total_grouped", len(groups))

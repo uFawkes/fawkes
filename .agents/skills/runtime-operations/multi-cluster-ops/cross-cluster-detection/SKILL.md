@@ -1,11 +1,26 @@
 ---
 name: cross-cluster-detection
-description: "Detect incidents that span multiple clusters. Use when comparing cluster metrics, detecting correlated failures, or identifying regional outages."
+description: "Detect incidents that span clusters by comparing error rates, latency and pod health, and classify them as multi-cluster, regional or global"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- comparing metrics across clusters
+- detecting correlated failures or a regional outage
+when_not_to_use:
+- remediating an incident across clusters (use cluster-coordination)
+- correlating signals within one cluster (use incident-correlation)
+inputs:
+  cluster_metrics:
+    type: list[string]
+    description: metrics for each cluster
+outputs:
+  incident:
+    type: json
+    description: cross-cluster-incident.json with the incident type, affected clusters, evidence and severity
+escalation: Report each match with its severity from "Correlated Failures" and its evidence; remediation is left to cluster-coordination, which takes cross-cluster-incident.json as input
 ---
 
 # Skill: Cross-Cluster Incident Detection
@@ -48,6 +63,12 @@ Detect incidents that span multiple clusters.
 - [ ] Compare latency across clusters
 - [ ] Compare pod health across clusters
 - [ ] Detect simultaneous failures
+
+## Process
+
+1. Compare the clusters with the checks in "Detection Methods".
+2. Classify any match with "Correlated Failures".
+3. Report in the "Output Format".
 
 ## Output Format
 

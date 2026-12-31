@@ -35,3 +35,8 @@ def test_the_verifier_secret_reads_are_accepted_for_those_files_only():
         "docs/runbooks/golden-path-verifier/dex-test-users-rbac.yaml",
         "docs/runbooks/golden-path-verifier/portforward-rbac.yaml",
     ]
+
+
+def test_the_eks_node_egress_rule_is_accepted_for_the_module_file_only():
+    entries = [e for e in _ignores()["misconfigurations"] if e["id"] == "AWS-0104"]
+    assert [e["paths"] for e in entries] == [["terraform-aws-modules/eks/aws/node_groups.tf"]]
