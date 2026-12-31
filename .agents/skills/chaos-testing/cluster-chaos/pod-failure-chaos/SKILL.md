@@ -1,11 +1,27 @@
 ---
 name: pod-failure-chaos
-description: "Kill pods to validate controller and application recovery. Use when killing application pods, OBS/PIPE pods, or validating restart behavior."
+description: "Kill application, OBS, PIPE or GitOps controller pods to check that controllers restart them and service stays available"
 license: MIT
 compatibility: Claude Code, GitHub Copilot, OpenCode, Cursor, Codex, Gemini CLI
 metadata:
   author: paruff
   suite: uFawkesAI
+when_to_use:
+- killing application pods or OBS and PIPE pods
+- validating that the controller restarts a killed pod
+when_not_to_use:
+- failing whole nodes (use node-failure-chaos)
+- killing PIPE or OBS processes mid-operation (use process-chaos)
+- a full cluster chaos run (use cluster-chaos)
+inputs:
+  pods:
+    type: list[string]
+    description: target pods, from "Kill Targets"
+outputs:
+  report:
+    type: json
+    description: pod-failure.json with each pod killed, whether it restarted, and availability
+escalation: If a killed pod is not restarted, availability drops or data is lost, record it in the report and do not report the run as a success
 ---
 
 # Skill: Pod Failure Chaos
@@ -63,6 +79,12 @@ spec:
 - [ ] Pod restarted by controller
 - [ ] Service availability maintained
 - [ ] No data loss
+
+## Process
+
+1. Kill the pods in "Kill Targets" with `kubectl delete pod` or the "Chaos Mesh Config".
+2. Watch the controller restart them and tick "Validation Rules".
+3. Report in the "Output Format".
 
 ## Output Format
 
