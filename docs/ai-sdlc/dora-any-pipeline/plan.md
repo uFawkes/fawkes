@@ -17,7 +17,7 @@ self-hosted `fawkes-lan` runner only) and asked for option 1, an ingress any ado
 
 ## 1.0 design: an OTLP ingress for adopters' CI (option 1)
 
-Not built yet. For the owner to review before task 4.
+The owner approved building this on 31 Dec 2026.
 
 - **Receiver.** A second OTLP receiver, `otlp/external`, HTTP only, on its own port (4319), with the collector's
   `bearertokenauth` extension. The existing `otlp` receiver stays unauthenticated and cluster-internal, so nothing
@@ -30,9 +30,10 @@ Not built yet. For the owner to review before task 4.
   value in OpenBao and a collector restart.
 - **Ingress.** `otlp.platform.ufawkes.dev` on AKS, path `/v1/metrics` only, TLS from cert-manager, and an
   ingress-nginx rate limit. k3s-lan waits for its local-CA issuer (#2629).
+- **Missing token.** The collector still starts, answers 401 on 4319, and reads the token once it appears.
 - **Counters per pod.** The collector runs as a DaemonSet, so a deploy reaches whichever pod the Service picks. Each
-  pod keeps its own counter, labelled by its `host_name` (resourcedetection, `override: false`). Senders must not set
-  `host.name`, and the rules sum over `host_name`. The alternative is a one-replica gateway collector for external
+  pod keeps its own counter, and this pipeline sets `host.name` to the pod's node, whatever the sender put there. The
+  rules sum over `host_name`. The alternative is a one-replica gateway collector for external
   ingest, which keeps one counter but adds an Application. Recommendation: the DaemonSet first.
 - **Sender.** One `curl` per deploy: an OTLP/HTTP JSON body with a monotonic sum, delta temporality, value 1,
   attributes `service`, `environment` and `outcome`.
