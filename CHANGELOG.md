@@ -5,6 +5,44 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.9](https://github.com/uFawkes/fawkes/compare/v0.4.8...v0.4.9) (2026-12-31)
+
+
+### Added
+
+* **golden-paths:** onboard invoices-fawkes-path ([#4006](https://github.com/uFawkes/fawkes/issues/4006)) ([be827fb](https://github.com/uFawkes/fawkes/commit/be827fb84b32c427c8da06110c4191ffedd2579f))
+* **observability:** probe prod so availability rules have traffic ([#3973](https://github.com/uFawkes/fawkes/issues/3973)) ([8284e9a](https://github.com/uFawkes/fawkes/commit/8284e9abafb4785ce233acdd62b6209f655b59a3))
+* **vsm:** add six stages, stage times and component filter ([#3927](https://github.com/uFawkes/fawkes/issues/3927)) ([98c073e](https://github.com/uFawkes/fawkes/commit/98c073e73faefd17c7ee76588612e0a2fb0398f3))
+
+
+### Fixed
+
+* **analytics-dashboard:** report no numbers that have no source ([#3999](https://github.com/uFawkes/fawkes/issues/3999)) ([ea406bf](https://github.com/uFawkes/fawkes/commit/ea406bf7357694dff707769c9485121fb976af84))
+* **backstage:** deploy the platform-endpoints ConfigMap with Argo CD ([#4005](https://github.com/uFawkes/fawkes/issues/4005)) ([997f3d9](https://github.com/uFawkes/fawkes/commit/997f3d9d89a27aea536ae80dd1dafb646f0d5df1))
+* **catalog:** add fawkesdevuser so they can sign in to Backstage ([#4002](https://github.com/uFawkes/fawkes/issues/4002)) ([6981ba5](https://github.com/uFawkes/fawkes/commit/6981ba55173de60ab0b223b01fc23fbb49740f68))
+* **catalog:** remove alanruff from the approvers ([#4012](https://github.com/uFawkes/fawkes/issues/4012)) ([f0ef74e](https://github.com/uFawkes/fawkes/commit/f0ef74e20caa1bcedb6936efc1b3ae3aa303105b))
+* **ci:** let golden-path onboarding PRs pass the artifact chain ([#4007](https://github.com/uFawkes/fawkes/issues/4007)) ([21fa072](https://github.com/uFawkes/fawkes/commit/21fa07276e237338f559a09ce1f3f8f704147623))
+* **ci:** size a PR from the merge commit's first parent ([#3996](https://github.com/uFawkes/fawkes/issues/3996)) ([d481695](https://github.com/uFawkes/fawkes/commit/d481695623e9aa6a43b21c56cbad45ba1e779790)), refs [#2729](https://github.com/uFawkes/fawkes/issues/2729)
+* **experimentation:** correct winner effect and assignment race ([#3998](https://github.com/uFawkes/fawkes/issues/3998)) ([f16a874](https://github.com/uFawkes/fawkes/commit/f16a8742247a403b7e9d89ecc959526bb6a83c97))
+* **observability:** probe the invoices service in prod ([#4011](https://github.com/uFawkes/fawkes/issues/4011)) ([a9225ef](https://github.com/uFawkes/fawkes/commit/a9225ef5d00930f9494cbc2ee4629c83520a15ca))
+* **rag:** require a token and point Argo CD at the manifests ([#3994](https://github.com/uFawkes/fawkes/issues/3994)) ([b5780ab](https://github.com/uFawkes/fawkes/commit/b5780abad7ee26ae00f5e125584975dd86c11cc1))
+* **security:** clear the two critical Trivy findings ([#4000](https://github.com/uFawkes/fawkes/issues/4000)) ([e076d91](https://github.com/uFawkes/fawkes/commit/e076d914009939cda740a3794eb2ba5993cd1400))
+* **smart-alerting:** expire alert records, report failed ingestion ([#3986](https://github.com/uFawkes/fawkes/issues/3986)) ([f7fb843](https://github.com/uFawkes/fawkes/commit/f7fb84375e22d1da71eb7f28f44e6ef67e024a45))
+* **smart-alerting:** keep alert groups correct across replicas ([#3997](https://github.com/uFawkes/fawkes/issues/3997)) ([ce412a2](https://github.com/uFawkes/fawkes/commit/ce412a2812a5df188a7e9fb6e3e13c2dea4cf314))
+* **templates:** add the openapi.yaml the python skeleton refers to ([#4008](https://github.com/uFawkes/fawkes/issues/4008)) ([4174e4f](https://github.com/uFawkes/fawkes/commit/4174e4fcaf406501bb306526a2208fe3fec16f81))
+* **templates:** give developers push access to scaffolded services ([#4003](https://github.com/uFawkes/fawkes/issues/4003)) ([b5c8d27](https://github.com/uFawkes/fawkes/commit/b5c8d27b9d97c3baf953935a9b6595c67b4e3444))
+
+
+### Chores
+
+* **deps-dev:** bump minimatch in /design-system ([#3993](https://github.com/uFawkes/fawkes/issues/3993)) ([a59b17a](https://github.com/uFawkes/fawkes/commit/a59b17a7a1e82a46a55a8e39711029db58f698cc))
+* **skills:** graduate the chaos-injection skills ([#3974](https://github.com/uFawkes/fawkes/issues/3974)) ([6c1a3a3](https://github.com/uFawkes/fawkes/commit/6c1a3a39a1491301986cb8bebcb5d9d93d4c88de))
+* **skills:** graduate the cluster-chaos skills ([#3976](https://github.com/uFawkes/fawkes/issues/3976)) ([6a52861](https://github.com/uFawkes/fawkes/commit/6a52861135fd6bec031431b604445c8fbadba2a3)), refs [#3964](https://github.com/uFawkes/fawkes/issues/3964)
+* **skills:** graduate the multi-cluster and drift skills ([#3977](https://github.com/uFawkes/fawkes/issues/3977)) ([fed6c68](https://github.com/uFawkes/fawkes/commit/fed6c6882f34d85a5044baf97485520ecefd130e)), refs [#3965](https://github.com/uFawkes/fawkes/issues/3965)
+* **skills:** graduate the runbook-automation skills ([#3978](https://github.com/uFawkes/fawkes/issues/3978)) ([add2d78](https://github.com/uFawkes/fawkes/commit/add2d784096776b96eaacc822265b012f317dc4f)), refs [#3966](https://github.com/uFawkes/fawkes/issues/3966)
+* **skills:** graduate the SLO management skills ([#3979](https://github.com/uFawkes/fawkes/issues/3979)) ([506f717](https://github.com/uFawkes/fawkes/commit/506f7179e421c924ba894853ecf91526a1fd4b5c)), refs [#3967](https://github.com/uFawkes/fawkes/issues/3967)
+* **smart-alerting:** update image tag to ce412a2 ([#4001](https://github.com/uFawkes/fawkes/issues/4001)) ([5a49786](https://github.com/uFawkes/fawkes/commit/5a49786bfb463ac3b032f69efe485382cd6b2e06))
+
 ## [0.4.8](https://github.com/uFawkes/fawkes/compare/v0.4.7...v0.4.8) (2026-12-30)
 
 
