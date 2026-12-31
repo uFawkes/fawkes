@@ -46,9 +46,12 @@ For an agent invocation instead, follow "Agent telemetry".
 
 ## 1. Environment
 
-Add to `.env.example` (never to a committed `.env`), and to the service's
-Kubernetes Secret for production with the in-cluster endpoint
-`http://otel-collector.observability:4318`:
+Add to `.env.example` (never to a committed `.env`). In the cluster, set them in the
+Deployment's `env`, as `templates/python-service/gitops-skeleton/base/deployment.yaml` does
+(none is a secret). The collector's Service is `otel-collector-opentelemetry-collector` in
+`monitoring`, so the in-cluster OTLP/HTTP endpoint the exporters below use is
+`http://otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318`
+(gRPC exporters use port 4317):
 
 ```
 OTEL_SERVICE_NAME=your-service-name
@@ -118,7 +121,11 @@ with tracer.start_as_current_span("operation") as span:
 
 ## 4. Dashboard
 
-Add a dashboard JSON under `platform/apps/grafana/dashboards/` with at least
+Add the dashboard as a ConfigMap in `platform/apps/grafana-dashboards/`, shaped like
+`dora-metrics-dashboard-configmap.yaml` there (namespace `monitoring`, label
+`grafana_dashboard: "1"`, the JSON under `data`), and list the file in that directory's
+`kustomization.yaml`. The `grafana-dashboards` Argo CD Application syncs it and Grafana's
+sidecar loads it; nothing syncs `platform/apps/grafana/dashboards/*.json`. Include at least
 request rate, error rate %, p95 latency
 (`histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))`)
 and deployment frequency (`increase(deployments_total[1d])`).
