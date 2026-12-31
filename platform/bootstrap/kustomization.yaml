@@ -38,3 +38,23 @@ resources:
   # not resolved" test-plan item. The old file is kept (not deleted,
   # matching #1853's own precedent) for history; it is no longer
   # referenced here.
+
+# The release pin is written once, on fawkesRevision. fawkes-networking and the golden-paths ApplicationSet name the
+# Fawkes repository directly, so it is copied into them here and a pinned build leaves nothing on HEAD (#2353).
+replacements:
+  - source:
+      kind: ApplicationSet
+      name: platform-applications
+      fieldPath: spec.generators.0.matrix.generators.0.list.elements.0.fawkesRevision
+    targets:
+      - select:
+          kind: Application
+          name: fawkes-networking
+        fieldPaths:
+          - spec.source.targetRevision
+      - select:
+          kind: ApplicationSet
+          name: golden-paths
+        fieldPaths:
+          - spec.generators.0.matrix.generators.0.matrix.generators.0.git.revision
+          - spec.generators.0.matrix.generators.0.matrix.generators.1.git.revision

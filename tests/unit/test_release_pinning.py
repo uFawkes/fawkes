@@ -6,7 +6,10 @@ generator and for any generated Application sourced from the Fawkes repo. An ado
 then pins a release by patching that one value to vX.Y.Z.
 """
 
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -85,3 +88,72 @@ def test_template_pins_the_repo_under_either_owner(name: str) -> None:
     rev = _load(name)["spec"]["template"]["spec"]["source"]["targetRevision"]
     for owner in ("paruff", "uFawkes"):
         assert f'"https://github.com/{owner}/fawkes"' in rev
+
+
+def _run(*cmd: str) -> str:
+    if shutil.which(cmd[0]) is None and not os.environ.get("CI"):
+        pytest.skip(f"{cmd[0]} not installed")
+    result = subprocess.run(list(cmd), capture_output=True, text=True, check=False)
+    assert result.returncode == 0, f"{' '.join(cmd)}: {result.stderr}"
+    return result.stdout
+
+
+def _pinned_bootstrap(tmp_path: Path, tag: str) -> dict[str, dict]:
+    """Pin the two ApplicationSets as the adopter runbook says, then build the whole bootstrap."""
+    copy = tmp_path / "bootstrap"
+    shutil.copytree(BOOTSTRAP, copy)
+    for name in APPSETS:
+        path = copy / name
+        path.write_text(path.read_text().replace("fawkesRevision: HEAD", f"fawkesRevision: {tag}"))
+    return {d["metadata"]["name"]: d for d in yaml.safe_load_all(_run("kubectl", "kustomize", str(copy))) if d}
+
+
+@pytest.mark.parametrize("tag", ["v9.9.9", "HEAD"])
+def test_pinning_the_applicationsets_pins_networking_and_golden_paths(tmp_path: Path, tag: str) -> None:
+    built = _pinned_bootstrap(tmp_path, tag)
+    assert built["fawkes-networking"]["spec"]["source"]["targetRevision"] == tag
+    services, _ = built["golden-paths"]["spec"]["generators"][0]["matrix"]["generators"]
+    assert [g["git"]["revision"] for g in services["matrix"]["generators"]] == [tag, tag]
+
+
+def _render_template_patch(tmp_path: Path, app_name: str, tag: str) -> object:
+    """Render path-based-applications' templatePatch for one app. Helm runs the same Go templates and sprig."""
+    patch = _load("path-based-applications.yaml")["spec"].get("templatePatch", "")
+    chart = tmp_path / "chart"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: patch\nversion: 0.1.0\n")
+    (chart / "templates" / "patch.yaml").write_text("{{- with .Values.params }}\n" + patch + "\n{{- end }}\n")
+    params = {"params": {"metadata": {"name": app_name}, "fawkesRevision": tag}}
+    (chart / "values.yaml").write_text(yaml.safe_dump(params))
+    return yaml.safe_load(_run("helm", "template", str(chart)))
+
+
+def _openbao_github_oauth_revision(tmp_path: Path, app_name: str, tag: str) -> str:
+    """Apply one app's rendered templatePatch to the openbao-secrets folder."""
+    rendered = _render_template_patch(tmp_path, app_name, tag)
+    assert isinstance(rendered, dict), f"templatePatch must render a mapping, got {rendered!r}"
+    folder = tmp_path / "openbao-secrets"
+    shutil.copytree(BOOTSTRAP.parents[0] / "apps" / "openbao-secrets", folder)
+    kustomization = yaml.safe_load((folder / "kustomization.yaml").read_text())
+    kustomization["patches"] = rendered.get("spec", {}).get("source", {}).get("kustomize", {}).get("patches", [])
+    (folder / "kustomization.yaml").write_text(yaml.safe_dump(kustomization))
+    built = yaml.safe_load_all(_run("kubectl", "kustomize", str(folder)))
+    (appset,) = [d for d in built if d and d["metadata"]["name"] == "openbao-github-oauth"]
+    return appset["spec"]["template"]["spec"]["source"]["targetRevision"]
+
+
+@pytest.mark.parametrize("tag", ["v9.9.9", "HEAD"])
+def test_openbao_github_oauth_follows_the_pin(tmp_path: Path, tag: str) -> None:
+    assert _openbao_github_oauth_revision(tmp_path, "openbao-secrets", tag) == tag
+
+
+def test_only_openbao_secrets_gets_the_revision_patch(tmp_path: Path) -> None:
+    """A kustomize patch on any other app would fail its build, or turn a plain folder into a kustomization."""
+    patch = _load("path-based-applications.yaml")["spec"].get("templatePatch", "")
+    assert '{{- if eq .metadata.name "openbao-secrets" }}' in patch
+    assert _openbao_github_oauth_revision(tmp_path, "tekton", "v9.9.9") == "HEAD"
+
+
+def test_other_apps_get_an_empty_patch_not_an_empty_document(tmp_path: Path) -> None:
+    """Argo CD merges the rendered text as JSON. An empty document becomes null, on every other path-based app."""
+    assert _render_template_patch(tmp_path, "tekton", "v9.9.9") == {}

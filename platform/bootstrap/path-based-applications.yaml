@@ -121,3 +121,21 @@ spec:
           jsonPointers:
             - /spec/replicas
       revisionHistoryLimit: 10
+  # openbao-secrets renders an ApplicationSet of its own that reads the Fawkes repository (openbao-github-oauth). It
+  # cannot see the pin, so the revision is patched into that render (#2353).
+  templatePatch: |
+    {{- if eq .metadata.name "openbao-secrets" }}
+    spec:
+      source:
+        kustomize:
+          patches:
+            - target:
+                kind: ApplicationSet
+                name: openbao-github-oauth
+              patch: |-
+                - op: replace
+                  path: /spec/template/spec/source/targetRevision
+                  value: {{ .fawkesRevision }}
+    {{- else }}
+    {}
+    {{- end }}
