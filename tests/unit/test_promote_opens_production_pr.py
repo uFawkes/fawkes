@@ -5,6 +5,7 @@ A second step only opens a PR that pins ``overlays/prod``; it never merges it.
 The step scripts are run for real against local git repos, with ``gh`` stubbed.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -69,7 +70,8 @@ class Fixture:
         bin_dir = tmp / "bin"
         bin_dir.mkdir()
         self.gh_log = tmp / "gh.log"
-        # gh stub: record the call; `pr merge` lands the branch on main like GitHub would.
+        self.api_log = tmp / "gh-api.log"
+        # gh stub: record the call and any API payload; `pr merge` lands the branch on main like GitHub would.
         stub = (
             "#!/bin/sh\n"
             f'echo "$@" >> "{self.gh_log}"\n'
@@ -77,7 +79,7 @@ class Fixture:
             f'  git -C "{tmp}/gitops-work" fetch -q origin "$3" && git -C "{tmp}/gitops-work" push -q origin FETCH_HEAD:main\n'
             "fi\n"
             'if [ "$1 $2" = "pr list" ]; then exit 0; fi\n'
-            'if [ "$1" = "api" ]; then echo 1; fi\n'
+            f'if [ "$1" = "api" ]; then jq -c . >> "{self.api_log}"; echo 1; fi\n'
         )
         (bin_dir / "gh").write_text(stub)
         (bin_dir / "apk").write_text("#!/bin/sh\nexit 0\n")
@@ -160,6 +162,15 @@ def test_staging_bump_merges_and_prod_gets_an_unmerged_pr(tmp_path: Path, prod_o
     edited = _git(tmp_path, "--git-dir", str(fx.gitops), "show", f"{branch}:overlays/prod/kustomization.yaml")
     assert f"newTag: {fx.tag}" in edited.replace("'", "").replace('"', "")
     assert edited.count(IMAGE) == 1
+
+
+def test_the_staging_bump_is_recorded_as_a_staging_deployment(tmp_path: Path) -> None:
+    # Production has not been deployed yet: its PR is not even open (#4037).
+    fx = Fixture(tmp_path, prod_overlay=PINNED)
+    assert fx.run("open-promotion-pr").returncode == 0
+    deployment, status = (json.loads(line) for line in fx.api_log.read_text().splitlines())
+    assert (deployment["ref"], deployment["environment"]) == (fx.tag, "staging")
+    assert (status["state"], status["environment"]) == ("success", "staging")
 
 
 def test_a_repo_without_a_prod_overlay_is_skipped_not_failed(tmp_path: Path) -> None:
