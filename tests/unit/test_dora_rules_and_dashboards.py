@@ -410,9 +410,12 @@ def _rows(dash: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 # scraped Service, so the measured service is `exported_service`. The OTel collector has also sent the series
 # without that label (30 Dec 2026), which drew a second line named "Value", so the queries require it.
 LEAD_TIME_SERIES = "fawkes_service_change_lead_time_hours"
-LEAD_TIME = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!=""}})'
+# Services other CI/CD tools deploy have their lead time from deploy events (#3179), under the same label.
+EVENT_LEAD_TIME = "dora:event_lead_time_hours:p50_30d_by_service"
+LEAD_TIME = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!=""}}) or {EVENT_LEAD_TIME}'
 LEAD_TIME_BY_SERVICE = (
     f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!="",exported_service=~"$app"}})'
+    f' or {EVENT_LEAD_TIME}{{exported_service=~"$app"}}'
 )
 
 
@@ -589,6 +592,25 @@ def _variable_value(app: str) -> str:
 )
 def test_the_service_variable_lists_services_not_apps(app: str, service: str) -> None:
     assert _variable_value(app) == service
+
+
+def test_the_service_variable_lists_services_other_tools_deploy() -> None:
+    # dora:deploys:count30d holds the Argo CD apps and the services known only from deploy events (#3179).
+    assert _service_variable()["query"] == "label_values(dora:deploys:count30d, name)"
+
+
+def test_the_panels_say_which_numbers_include_deploy_events() -> None:
+    combined = [
+        p
+        for p in _panels(_dora_dashboard()["panels"])
+        for t in p.get("targets", [])
+        if re.match(
+            r"dora:(deployment_frequency:rate30d|change_failure_rate:ratio30d)|max by .*lead_time", t.get("expr", "")
+        )
+    ]
+    assert len(combined) >= 8
+    missing = [p["title"] for p in combined if "deploy events" not in p.get("description", "")]
+    assert not missing, missing
 
 
 def _per_service_targets() -> list[tuple[str, dict[str, Any]]]:
