@@ -83,6 +83,13 @@ metadata:
 spec:
   memberOf: [developers]
 ---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: fawkesapprover
+spec:
+  memberOf: [approvers]
+---
 # Dex's test users on the dev clusters, for the nightly sign-in journey (#3418). The third, fawkes-test-outsider, is
 # left out on purpose: Backstage must refuse it.
 apiVersion: backstage.io/v1alpha1
