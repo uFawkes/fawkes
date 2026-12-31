@@ -52,3 +52,13 @@ def test_tag_pinned_golden_path_images_are_not_failed_for_having_no_digest() -> 
     for rule in policy["spec"]["rules"]:
         for verify in rule["verifyImages"]:
             assert not (verify.get("verifyDigest", True) and not verify.get("mutateDigest", False)), rule["name"]
+
+
+def test_the_signature_check_names_the_registry_secret() -> None:
+    # On fawkes-dev-aks the global --imagePullSecrets flag alone left the first private package UNAUTHORIZED (#2355).
+    (policy,) = _docs(FOLDER / "verify-golden-path-images.yaml")
+    checks = [v for r in policy["spec"]["rules"] for v in r["verifyImages"]]
+    assert all(v.get("imageRegistryCredentials", {}).get("secrets") == ["ghcr-pull-creds"] for v in checks)
+
+    secrets = _docs(ROOT / "platform/apps/openbao-secrets/externalsecrets.yaml")
+    assert ("ghcr-pull-creds", "kyverno") in {(d["metadata"]["name"], d["metadata"]["namespace"]) for d in secrets}
