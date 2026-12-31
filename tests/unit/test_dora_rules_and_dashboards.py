@@ -41,6 +41,9 @@ EXTERNAL_SERIES = {
     # The nightly canary run reports its own sync and run duration so the rules can subtract them (#3057).
     "fawkes_canary_argocd_syncs_total",
     "fawkes_canary_pipelinerun_duration_seconds_bucket",
+    # Deploy events from CI/CD tools Fawkes doesn't run, through the OTel collector (#3179).
+    "cdevents_service_deployed_total",
+    "cdevents_change_lead_time_seconds",
     "fawkes_repo_deployment_frequency_per_day",  # services/dora-metrics/app/main.py
     "fawkes_repo_lead_time_hours",  # services/dora-metrics/app/main.py
     "nginx_ingress_controller_requests",  # ingress-nginx controller, for availability (#3031)
@@ -265,6 +268,15 @@ def test_pipeline_run_time_is_not_shown_as_lead_time() -> None:
     assert not [text for text in legends if "lead time" in text.lower()], legends
     unexplained = [title for title, text in panels.items() if "not DORA's change lead time" not in text]
     assert not unexplained, f"the description must say it stands in for lead time: {unexplained}"
+
+
+def test_deploy_events_are_counted_not_increased() -> None:
+    """Prometheus gets one sample per deploy event: increase() gave 0 for one deploy and 2.42 for two (#3179)."""
+    for ref in (True, False):
+        exprs = [r["expr"] for r in _rules(ROOT, ref) if "cdevents_" in r["expr"]]
+        assert exprs
+        assert not [e for e in exprs if "increase(" in e or "rate(" in e]
+        assert all('deployment_environment_name="production"' in e for e in exprs)
 
 
 # AC-BETA-05: per service, labelled `name` like the Argo CD application.

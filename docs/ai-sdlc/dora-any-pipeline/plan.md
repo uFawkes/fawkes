@@ -70,6 +70,7 @@ Not built yet. For the owner to review before task 4.
 - Tasks 2 and 3: the series moves in k3s-lan's Prometheus after two workflow runs. Then the spike's promtool test runs
   in CI beside the other DORA rule tests.
 - Task 3a: `tests/unit/test_send_deploy_event.py` fails if an event uses an attribute name the collector overwrites.
+- Task 3b: `tests/prometheus/dora_rules_test.yml`, and `tests/unit/test_dora_rules_and_dashboards.py` keeps the live copy equal.
 - Task 4: a request without the token gets 401, a non-`cdevents.*` metric with the token never reaches Prometheus,
   and a deploy event with it does.
 
@@ -85,3 +86,7 @@ Not built yet. For the owner to review before task 4.
 - 31 Dec 2026: the first LAN run ([53022710432](https://github.com/uFawkes/fawkes/actions/runs/53022710432)) failed:
   `environment="test"` arrived as `development`. Task 3a fixes the sender. Sent twice to k3s-lan with it, first
   commits 3 and 5 hours old: the label stayed `test`, the count was 2 and the median lead time 4.0 hours.
+- 31 Dec 2026: the owner approved tasks 3b and 4. Task 3b: three rules (`dora:event_deploys:count30d`,
+  `dora:deploys:count30d`, `dora:event_lead_time_hours:p50_30d_by_service`) and four existing ones that now read the
+  combined count. The promtool cases cover a first deploy, two collector pods, a counter restart, staging, a failed
+  deploy and an app Argo CD already counts.

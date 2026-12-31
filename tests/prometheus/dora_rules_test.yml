@@ -440,3 +440,66 @@ tests:
       - expr: dora:availability:ratio30d_by_service
         eval_time: 10h
         exp_samples: []
+
+  # Deploy events arrive one sample at a time, on whichever collector pod took them. Three good production deploys
+  # and one failed one; staging doesn't count; the counter restarting at 1 (pod-a) loses nothing.
+  - name: a service deployed by another CI/CD tool gets the three metrics
+    interval: 1m
+    input_series:
+      - series: 'cdevents_service_deployed_total{service="ext",deployment_environment_name="production",outcome="success",host_name="pod-a"}'
+        values: '_x9 1 _x20 1 _x100'
+      - series: 'cdevents_service_deployed_total{service="ext",deployment_environment_name="production",outcome="success",host_name="pod-b"}'
+        values: '_x19 1 _x100'
+      - series: 'cdevents_service_deployed_total{service="ext",deployment_environment_name="production",outcome="failure",host_name="pod-b"}'
+        values: '_x24 1 _x100'
+      - series: 'cdevents_service_deployed_total{service="ext",deployment_environment_name="staging",outcome="success",host_name="pod-b"}'
+        values: '_x24 1 2 3 _x100'
+      - series: 'cdevents_change_lead_time_seconds{service="ext",deployment_environment_name="production",host_name="pod-a"}'
+        values: '_x9 3600 _x20 36000 _x100'
+      - series: 'cdevents_change_lead_time_seconds{service="ext",deployment_environment_name="production",host_name="pod-b"}'
+        values: '_x19 7200 _x100'
+      - series: 'cdevents_change_lead_time_seconds{service="ext",deployment_environment_name="staging",host_name="pod-b"}'
+        values: '_x24 1 _x100'
+      # An app Argo CD deploys: 2 syncs. It also sends events, which must not count twice.
+      - series: 'argocd_app_sync_total{name="own-prod",phase="Succeeded"}'
+        values: '_ 2x130'
+      - series: 'cdevents_service_deployed_total{service="own",deployment_environment_name="production",outcome="success",host_name="pod-a"}'
+        values: '_x9 1 _x100'
+      - series: 'cdevents_service_deployed_total{service="own",deployment_environment_name="production",outcome="failure",host_name="pod-a"}'
+        values: '_x12 1 _x100'
+    promql_expr_test:
+      - expr: dora:deployment_frequency:rate30d_by_app * 30
+        eval_time: 60m
+        exp_samples:
+          - {labels: '{name="ext-prod"}', value: 3}
+          - {labels: '{name="own-prod"}', value: 2}
+      - expr: dora:deployment_frequency:rate30d * 30
+        eval_time: 60m
+        exp_samples: [{labels: '{}', value: 5}]
+      - expr: dora:change_failure_rate:ratio30d_by_app
+        eval_time: 60m
+        exp_samples:
+          - {labels: 'dora:change_failure_rate:ratio30d_by_app{name="ext-prod"}', value: 0.25}
+          - {labels: 'dora:change_failure_rate:ratio30d_by_app{name="own-prod"}', value: 0}
+      - expr: dora:change_failure_rate:ratio30d
+        eval_time: 60m
+        exp_samples: [{labels: 'dora:change_failure_rate:ratio30d', value: 0.16666666666666666}]
+      - expr: dora:event_lead_time_hours:p50_30d_by_service
+        eval_time: 60m
+        exp_samples: [{labels: 'dora:event_lead_time_hours:p50_30d_by_service{exported_service="ext"}', value: 2}]
+      # Fawkes sees no incidents for these services, so they stay out of the incident rate's deployments.
+      - expr: dora:change_failure_rate:incident_ratio30d_by_app{name="ext-prod"}
+        eval_time: 60m
+        exp_samples: []
+  - name: with no deploy events the Argo CD numbers are unchanged
+    interval: 1m
+    input_series:
+      - series: 'argocd_app_sync_total{name="one",phase="Succeeded"}'
+        values: '_ 3x70'
+    promql_expr_test:
+      - expr: dora:deployment_frequency:rate30d * 30
+        eval_time: 60m
+        exp_samples: [{labels: '{}', value: 3}]
+      - expr: dora:change_failure_rate:ratio30d
+        eval_time: 60m
+        exp_samples: [{labels: 'dora:change_failure_rate:ratio30d', value: 0}]
