@@ -7,3 +7,5 @@ charts/
 infra/
 extensions/
 scripts/
+# A golden-path template's onboarding PR adds only this file and cannot write a plan.
+:(exclude,glob)platform/apps/golden-paths/*/config.yaml
