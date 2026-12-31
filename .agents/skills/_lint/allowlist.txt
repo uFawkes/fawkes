@@ -5,7 +5,6 @@
 # Count: 11
 
 auto-correct
-cluster-chaos
 cluster-drift
 coordination
 cross-cluster-detection
