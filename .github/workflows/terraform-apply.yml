@@ -13,9 +13,10 @@ name: CI-Gated Terraform Apply
 
 # Backend Configuration:
 # - AWS: Uses S3 + DynamoDB. Values from GitHub Environment variables:
-#   TF_STATE_BUCKET, TF_STATE_KEY_PREFIX, TF_STATE_REGION, TF_STATE_LOCK_TABLE
+#   TF_STATE_BUCKET, TF_STATE_REGION, TF_STATE_LOCK_TABLE
 # - Azure: Uses Azure Blob Storage. Values from GitHub Environment variables:
-#   TF_STATE_RESOURCE_GROUP, TF_STATE_STORAGE_ACCOUNT, TF_STATE_CONTAINER, TF_STATE_KEY_PREFIX
+#   TF_STATE_RESOURCE_GROUP, TF_STATE_STORAGE_ACCOUNT, TF_STATE_CONTAINER
+#   TF_STATE_KEY_PREFIX is read only by the self-hosted AKS jobs. The hosted jobs take each key from infra/roots.json.
 # - Auth: OIDC via id-token:write (no static keys)
 
 on:
@@ -119,7 +120,6 @@ jobs:
         shell: bash
         env:
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
-          TF_STATE_KEY_PREFIX: ${{ vars.TF_STATE_KEY_PREFIX }}
           TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
           TF_STATE_LOCK_TABLE: ${{ vars.TF_STATE_LOCK_TABLE }}
           TF_STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
@@ -131,41 +131,41 @@ jobs:
             echo "No plan artifacts found -- nothing to apply"
             exit 0
           fi
-          for plan in tfplans/*.tfplan; do
+          plans="$PWD/tfplans"
+          # One row per root: infra/roots.json (#4036). A plan file is named after its root, with - for /.
+          table=$(jq -er '.roots[] | [.path, .backend // "-", .state_key // "-", .apply] | @tsv' infra/roots.json)
+          for plan in "$plans"/*.tfplan; do
             if [ ! -f "$plan" ]; then continue; fi
-            DIR=$(basename "$plan" .tfplan | tr '-' '/')
-            if [[ "$DIR" == infra/azure ]]; then
-              echo "::warning::Skipping infra/azure: it is applied by hand (it takes the admin role and allowed IP from whoever runs it)"
+            name=$(basename "$plan" .tfplan)
+            DIR=""
+            while IFS=$'\t' read -r path backend state_key apply; do
+              if [[ "${path//\//-}" == "$name" ]]; then DIR="$path"; break; fi
+            done <<< "$table"
+            if [[ -z "$DIR" ]]; then
+              echo "::error::Plan $name.tfplan matches no root in infra/roots.json"
+              exit 1
+            fi
+            if [[ "$apply" != ci-hosted ]]; then
+              echo "::warning::Skipping $DIR: infra/roots.json says it is applied by $apply"
               continue
             fi
-            echo "\n=== Applying Terraform in $DIR ==="
+            printf '\n=== Applying Terraform in %s ===\n' "$DIR"
             pushd "$DIR" >/dev/null
-
-            # Determine provider and configure backend using printf (avoids YAML parsing issues)
-            if [[ "$DIR" == infra/aws* ]] || [[ "$DIR" == infra/terraform/modules/aws* ]]; then
-              echo "Configuring AWS S3 backend for $DIR"
-              printf 'bucket         = "%s"\n' "$TF_STATE_BUCKET" > backend.hcl
-              printf 'key            = "%s/%s.tfstate"\n' "${TF_STATE_KEY_PREFIX:-aws}" "${DIR//\//-}" >> backend.hcl
-              printf 'region         = "%s"\n' "${TF_STATE_REGION:-us-east-1}" >> backend.hcl
-              printf 'dynamodb_table = "%s"\n' "$TF_STATE_LOCK_TABLE" >> backend.hcl
-              printf 'encrypt        = true\n' >> backend.hcl
-              terraform init -input=false -no-color -upgrade -backend-config=backend.hcl
-            elif [[ "$DIR" == infra/azure* ]] || [[ "$DIR" == infra/terraform/modules/azure* ]]; then
-              echo "Configuring Azure Blob backend for $DIR"
+            if [[ "$backend" == azurerm ]]; then
               printf 'resource_group_name  = "%s"\n' "$TF_STATE_RESOURCE_GROUP" > backend.hcl
               printf 'storage_account_name = "%s"\n' "$TF_STATE_STORAGE_ACCOUNT" >> backend.hcl
               printf 'container_name       = "%s"\n' "${TF_STATE_CONTAINER:-tfstate}" >> backend.hcl
-              state_key="${TF_STATE_KEY_PREFIX:-azure}/${DIR//\//-}.tfstate"
-              # Must match the plan job: fawkes-dev-aks's state is backend.tf's own key.
-              if [[ "$DIR" == infra/azure ]]; then state_key="azure/terraform.tfstate"; fi
               printf 'key                  = "%s"\n' "$state_key" >> backend.hcl
               printf 'use_azuread_auth     = true\n' >> backend.hcl
-              terraform init -input=false -no-color -upgrade -backend-config=backend.hcl
             else
-              terraform init -input=false -no-color -upgrade
+              printf 'bucket         = "%s"\n' "$TF_STATE_BUCKET" > backend.hcl
+              printf 'key            = "%s"\n' "$state_key" >> backend.hcl
+              printf 'region         = "%s"\n' "${TF_STATE_REGION:-us-east-1}" >> backend.hcl
+              printf 'dynamodb_table = "%s"\n' "$TF_STATE_LOCK_TABLE" >> backend.hcl
+              printf 'encrypt        = true\n' >> backend.hcl
             fi
-
-            terraform apply -input=false -no-color "../$plan"
+            terraform init -input=false -no-color -upgrade -backend-config=backend.hcl
+            terraform apply -input=false -no-color "$plan"
             popd >/dev/null
           done
 

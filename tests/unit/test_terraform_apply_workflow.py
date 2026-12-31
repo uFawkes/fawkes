@@ -6,6 +6,7 @@ planned and applied by dedicated jobs on the self-hosted runner `nas`. The repo 
 those jobs must never run on pull_request events (fork code would run on the LAN).
 """
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -43,9 +44,9 @@ def _runs(job: str, jobs: dict | None = None) -> str:
 
 
 def test_root_selection_includes_the_aks_argocd_root() -> None:
-    """Without it a change under infra/azure-argocd is never planned or applied."""
-    block = _plan_text().split("Select changed root modules", 1)[1].split("Terraform fmt check", 1)[0]
-    assert "infra/azure-argocd" in block
+    rows = {row["path"]: row for row in json.loads((ROOT / "infra/roots.json").read_text())["roots"]}
+    assert rows["infra/azure-argocd"]["plan"] == "self-hosted"
+    assert "infra/roots.json" in _select_roots_script()
 
 
 def test_aks_jobs_run_on_the_self_hosted_runner() -> None:
@@ -197,6 +198,7 @@ def _select_roots(
     subprocess.run([*git[:3], "init", "-q"], check=True)
     (repo / root / "versions.tf").write_text("# v1\n")
     (repo / root / "backend.tf").write_text('terraform {\n  backend "azurerm" {}\n}\n')
+    (repo / "infra/roots.json").write_text((ROOT / "infra/roots.json").read_text())
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
     base = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
@@ -236,8 +238,8 @@ def test_a_person_changing_infra_azure_still_gets_it_planned(tmp_path: Path) -> 
 
 def test_dependabot_is_only_skipped_on_pull_requests(tmp_path: Path) -> None:
     """A merge to main plans and applies as usual, whoever the actor is."""
-    roots, _ = _select_roots(tmp_path, actor="dependabot[bot]", event="push", root="infra/terraform/argocd")
-    assert roots == "infra/terraform/argocd"
+    _, aks_root = _select_roots(tmp_path, actor="dependabot[bot]", event="push", root="infra/azure-argocd")
+    assert aks_root == "true"
 
 
 def test_infra_azure_is_never_planned_for_apply_on_main(tmp_path: Path) -> None:
@@ -247,7 +249,8 @@ def test_infra_azure_is_never_planned_for_apply_on_main(tmp_path: Path) -> None:
 
 
 def test_the_apply_loop_skips_an_infra_azure_plan_too() -> None:
-    assert 'if [[ "$DIR" == infra/azure ]]; then\n              echo "::warning::Skipping infra/azure' in _text()
+    # test_terraform_roots.py runs this loop with an infra/azure plan and checks that nothing is applied.
+    assert 'if [[ "$apply" != ci-hosted ]]; then' in _text()
 
 
 @pytest.mark.parametrize(
@@ -267,4 +270,6 @@ def test_ci_reads_infra_azure_state_from_the_key_in_its_backend_tf(workflow: Pat
         for line in backend.splitlines()
         if line.strip().startswith("key ") and "=" in line
     )
-    assert f'== infra/azure ]]; then state_key="{key}"; fi' in workflow.read_text()
+    rows = {row["path"]: row for row in json.loads((ROOT / "infra/roots.json").read_text())["roots"]}
+    assert rows["infra/azure"]["state_key"] == key
+    assert ".state_key" in workflow.read_text()  # test_terraform_roots.py runs the steps and checks the key they use
