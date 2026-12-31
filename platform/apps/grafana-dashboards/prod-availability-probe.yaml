@@ -68,6 +68,7 @@ spec:
                 - name: PROBE_HOSTS
                   value: >-
                     beta-check-fawkes-path-prod.apps.platform.ufawkes.dev
+                    invoices-fawkes-path-prod.apps.platform.ufawkes.dev
                     java-fawkes-path-prod.apps.platform.ufawkes.dev
                     nodejs-fawkes-path-prod.apps.platform.ufawkes.dev
                     python-fawkes-path-prod.apps.platform.ufawkes.dev
