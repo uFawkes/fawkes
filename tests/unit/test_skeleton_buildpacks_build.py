@@ -42,7 +42,7 @@ def pod_security(name: str) -> tuple[dict, list[dict]]:
 
 
 # The skeletons that still carry a pipeline copy; the others use the shared pipeline (#4048).
-PIPELINE_COPIES = ["java-service", "nodejs-service"]
+PIPELINE_COPIES = ["nodejs-service"]
 
 
 @pytest.mark.parametrize("name", PIPELINE_COPIES)
