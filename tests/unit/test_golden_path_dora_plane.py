@@ -62,3 +62,15 @@ def test_plane_reads_the_staging_and_prod_apps(
     run = subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
     assert run.returncode == exit_code, run.stdout + run.stderr
     assert shown in run.stdout
+
+
+def test_plane_reads_only_rules_prometheus_can_fill() -> None:
+    """Prometheus holds about 14 days, so a 30-day rule never covers its window (#3932)."""
+    script = ROOT / "scripts" / "validate-golden-path-dora.sh"
+    run = subprocess.run(
+        ["bash", "-c", 'source "$1"; printf "%s\\n" "${RULES[@]}"', "_", str(script)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert run.stdout.split() == ["dora:deployment_frequency:rate7d_by_app", "dora:change_failure_rate:ratio7d_by_app"]
