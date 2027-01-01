@@ -94,3 +94,14 @@ STUB
   [[ "$output" == *"CANARY_GITHUB_TOKEN"* ]]
   [ ! -e "${WORK}/gh.log" ]
 }
+
+# 31 December 2026 and 1 January 2027: 11 and 14.5 minutes, mostly set by when Argo CD next polls the GitOps repo.
+@test "the default wait uses the workflow step's time and ends before GitHub stops the step" {
+  local wait step
+  wait=$(sed -n 's/^TIMEOUT="${CANARY_TIMEOUT:-\([0-9]*\)}"$/\1/p' "$SCRIPT")
+  step=$(sed -n '/Follow a canary commit/,/run:/s/^ *timeout-minutes: \([0-9]*\)$/\1/p' \
+    "${ROOT}/.github/workflows/golden-path-verification.yml")
+  [ -n "$wait" ] && [ -n "$step" ]
+  [ "$wait" -ge $((step * 60 - 60)) ]
+  [ "$wait" -le $((step * 60 - 30)) ]
+}

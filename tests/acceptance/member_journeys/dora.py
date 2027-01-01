@@ -22,15 +22,15 @@ import journey_delivery
 ROOT = Path(__file__).resolve().parents[3]
 CONFIGMAP = ("monitoring", "grafana-dashboard-dora-metrics", "dora-metrics.json")
 PROMETHEUS = "/api/v1/namespaces/monitoring/services/prometheus-prometheus:9090/proxy/api/v1/query"
-# Successful syncs in 30 days: dora:deployment_frequency:rate30d_by_app is this summed per app, over 30.
-SYNCS = 'sum(dora:argocd_syncs:increase30d{{name="{app}",phase="Succeeded"}})'
+# Successful syncs in 7 days: dora:deployment_frequency:rate7d_by_app is this summed per app, over 7.
+SYNCS = 'sum(dora:argocd_syncs:increase7d{{name="{app}",phase="Succeeded"}})'
 # The four DORA metrics and the per-service recording rule (ADR-038) each one's panel must query.
 METRICS = {
-    "deployment frequency": "dora:deployment_frequency:rate30d_by_app",
-    "lead time": "dora:lead_time_hours:p50_30d_by_app",
-    "change failure rate": "dora:change_failure_rate:ratio30d_by_app",
+    "deployment frequency": "dora:deployment_frequency:rate7d_by_app",
+    "lead time": "dora:lead_time_hours:p50_7d_by_app",
+    "change failure rate": "dora:change_failure_rate:ratio7d_by_app",
     # Recovery time of change-caused incidents that cleared, not the age of an open outage (#3671).
-    "time to restore": "dora:fdrt_hours:avg30d_by_app",
+    "time to restore": "dora:fdrt_hours:avg7d_by_app",
 }
 
 
@@ -93,7 +93,7 @@ def dora_plane(service: str) -> subprocess.CompletedProcess[str]:
 
 
 def staging_sync_count(service: str) -> float:
-    """Successful syncs of <service>-staging in 30 days, as the recording rules see them; 0 before the first."""
+    """Successful syncs of <service>-staging in 7 days, as the recording rules see them; 0 before the first."""
     query = urllib.parse.quote(SYNCS.format(app=f"{service}-staging"), safe="")
     out = subprocess.run(
         ["kubectl", "get", "--raw", f"{PROMETHEUS}?query={query}"], capture_output=True, text=True, check=True

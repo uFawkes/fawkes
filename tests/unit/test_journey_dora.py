@@ -53,9 +53,9 @@ def test_a_missing_key_is_an_error_not_an_empty_dashboard() -> None:
 def test_a_metric_queried_only_across_services_counts_as_missing() -> None:
     dashboard = {
         "panels": [
-            _panel("DF", 'dora:deployment_frequency:rate30d_by_app{name=~"$app"}'),
-            _panel("LT", "dora:lead_time_hours:p50_30d_by_app"),
-            {"title": "row", "panels": [_panel("CFR", 'dora:change_failure_rate:ratio30d_by_app{name=~"$app"}')]},
+            _panel("DF", 'dora:deployment_frequency:rate7d_by_app{name=~"$app"}'),
+            _panel("LT", "dora:lead_time_hours:p50_7d_by_app"),
+            {"title": "row", "panels": [_panel("CFR", 'dora:change_failure_rate:ratio7d_by_app{name=~"$app"}')]},
         ]
     }
     assert dora.missing_metrics(dashboard) == ["lead time", "time to restore"]
@@ -91,16 +91,16 @@ def test_provisioned_dashboard_reads_the_configmap(monkeypatch: pytest.MonkeyPat
 
 
 def test_time_to_restore_needs_the_recovery_time_rule_not_outage_age() -> None:
-    """#3671: the age of an open outage is not recovery time; only dora:fdrt_hours:avg30d_by_app counts."""
-    assert dora.METRICS["time to restore"] == "dora:fdrt_hours:avg30d_by_app"
+    """#3671: the age of an open outage is not recovery time; only dora:fdrt_hours:avg7d_by_app counts."""
+    assert dora.METRICS["time to restore"] == "dora:fdrt_hours:avg7d_by_app"
     four = [
-        _panel("DF", 'dora:deployment_frequency:rate30d_by_app{name=~"$app"}'),
-        _panel("LT", 'dora:lead_time_hours:p50_30d_by_app{name=~"$app"}'),
-        _panel("CFR", 'dora:change_failure_rate:ratio30d_by_app{name=~"$app"}'),
+        _panel("DF", 'dora:deployment_frequency:rate7d_by_app{name=~"$app"}'),
+        _panel("LT", 'dora:lead_time_hours:p50_7d_by_app{name=~"$app"}'),
+        _panel("CFR", 'dora:change_failure_rate:ratio7d_by_app{name=~"$app"}'),
     ]
     outage_only = {"panels": [*four, _panel("Age", 'dora:outage_age_hours:current_by_app{name=~"$app"}')]}
     assert dora.missing_metrics(outage_only) == ["time to restore"]
-    recovery = {"panels": [*four, _panel("FDRT", 'dora:fdrt_hours:avg30d_by_app{name=~"$app"}')]}
+    recovery = {"panels": [*four, _panel("FDRT", 'dora:fdrt_hours:avg7d_by_app{name=~"$app"}')]}
     assert dora.missing_metrics(recovery) == []
 
 
@@ -125,7 +125,7 @@ def test_staging_sync_count_queries_the_services_staging_syncs(monkeypatch: pyte
         "/api/v1/namespaces/monitoring/services/prometheus-prometheus:9090/proxy/api/v1/query?query="
     )
     query = urllib.parse.unquote(path.split("query=", 1)[1])
-    assert query == 'sum(dora:argocd_syncs:increase30d{name="journey-svc-staging",phase="Succeeded"})'
+    assert query == 'sum(dora:argocd_syncs:increase7d{name="journey-svc-staging",phase="Succeeded"})'
 
 
 def test_no_staging_syncs_yet_counts_as_zero(monkeypatch: pytest.MonkeyPatch) -> None:

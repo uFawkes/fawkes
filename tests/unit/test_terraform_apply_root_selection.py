@@ -8,7 +8,6 @@ CI. These tests run the step's own shell against a throwaway git repo.
 """
 
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -23,6 +22,7 @@ FILES = [
     "infra/azure-argocd/main.tf",
     "infra/terraform/argocd/main.tf",
     "infra/aws/main.tf",
+    "infra/aws/bootstrap/main.tf",
     "infra/terraform/modules/azure/aks/main.tf",
     "infra/terraform/modules/azure/aks/README.md",
     "infra/terraform/modules/azure/examples/aks/main.tf",
@@ -48,10 +48,6 @@ def _script() -> str:
     return _step()["run"]
 
 
-def _no_backend_roots() -> list[str]:
-    return _step()["env"].get("NO_BACKEND_ROOTS", "").split()
-
-
 def _git(repo: Path, *args: str) -> str:
     done = subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
@@ -75,6 +71,7 @@ def _run(
         (repo / name).write_text("# before\n")
     for root in backends:
         (repo / root / "backend.tf").write_text(BACKEND)
+    (repo / "infra/roots.json").write_text((ROOT / "infra/roots.json").read_text())
     _git(tmp_path, "init", "-q", str(repo))
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "base")
@@ -92,7 +89,6 @@ def _run(
         "HEAD_SHA": _git(repo, "rev-parse", "HEAD"),
         "HAS_AWS": "false",
         "HAS_AZURE": "true",
-        "NO_BACKEND_ROOTS": " ".join(_no_backend_roots()),
         "GITHUB_OUTPUT": str(out),
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
     }
@@ -110,13 +106,13 @@ def _select(tmp_path: Path, changed: str, event: str = "pull_request") -> dict[s
     ("changed", "roots", "aks_root"),
     [
         ("infra/azure/main.tf", "infra/azure", "false"),
-        ("infra/terraform/modules/azure/aks/main.tf", "infra/azure,infra/terraform/argocd", "true"),
+        ("infra/terraform/modules/azure/aks/main.tf", "infra/azure", "true"),
         ("infra/terraform/modules/azure/examples/adopter/aks/main.tf.example", "", "false"),
         ("infra/terraform/modules/azure/examples/aks/main.tf", "", "false"),
         ("infra/terraform/modules/azure/aks/README.md", "", "false"),
         # infra/azure-argocd installs Argo CD through ../terraform/argocd, so a change there must reach AKS too
         # (#3402's values change never planned the AKS root, so AKS kept the old values; #2721).
-        ("infra/terraform/argocd/main.tf", "infra/terraform/argocd", "true"),
+        ("infra/terraform/argocd/main.tf", "", "true"),
     ],
     ids=["a-root", "a-real-module", "adopter-example", "module-example", "module-readme", "argocd-module"],
 )
@@ -130,7 +126,7 @@ def test_only_changes_that_feed_a_root_select_it(tmp_path: Path, changed: str, r
     ("changed", "roots"),
     [
         ("infra/azure/main.tf", ""),
-        ("infra/terraform/modules/azure/aks/main.tf", "infra/terraform/argocd"),
+        ("infra/terraform/modules/azure/aks/main.tf", ""),
     ],
     ids=["a-root", "a-real-module"],
 )
@@ -164,16 +160,7 @@ def test_a_changed_root_without_cloud_settings_is_named(tmp_path: Path) -> None:
     assert "infra/aws: not planned" in (tmp_path / "summary").read_text()
 
 
-def test_the_root_lists_match_the_repository() -> None:
-    """Every root is allowlisted, and NO_BACKEND_ROOTS names exactly the ones with no backend."""
-    loop = re.search(r"^\s*for r in (.+); do$", _script(), re.MULTILINE)
-    assert loop
-    allowlist = loop.group(1).split()
-    declares = {
-        str(f.parent.relative_to(ROOT))
-        for f in (ROOT / "infra").rglob("*.tf")
-        if not {".terraform", "modules"} & set(f.parts) and re.search(r'^\s*backend "', f.read_text(), re.MULTILINE)
-    }
-    assert [r for r in allowlist if not (ROOT / r).is_dir()] == []
-    assert declares <= set(allowlist)
-    assert set(_no_backend_roots()) == set(allowlist) - declares
+def test_the_root_list_is_the_table() -> None:
+    """test_terraform_roots.py checks the table against the repository."""
+    assert "infra/roots.json" in _script()
+    assert "NO_BACKEND_ROOTS" not in _step()["env"]

@@ -5,6 +5,73 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.10](https://github.com/uFawkes/fawkes/compare/v0.4.9...v0.4.10) (2027-01-01)
+
+
+### Added
+
+* **catalog:** add alanruff-pa as a developer ([#2355](https://github.com/uFawkes/fawkes/issues/2355)) ([#4077](https://github.com/uFawkes/fawkes/issues/4077)) ([ee12fa8](https://github.com/uFawkes/fawkes/commit/ee12fa8c440a5540ede2d2714ffe79b23a868499))
+* **catalog:** add fawkesapprover as a production approver ([#4019](https://github.com/uFawkes/fawkes/issues/4019)) ([0101ca0](https://github.com/uFawkes/fawkes/commit/0101ca0e4e03239c12fddf145cbc8f18a15e980c))
+* **ci:** follow a nightly canary commit end to end ([#3057](https://github.com/uFawkes/fawkes/issues/3057)) ([#4023](https://github.com/uFawkes/fawkes/issues/4023)) ([8669f41](https://github.com/uFawkes/fawkes/commit/8669f41c5669071dc1425c4413f0bd8054544bd3))
+* **dora:** add 7-day deploy rules beside the 30-day ones ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4075](https://github.com/uFawkes/fawkes/issues/4075)) ([529b320](https://github.com/uFawkes/fawkes/commit/529b3203c4aba21f911a34785b36287c6bac7e82))
+* **dora:** add 7-day recovery, lead time and availability rules ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4076](https://github.com/uFawkes/fawkes/issues/4076)) ([16947c8](https://github.com/uFawkes/fawkes/commit/16947c807f0b82efabf5fe5a1bf21272e2182ee2))
+* **dora:** count other tools' production deploys ([#3179](https://github.com/uFawkes/fawkes/issues/3179)) ([#4055](https://github.com/uFawkes/fawkes/issues/4055)) ([5da5555](https://github.com/uFawkes/fawkes/commit/5da55559304271eb66fc43f4ceadd75dbbc673a2))
+* **dora:** show the last 7 days on the DORA dashboard ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4079](https://github.com/uFawkes/fawkes/issues/4079)) ([65037fd](https://github.com/uFawkes/fawkes/commit/65037fd1ebaa3bfac88c2325d8b9a0dd89fa5441))
+* **infra:** list every Terraform root, its state and who applies it ([#4051](https://github.com/uFawkes/fawkes/issues/4051)) ([98f0292](https://github.com/uFawkes/fawkes/commit/98f0292bf82a092e36dfc8176f94261dc73f6b7e))
+* **otel:** accept deploy events from outside the cluster ([#3179](https://github.com/uFawkes/fawkes/issues/3179)) ([#4058](https://github.com/uFawkes/fawkes/issues/4058)) ([8030706](https://github.com/uFawkes/fawkes/commit/8030706d7605d9083bb88304f1896d336a64195d))
+* **otel:** add a non-root collector for public deploy events ([#4064](https://github.com/uFawkes/fawkes/issues/4064)) ([#4068](https://github.com/uFawkes/fawkes/issues/4068)) ([45d1a74](https://github.com/uFawkes/fawkes/commit/45d1a7492074e8d265baaac3f7789f9013d089ba))
+* **otel:** move the public address to the non-root collector ([#4064](https://github.com/uFawkes/fawkes/issues/4064)) ([#4069](https://github.com/uFawkes/fawkes/issues/4069)) ([1e77df4](https://github.com/uFawkes/fawkes/commit/1e77df4243feeb1dd2b08656b02af06dc760cad7))
+* **security:** generate a token for deploy events ([#3179](https://github.com/uFawkes/fawkes/issues/3179)) ([#4057](https://github.com/uFawkes/fawkes/issues/4057)) ([0bc744d](https://github.com/uFawkes/fawkes/commit/0bc744d5c5071698bbe2f2a3f007e8a905fe8c9b))
+
+
+### Fixed
+
+* **agents:** require top-level skills in an agent's preload list ([#4028](https://github.com/uFawkes/fawkes/issues/4028)) ([73e08cc](https://github.com/uFawkes/fawkes/commit/73e08cc0c057d8d08871f4f97aa1989e58e096e5)), refs [#3939](https://github.com/uFawkes/fawkes/issues/3939)
+* **agents:** stop pre-commit-local rewriting unstaged work ([#4026](https://github.com/uFawkes/fawkes/issues/4026)) ([f02f14b](https://github.com/uFawkes/fawkes/commit/f02f14bf095db1a20afdaefd67ce48e5869409ea)), refs [#3939](https://github.com/uFawkes/fawkes/issues/3939)
+* **bootstrap:** pin networking, golden paths and GitHub OAuth too ([#4021](https://github.com/uFawkes/fawkes/issues/4021)) ([b09697b](https://github.com/uFawkes/fawkes/commit/b09697bcfe50b18b116928f29081398e716e6fe6)), refs [#2353](https://github.com/uFawkes/fawkes/issues/2353)
+* **ci:** give the nightly canary 90 more seconds ([#3057](https://github.com/uFawkes/fawkes/issues/3057)) ([#4074](https://github.com/uFawkes/fawkes/issues/4074)) ([dcc328d](https://github.com/uFawkes/fawkes/commit/dcc328dd0ef593f5ceef9d453b8e3c4521fd086f))
+* **ci:** route the issues the nightly job opens ([#4025](https://github.com/uFawkes/fawkes/issues/4025)) ([28a4075](https://github.com/uFawkes/fawkes/commit/28a4075d4f841d674f7b5391b7150d30d585f13f))
+* **dora:** keep the environment on deploy events ([#3179](https://github.com/uFawkes/fawkes/issues/3179)) ([#4053](https://github.com/uFawkes/fawkes/issues/4053)) ([2ee0507](https://github.com/uFawkes/fawkes/commit/2ee0507b9d0928bcd528934f6cef35bc0f228dc0))
+* **dora:** subtract each canary run exactly once ([#3057](https://github.com/uFawkes/fawkes/issues/3057)) ([#4072](https://github.com/uFawkes/fawkes/issues/4072)) ([8bd38c0](https://github.com/uFawkes/fawkes/commit/8bd38c01186086a1484b59436018c6f7d4027339))
+* **ignite:** run the bootstrap from one ordered step table ([#4042](https://github.com/uFawkes/fawkes/issues/4042)) ([bd54cda](https://github.com/uFawkes/fawkes/commit/bd54cdaa205ae4587d2e1c06497169d914482045))
+* **kyverno:** name the registry secret in the image signature check ([#4016](https://github.com/uFawkes/fawkes/issues/4016)) ([b4d2663](https://github.com/uFawkes/fawkes/commit/b4d2663b67e445810e02e8ebfe5052d250a2e4c7))
+* **skills:** keep secret values off the command line, pin CI actions ([#4029](https://github.com/uFawkes/fawkes/issues/4029)) ([0c829e9](https://github.com/uFawkes/fawkes/commit/0c829e9a66d8a1e987fac4503d34b29ef4f569ef)), refs [#3939](https://github.com/uFawkes/fawkes/issues/3939)
+* **skills:** point observability skills at what Argo CD deploys ([#4027](https://github.com/uFawkes/fawkes/issues/4027)) ([4858887](https://github.com/uFawkes/fawkes/commit/4858887c505257c81dd90daacb39ef3b6b624844)), refs [#3939](https://github.com/uFawkes/fawkes/issues/3939)
+* **tekton:** record a staging promotion as a staging deployment ([#4049](https://github.com/uFawkes/fawkes/issues/4049)) ([51375e7](https://github.com/uFawkes/fawkes/commit/51375e770d4b1ca17939d5d695cb93d3d98f2c71)), refs [#4037](https://github.com/uFawkes/fawkes/issues/4037)
+* **tekton:** retry the registry calls when joining images ([#4032](https://github.com/uFawkes/fawkes/issues/4032)) ([6bba7a0](https://github.com/uFawkes/fawkes/commit/6bba7a0751504c4a9899a54e382b6b92ba937702))
+* **templates:** give the Python service README the pipeline's lint ([#4030](https://github.com/uFawkes/fawkes/issues/4030)) ([787d0f5](https://github.com/uFawkes/fawkes/commit/787d0f5d71c67b5474419dfb98022166547c8484)), refs [#4020](https://github.com/uFawkes/fawkes/issues/4020)
+
+
+### Docs
+
+* **ac-beta:** update the AC-BETA-01 and 05 evidence rows ([#4024](https://github.com/uFawkes/fawkes/issues/4024)) ([3461be2](https://github.com/uFawkes/fawkes/commit/3461be2a2847ca3aead23ab8428e237e20744183))
+* **agents:** apply the owner's three 3939 prompt decisions ([#4044](https://github.com/uFawkes/fawkes/issues/4044)) ([cf37d1d](https://github.com/uFawkes/fawkes/commit/cf37d1d707d1b19edb03c3b502f182f66ffcd16b)), refs [#3939](https://github.com/uFawkes/fawkes/issues/3939)
+* **ai-sdlc:** plan, research and spec for 0.8 Live status ([#4052](https://github.com/uFawkes/fawkes/issues/4052)) ([d72dc8d](https://github.com/uFawkes/fawkes/commit/d72dc8d929342574bf285e33fcbe71ec69b24064))
+* **docs:** list the supported tools and how deep each goes ([#3179](https://github.com/uFawkes/fawkes/issues/3179)) ([#4054](https://github.com/uFawkes/fawkes/issues/4054)) ([8d8cd5d](https://github.com/uFawkes/fawkes/commit/8d8cd5db6e51770f15211c5cecd505521e988ad9))
+* **dora:** plan a window Prometheus can hold ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4073](https://github.com/uFawkes/fawkes/issues/4073)) ([e711d0f](https://github.com/uFawkes/fawkes/commit/e711d0fce9e05e124a4e6868388c28e3232cc71c))
+* **dora:** show how to send deploy events from any CI/CD tool ([#3179](https://github.com/uFawkes/fawkes/issues/3179)) ([#4059](https://github.com/uFawkes/fawkes/issues/4059)) ([f11c498](https://github.com/uFawkes/fawkes/commit/f11c4985ccf606d14ae8a206e1ba7e9b07a2116d))
+* **ignite:** plan the step table and correct KL-01 ([#4041](https://github.com/uFawkes/fawkes/issues/4041)) ([d980acb](https://github.com/uFawkes/fawkes/commit/d980acb391015394a8917e8b52a9f1e933acf92d))
+* **infra:** plan one Terraform root table and CI applies for AKS ([#4050](https://github.com/uFawkes/fawkes/issues/4050)) ([c403f94](https://github.com/uFawkes/fawkes/commit/c403f94e8905a6113f85ac6c268abce88a9af84f)), refs [#4036](https://github.com/uFawkes/fawkes/issues/4036)
+* **otel:** plan a separate collector for public deploy events ([#4064](https://github.com/uFawkes/fawkes/issues/4064)) ([#4067](https://github.com/uFawkes/fawkes/issues/4067)) ([e40f4a1](https://github.com/uFawkes/fawkes/commit/e40f4a10f8513ff398c566e281eb93a84c6cf245))
+* **roadmap:** add the Terraform root table goal to 0.6 ([#4043](https://github.com/uFawkes/fawkes/issues/4043)) ([1d74e46](https://github.com/uFawkes/fawkes/commit/1d74e466323ad792bcbe37339aaf3b659d7c828d)), refs [#4036](https://github.com/uFawkes/fawkes/issues/4036)
+
+
+### Changed
+
+* **otel:** take the public endpoint out of the node collector ([#4064](https://github.com/uFawkes/fawkes/issues/4064)) ([#4070](https://github.com/uFawkes/fawkes/issues/4070)) ([b783cd8](https://github.com/uFawkes/fawkes/commit/b783cd8d9f94829ba4f058a8a7bbc52cedabdf29))
+
+
+### Chores
+
+* **deps-dev:** bump js-yaml ([#4066](https://github.com/uFawkes/fawkes/issues/4066)) ([6d805a9](https://github.com/uFawkes/fawkes/commit/6d805a9c6bbb6016deb7696bc4a2fe88cef7f221))
+* **deps-dev:** bump minimatch in /design-system ([#4065](https://github.com/uFawkes/fawkes/issues/4065)) ([ee15f47](https://github.com/uFawkes/fawkes/commit/ee15f472e322bd39b94d7cc3efb8e19a84691a26))
+* **ignite:** one table of cloud providers ([#4047](https://github.com/uFawkes/fawkes/issues/4047)) ([0760330](https://github.com/uFawkes/fawkes/commit/07603303c26035f7ce6a99a7da2adeb4247572d4)), refs [#4039](https://github.com/uFawkes/fawkes/issues/4039)
+* **skills:** graduate the runtime-operations cluster-drift skill ([#4013](https://github.com/uFawkes/fawkes/issues/4013)) ([dda05db](https://github.com/uFawkes/fawkes/commit/dda05db97ee4eed19649f211e3f61e1ef2cb9299)), refs [#2741](https://github.com/uFawkes/fawkes/issues/2741)
+* **templates:** run the Java service on the shared pipeline ([#4061](https://github.com/uFawkes/fawkes/issues/4061)) ([287754a](https://github.com/uFawkes/fawkes/commit/287754a9d74ab629d9f4bd0428b2885b50f477ff))
+* **templates:** run the Node.js service on the shared pipeline ([#4063](https://github.com/uFawkes/fawkes/issues/4063)) ([600daed](https://github.com/uFawkes/fawkes/commit/600daed0e55900c40a96c39b6457c3a522f9cd0a))
+* **templates:** run the Python service on the shared pipeline ([#4060](https://github.com/uFawkes/fawkes/issues/4060)) ([898a3b6](https://github.com/uFawkes/fawkes/commit/898a3b64dc197bce632583e3f95f720e9fae2e67)), refs [#4048](https://github.com/uFawkes/fawkes/issues/4048)
+* **tooling:** run ignite.sh in a pinned tools image ([#4015](https://github.com/uFawkes/fawkes/issues/4015)) ([d1ba453](https://github.com/uFawkes/fawkes/commit/d1ba45340ff43516cce40c1c971eb3bc18f2b729))
+
 ## [0.4.9](https://github.com/uFawkes/fawkes/compare/v0.4.8...v0.4.9) (2026-12-31)
 
 

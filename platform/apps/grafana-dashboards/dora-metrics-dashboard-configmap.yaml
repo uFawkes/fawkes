@@ -93,7 +93,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Successful Argo CD syncs per day, averaged over 30 days, in every environment. That is more than production deployments, so the bands below flatter it. Services deployed by other CI/CD tools count through their production deploy events (#3179).\n\n**DORA 2026 Performance Bands:**\n- Elite: On-demand (multiple per day)\n- High: <= 1/week\n- Medium: <= 1/month\n- Low: < 1/month",
+          "description": "Successful Argo CD syncs per day, averaged over 7 days, in every environment. That is more than production deployments, so the bands below flatter it. Services deployed by other CI/CD tools count through their production deploy events (#3179).\n\n**DORA 2026 Performance Bands:**\n- Elite: On-demand (multiple per day)\n- High: <= 1/week\n- Medium: <= 1/month\n- Low: < 1/month",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -153,13 +153,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:deployment_frequency:rate30d",
+              "expr": "dora:deployment_frequency:rate7d",
               "instant": true,
               "legendFormat": "Deployments / day",
               "refId": "A"
             }
           ],
-          "title": "Deployment Frequency (per day)",
+          "title": "Deployment Frequency (per day), 7d",
           "type": "stat"
         },
         {
@@ -167,7 +167,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -239,13 +239,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\"}) or dora:event_lead_time_hours:p50_30d_by_service",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\"}) or dora:event_lead_time_hours:p50_7d_by_service",
               "instant": true,
               "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
           ],
-          "title": "Change Lead Time (hours)",
+          "title": "Change Lead Time (hours), 30d",
           "type": "stat"
         },
         {
@@ -253,7 +253,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Percentage of production deployments that resulted in failures or incidents (30d).\n\n- **Failed syncs:** Argo CD syncs that failed, over all syncs. Production deploy events from other CI/CD tools count too (#3179).\n- **Incidents after deploys:** ArgoCDAppDegraded incidents that began within 70 minutes of a successful sync, over successful syncs (#1805).\n\n**DORA 2026 Performance Bands:**\n- Elite: 0-5%\n- High: 5-15%\n- Medium: 15-30%\n- Low: > 30%",
+          "description": "Percentage of production deployments that resulted in failures or incidents (7d).\n\n- **Failed syncs:** Argo CD syncs that failed, over all syncs. Production deploy events from other CI/CD tools count too (#3179).\n- **Incidents after deploys:** ArgoCDAppDegraded incidents that began within 70 minutes of a successful sync, over successful syncs (#1805).\n\n**DORA 2026 Performance Bands:**\n- Elite: 0-5%\n- High: 5-15%\n- Medium: 15-30%\n- Low: > 30%",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -325,9 +325,9 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:change_failure_rate:ratio30d",
+              "expr": "dora:change_failure_rate:ratio7d",
               "instant": true,
-              "legendFormat": "Failed syncs (30d)",
+              "legendFormat": "Failed syncs (7d)",
               "refId": "A"
             },
             {
@@ -335,13 +335,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:change_failure_rate:incident_ratio30d",
+              "expr": "dora:change_failure_rate:incident_ratio7d",
               "instant": true,
-              "legendFormat": "Incidents after deploys (30d)",
+              "legendFormat": "Incidents after deploys (7d)",
               "refId": "B"
             }
           ],
-          "title": "Change Failure Rate (%)",
+          "title": "Change Failure Rate (%), 7d",
           "type": "stat"
         },
         {
@@ -349,7 +349,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Average time, in hours, for production apps to recover from incidents caused by a change (30d): ArgoCDAppDegraded incidents that began within 70 minutes of a successful sync, measured from start to clear (#3032). Open outages are not counted; see Current Outage Age.",
+          "description": "Average time, in hours, for production apps to recover from incidents caused by a change (7d): ArgoCDAppDegraded incidents that began within 70 minutes of a successful sync, measured from start to clear (#3032). Open outages are not counted; see Current Outage Age.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -420,13 +420,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:fdrt_hours:avg30d",
+              "expr": "dora:fdrt_hours:avg7d",
               "instant": true,
-              "legendFormat": "Recovery time (30d)",
+              "legendFormat": "Recovery time (7d)",
               "refId": "A"
             }
           ],
-          "title": "Failed Deployment Recovery Time (hours)",
+          "title": "Failed Deployment Recovery Time (hours), 7d",
           "type": "stat"
         },
         {
@@ -434,7 +434,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Share of production ingress requests (namespace prod) that did not return a 5xx, per service (30d, #3031). The target is 99.5%.",
+          "description": "Share of production ingress requests (namespace prod) that did not return a 5xx, per service (7d, #3031). The target is 99.5%.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -487,13 +487,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:availability:ratio30d_by_service",
+              "expr": "dora:availability:ratio7d_by_service",
               "instant": true,
               "legendFormat": "{{service}}",
               "refId": "A"
             }
           ],
-          "title": "Reliability: availability by service (%)",
+          "title": "Reliability: availability by service (%), 7d",
           "type": "stat"
         },
         {
@@ -583,7 +583,7 @@ data:
           },
           "id": 200,
           "panels": [],
-          "title": "DORA Metric Trends (30d Rolling)",
+          "title": "DORA Metric Trends",
           "type": "row"
         },
         {
@@ -591,7 +591,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Deployment frequency trend over the selected time range. Shows successful Argo CD syncs in every environment, not only production, over a 30-day rolling window. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
+          "description": "Deployment frequency trend over the selected time range. Shows successful Argo CD syncs in every environment, not only production, over a 7-day rolling window. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -684,12 +684,12 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:deployment_frequency:rate30d",
+              "expr": "dora:deployment_frequency:rate7d",
               "legendFormat": "Deployment Frequency",
               "refId": "A"
             }
           ],
-          "title": "Deployment Frequency Trend (per day)",
+          "title": "Deployment Frequency Trend (per day), 7d",
           "type": "timeseries"
         },
         {
@@ -697,7 +697,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -791,12 +791,12 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\"}) or dora:event_lead_time_hours:p50_30d_by_service",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\"}) or dora:event_lead_time_hours:p50_7d_by_service",
               "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
           ],
-          "title": "Change Lead Time Trend (hours)",
+          "title": "Change Lead Time Trend (hours), 30d",
           "type": "timeseries"
         },
         {
@@ -804,7 +804,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Change failure rate trend over the selected time range. Shows percentage of production deployments causing failures over 30-day rolling window. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
+          "description": "Change failure rate trend over the selected time range. Shows percentage of production deployments causing failures over a 7-day rolling window. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -900,12 +900,12 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:change_failure_rate:ratio30d",
+              "expr": "dora:change_failure_rate:ratio7d",
               "legendFormat": "Change Failure Rate",
               "refId": "A"
             }
           ],
-          "title": "Change Failure Rate Trend (%)",
+          "title": "Change Failure Rate Trend (%), 7d",
           "type": "timeseries"
         },
         {
@@ -1200,7 +1200,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Deployment Frequency performance band: Elite (>=30/30d), High (>=4/30d), Medium (>=1/30d), Low (<1/30d). Services deployed by other CI/CD tools count through their production deploy events (#3179).",
+          "description": "Deployment Frequency performance band: Elite (>=30 a month), High (>=4 a month), Medium (>=1 a month), Low (<1 a month). Services deployed by other CI/CD tools count through their production deploy events (#3179).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1260,13 +1260,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:deployment_frequency:rate30d",
+              "expr": "dora:deployment_frequency:rate7d",
               "instant": true,
               "legendFormat": "Deploy Freq",
               "refId": "A"
             }
           ],
-          "title": "Deploy Freq Band (per day)",
+          "title": "Deploy Freq Band (per day), 7d",
           "type": "stat"
         },
         {
@@ -1274,7 +1274,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1346,13 +1346,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\"}) or dora:event_lead_time_hours:p50_30d_by_service",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\"}) or dora:event_lead_time_hours:p50_7d_by_service",
               "instant": true,
               "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
           ],
-          "title": "Change Lead Time Band (hours)",
+          "title": "Change Lead Time Band (hours), 30d",
           "type": "stat"
         },
         {
@@ -1432,13 +1432,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:change_failure_rate:ratio30d",
+              "expr": "dora:change_failure_rate:ratio7d",
               "instant": true,
               "legendFormat": "CFR",
               "refId": "A"
             }
           ],
-          "title": "CFR Band (%)",
+          "title": "CFR Band (%), 7d",
           "type": "stat"
         },
         {
@@ -1600,7 +1600,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Current status of all DORA recording rules. Value 1 = rule evaluated successfully, 0 = rule absent or failing. Change Failure Rate also reads 0 after 30 days with no sync.",
+          "description": "Current status of all DORA recording rules. Value 1 = rule evaluated successfully, 0 = rule absent or failing. Change Failure Rate also reads 0 after 7 days with no sync.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1667,7 +1667,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "count(dora:deployment_frequency:rate30d) or vector(0)",
+              "expr": "count(dora:deployment_frequency:rate7d) or vector(0)",
               "instant": true,
               "legendFormat": "Deployment Frequency",
               "refId": "A"
@@ -1677,7 +1677,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "count(dora:lead_time_hours:p50_30d) or vector(0)",
+              "expr": "count(dora:lead_time_hours:p50_7d) or vector(0)",
               "instant": true,
               "legendFormat": "Pipeline run time",
               "refId": "B"
@@ -1687,7 +1687,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "count(dora:change_failure_rate:ratio30d) or vector(0)",
+              "expr": "count(dora:change_failure_rate:ratio7d) or vector(0)",
               "instant": true,
               "legendFormat": "Change Failure Rate",
               "refId": "C"
@@ -1720,7 +1720,7 @@ data:
         },
         {
           "id": 60,
-          "title": "fawkes-on-fawkes: Deployment Frequency",
+          "title": "fawkes-on-fawkes: Deployment Frequency, 30d",
           "type": "stat",
           "datasource": {
             "type": "prometheus",
@@ -1766,7 +1766,7 @@ data:
         },
         {
           "id": 61,
-          "title": "fawkes-on-fawkes: Lead Time for Changes",
+          "title": "fawkes-on-fawkes: Lead Time for Changes, 30d",
           "type": "stat",
           "datasource": {
             "type": "prometheus",
@@ -1825,8 +1825,8 @@ data:
         {
           "id": 70,
           "type": "timeseries",
-          "description": "Successful Argo CD syncs per day over 30 days, per application. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
-          "title": "Deployment Frequency by service (per day)",
+          "description": "Successful Argo CD syncs per day over 7 days, per application. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
+          "title": "Deployment Frequency by service (per day), 7d",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1845,7 +1845,7 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:deployment_frequency:rate30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
+              "expr": "dora:deployment_frequency:rate7d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}}",
               "refId": "A"
             }
@@ -1854,8 +1854,8 @@ data:
         {
           "id": 71,
           "type": "timeseries",
-          "description": "Failed Argo CD syncs over all syncs in 30 days, per application. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
-          "title": "Change Failure Rate by service (%)",
+          "description": "Failed Argo CD syncs over all syncs in 7 days, per application. Services deployed by other CI/CD tools count through their production deploy events (#3179).",
+          "title": "Change Failure Rate by service (%), 7d",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1876,12 +1876,12 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:change_failure_rate:ratio30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
+              "expr": "dora:change_failure_rate:ratio7d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}} failed syncs",
               "refId": "A"
             },
             {
-              "expr": "dora:change_failure_rate:incident_ratio30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
+              "expr": "dora:change_failure_rate:incident_ratio7d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}} incidents after deploys",
               "refId": "B"
             }
@@ -1919,7 +1919,7 @@ data:
         {
           "id": 73,
           "type": "timeseries",
-          "title": "Pipeline Run Time by service (hours)",
+          "title": "Pipeline Run Time by service (hours), 7d",
           "description": "Median Tekton pipeline run time per service. A stand-in, not DORA's change lead time, which runs from commit to production. Every language's service runs through the one python-fawkes-path-pipeline today, so this panel shows python-fawkes-path for all of them and stays empty when another service is chosen.",
           "datasource": {
             "type": "prometheus",
@@ -1939,7 +1939,7 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:lead_time_hours:p50_30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
+              "expr": "dora:lead_time_hours:p50_7d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}}",
               "refId": "A"
             }
@@ -1948,8 +1948,8 @@ data:
         {
           "id": 74,
           "type": "timeseries",
-          "title": "Failed Deployment Recovery Time by service (hours)",
-          "description": "Mean length of the change-caused incidents that cleared in the last 30 days, per service. Empty until a change-caused incident has cleared; an open outage shows in Current Outage Age instead.",
+          "title": "Failed Deployment Recovery Time by service (hours), 7d",
+          "description": "Mean length of the change-caused incidents that cleared in the last 7 days, per service. Empty until a change-caused incident has cleared; an open outage shows in Current Outage Age instead.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1969,7 +1969,7 @@ data:
           },
           "targets": [
             {
-              "expr": "dora:fdrt_hours:avg30d_by_app{name=~\"($app)(-staging|-prod)?\"}",
+              "expr": "dora:fdrt_hours:avg7d_by_app{name=~\"($app)(-staging|-prod)?\"}",
               "legendFormat": "{{name}}",
               "refId": "A"
             }
@@ -1978,8 +1978,8 @@ data:
         {
           "id": 75,
           "type": "timeseries",
-          "title": "Change Lead Time by service (hours)",
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "title": "Change Lead Time by service (hours), 30d",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1999,7 +1999,7 @@ data:
           },
           "targets": [
             {
-              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\",exported_service=~\"$app\"}) or dora:event_lead_time_hours:p50_30d_by_service{exported_service=~\"$app\"}",
+              "expr": "max by (exported_service) (fawkes_service_change_lead_time_hours{exported_service!=\"\",exported_service=~\"$app\"}) or dora:event_lead_time_hours:p50_7d_by_service{exported_service=~\"$app\"}",
               "legendFormat": "{{exported_service}}",
               "refId": "A"
             }
@@ -2023,7 +2023,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median Tekton pipeline run time over 30 days (hours). A stand-in, not DORA's change lead time, which runs from commit to production. It leaves out review, waiting and the production promotion, so it reads much lower and no DORA performance band applies.",
+          "description": "Median Tekton pipeline run time over 7 days (hours). A stand-in, not DORA's change lead time, which runs from commit to production. It leaves out review, waiting and the production promotion, so it reads much lower and no DORA performance band applies.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2094,13 +2094,13 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:lead_time_hours:p50_30d",
+              "expr": "dora:lead_time_hours:p50_7d",
               "instant": true,
-              "legendFormat": "P50 pipeline run time (30d)",
+              "legendFormat": "P50 pipeline run time (7d)",
               "refId": "A"
             }
           ],
-          "title": "Pipeline Run Time (hours)",
+          "title": "Pipeline Run Time (hours), 7d",
           "type": "stat"
         },
         {
@@ -2108,7 +2108,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median Tekton pipeline run time over the selected time range, 30-day rolling window. A stand-in, not DORA's change lead time, which runs from commit to production.",
+          "description": "Median Tekton pipeline run time over the selected time range, 7-day rolling window. A stand-in, not DORA's change lead time, which runs from commit to production.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2201,12 +2201,12 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "dora:lead_time_hours:p50_30d",
+              "expr": "dora:lead_time_hours:p50_7d",
               "legendFormat": "P50 pipeline run time",
               "refId": "A"
             }
           ],
-          "title": "Pipeline Run Time Trend (hours)",
+          "title": "Pipeline Run Time Trend (hours), 7d",
           "type": "timeseries"
         }
       ],
@@ -2243,7 +2243,7 @@ data:
               "type": "prometheus",
               "uid": "prometheus"
             },
-            "query": "label_values(dora:deploys:count30d, name)",
+            "query": "label_values(dora:deploys:count7d, name)",
             "regex": "/^(.+?)(?:-staging|-prod)?$/",
             "includeAll": true,
             "multi": true,
@@ -2257,7 +2257,7 @@ data:
         ]
       },
       "time": {
-        "from": "now-30d",
+        "from": "now-7d",
         "to": "now"
       },
       "timepicker": {

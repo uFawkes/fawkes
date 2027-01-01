@@ -57,7 +57,7 @@ def test_the_names_are_the_ones_the_rules_subtract() -> None:
     names = set(metrics(body))
     assert names == {"fawkes_canary_argocd_syncs_total", "fawkes_canary_pipelinerun_duration_seconds_bucket"}
     for name in names:
-        assert f"increase({name}" in RULES, name
+        assert f"over_time({name}" in RULES, name
 
 
 def test_the_sync_is_one_delta_labelled_like_argo_cds_counter() -> None:
