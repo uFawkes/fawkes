@@ -1,0 +1,236 @@
+# Copyright (c) 2025  Philip Ruff
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+# OR OTHER DEALINGS IN THE SOFTWARE.
+
+# The collector for deploy events that other teams' CI/CD tools send from outside the cluster (#3179, #4064).
+# It is apart from otel-collector because that one runs as root on every node and reads every pod's logs.
+# Plan: docs/ai-sdlc/deploy-event-collector/plan.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: deploy-event-collector
+  namespace: argocd
+  labels:
+    app: deploy-event-collector
+    component: observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+
+  source:
+    repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+    chart: opentelemetry-collector
+    targetRevision: "0.182.0"
+    helm:
+      values: |
+        fullnameOverride: deploy-event-collector
+        # As in otel-collector: keep the component names as written in config: below.
+        rewriteDeprecatedComponentNames: false
+
+        mode: deployment
+        replicaCount: 1
+
+        image:
+          repository: otel/opentelemetry-collector-contrib
+
+        resources:
+          requests:
+            cpu: 20m
+            memory: 128Mi
+          limits:
+            cpu: 200m
+            memory: 384Mi
+
+        # It never calls the Kubernetes API: no role, and no token in the pod.
+        serviceAccount:
+          create: true
+          automountServiceAccountToken: false
+
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+          seccompProfile:
+            type: RuntimeDefault
+
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+
+        # null removes a chart default. Without it the chart also starts OTLP, Jaeger and Zipkin receivers that need
+        # no token.
+        config:
+          receivers:
+            otlp: null
+            jaeger: null
+            zipkin: null
+            prometheus: null
+            otlp/external:
+              protocols:
+                http:
+                  endpoint: 0.0.0.0:4319
+                  max_request_body_size: 65536
+                  auth:
+                    authenticator: bearertokenauth/external
+
+          processors:
+            memory_limiter:
+              check_interval: 1s
+              limit_mib: 300
+              spike_limit_mib: 60
+              limit_percentage: null
+              spike_limit_percentage: null
+            # A sender's token may write deploy events and nothing else.
+            filter/cdevents:
+              error_mode: propagate
+              metrics:
+                metric:
+                  - 'not IsMatch(name, "^cdevents\\.(service\\.deployed|change\\.lead_time)$")'
+            # The DORA rules count each event once per host_name, so the sender doesn't get to choose it.
+            resource/external:
+              attributes:
+                - key: host.name
+                  value: ${env:K8S_NODE_NAME}
+                  action: upsert
+            # prometheusremotewrite drops the deltas that senders use. Keep each series for the 30-day DORA window.
+            deltatocumulative:
+              max_stale: 768h
+              max_streams: 10000
+            batch:
+              timeout: 10s
+              send_batch_size: 1000
+              send_batch_max_size: 2000
+
+          exporters:
+            debug: null
+            prometheusremotewrite:
+              endpoint: "http://prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/write"
+              tls:
+                insecure: true
+              resource_to_telemetry_conversion:
+                enabled: true
+
+          extensions:
+            health_check:
+              endpoint: 0.0.0.0:13133
+            # A missing file must not stop the collector: it starts, answers 401, and keeps looking.
+            bearertokenauth/external:
+              scheme: Bearer
+              filename: /etc/otel-ingest/token
+              retry_on_failure:
+                enabled: true
+                interval: 30s
+
+          service:
+            extensions:
+              - health_check
+              - bearertokenauth/external
+            pipelines:
+              logs: null
+              metrics: null
+              traces: null
+              metrics/cdevents:
+                receivers:
+                  - otlp/external
+                processors:
+                  - memory_limiter
+                  - filter/cdevents
+                  - resource/external
+                  - deltatocumulative
+                  - batch
+                exporters:
+                  - prometheusremotewrite
+
+        ports:
+          otlp:
+            enabled: false
+          otlp-http:
+            enabled: false
+          jaeger-compact:
+            enabled: false
+          jaeger-thrift:
+            enabled: false
+          jaeger-grpc:
+            enabled: false
+          zipkin:
+            enabled: false
+          otlp-external:
+            enabled: true
+            containerPort: 4319
+            servicePort: 4319
+            protocol: TCP
+          metrics:
+            enabled: true
+            containerPort: 8888
+            servicePort: 8888
+            protocol: TCP
+
+        # https://otlp.platform.ufawkes.dev/v1/metrics. The token authenticates; the limits, per source address, only
+        # narrow who can try.
+        ingress:
+          enabled: true
+          ingressClassName: nginx
+          annotations:
+            cert-manager.io/cluster-issuer: letsencrypt-prod
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
+            nginx.ingress.kubernetes.io/limit-rpm: "30"
+            nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+            nginx.ingress.kubernetes.io/limit-connections: "5"
+            nginx.ingress.kubernetes.io/proxy-body-size: 64k
+          hosts:
+            - host: otlp.platform.ufawkes.dev
+              paths:
+                - path: /v1/metrics
+                  pathType: Exact
+                  port: 4319
+          tls:
+            - secretName: deploy-event-tls
+              hosts:
+                - otlp.platform.ufawkes.dev
+
+        extraEnvs:
+          - name: K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+
+        extraVolumes:
+          - name: ingest-token
+            secret:
+              secretName: otel-ingest-token
+              optional: true
+        extraVolumeMounts:
+          - name: ingest-token
+            mountPath: /etc/otel-ingest
+            readOnly: true
+
+        podMonitor:
+          enabled: true
+          metricsEndpoints:
+            - port: metrics
+              interval: 30s
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  # No syncPolicy: platform-applicationset.yaml sets the same one on every Application it creates.

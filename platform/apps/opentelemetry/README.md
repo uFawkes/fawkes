@@ -161,6 +161,9 @@ View traces in Grafana by querying Tempo with:
 ## Configuration Files
 
 - `otel-collector-application.yaml` - ArgoCD Application manifest
+- `deploy-event-collector-application.yaml` - a second, non-root collector for deploy events from other teams' CI/CD
+  tools. It serves the public address, `otlp.platform.ufawkes.dev`
+  ([plan](../../../docs/ai-sdlc/deploy-event-collector/plan.md))
 - `sample-app/` - Sample instrumented application
 - `test-otel-deployment.sh` - Validation test script
 

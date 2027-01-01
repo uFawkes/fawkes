@@ -60,7 +60,8 @@ The owner approved building this on 31 Dec 2026.
 - **Counters per pod.** The collector runs as a DaemonSet, so a deploy reaches whichever pod the Service picks. Each
   pod keeps its own counter, and this pipeline sets `host.name` to the pod's node, whatever the sender put there. The
   rules sum over `host_name`. The alternative is a one-replica gateway collector for external
-  ingest, which keeps one counter but adds an Application. Recommendation: the DaemonSet first.
+  ingest, which keeps one counter but adds an Application. Recommendation: the DaemonSet first. Since 1 Jan 2027 that
+  alternative is planned in [deploy-event-collector](../deploy-event-collector/plan.md) (#4064).
 - **Sender.** One `curl` per deploy: an OTLP/HTTP JSON body with a monotonic sum, delta temporality, value 1,
   attributes `service`, `environment` and `outcome`.
 
