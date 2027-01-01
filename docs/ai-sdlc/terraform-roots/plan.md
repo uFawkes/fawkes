@@ -23,6 +23,8 @@ a test fails when the repo disagrees. `infra/azure`, which makes the cluster, is
 - **CI would write AWS state to the wrong key.** The repo variable `TF_STATE_KEY_PREFIX` is `azure`,
   so CI builds `azure/infra-aws.tfstate`; `infra/aws/backend.hcl.example` says `aws/terraform.tfstate`.
   The same kind of mismatch made CI plan a second Azure cluster in #3306.
+- **The hosted apply job cannot find its plan file.** It enters `infra/<root>` and opens
+  `../tfplans/<root>.tfplan`, one level short. Only AWS uses that job today, so it has never run.
 - **`infra/azure` takes two things from whoever runs it.** The caller's public IP
   (`data.http.my_ip`) is allowed on the API server, Key Vault and backup storage. The caller's identity
   (`azurerm_client_config`) becomes cluster admin. A CI apply would hand both to the runner.
@@ -48,8 +50,8 @@ One PR each, tests first.
 
 | # | Change | Files | Needs |
 | --- | --- | --- | --- |
-| 1 | `infra/roots.json` with the five roots above. Each row: path, backend, state key, who plans, who applies, reason. Tests compare it with the directories, the backends and both workflows | `infra/roots.json`, `tests/unit/test_terraform_roots.py`, KL-01 | — |
-| 2 | Root selection and state keys in both workflows come from the table. The AWS key is fixed here | `terraform-plan.yml`, `terraform-apply.yml`, their two test files | 1; owner's yes for workflow edits |
+| 1 | `infra/roots.json` with the five roots above. Each row: path, backend, state key, who plans, who applies, reason. Tests compare it with the directories, the backends and both workflows | `infra/roots.json`, `tests/unit/test_terraform_roots.py` (runs the workflow steps with `terraform` stubbed), KL-01 | — |
+| 2 | Root selection and state keys in both workflows come from the table. The AWS key and the plan-file path are fixed here, which turns two expected failures in batch 1's tests into passes | `terraform-plan.yml`, `terraform-apply.yml`, their two test files | 1; owner's yes for workflow edits |
 | 3 | `infra/azure` takes `allowed_ips` and `cluster_admin_group_id`. The IP lookup and caller identity go. The kubeconfig file becomes optional. `ignite.sh` fills in unset inputs | `infra/azure/main.tf`, `variables.tf`, `tests/`, `scripts/lib/providers/azure.sh`, its bats test | Can run beside 1 and 2 |
 | 4 | Owner setup, below | none | — |
 | 5 | CI plans and applies `infra/azure` on `main`. The table row changes and the two "applied by hand" skips go. A plan that deletes or replaces the cluster, a node pool or a vault fails before approval | both workflows, `infra/roots.json`, tests | 2, 3, 4; owner's yes |
