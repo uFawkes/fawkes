@@ -182,25 +182,19 @@ spec:
                   )
               # Canary deploys (#3057): the nightly run reports each canary as
               # fawkes_canary_argocd_syncs_total{name,phase}; Argo CD's counter cannot tell them apart.
+              # One sample per canary, so counted, not increased.
               - record: "dora:canary_syncs:increase30d"
                 expr: |
-                  sum by (name, phase) (
-                    increase(fawkes_canary_argocd_syncs_total[30d])
-                    + (
-                      (min_over_time(fawkes_canary_argocd_syncs_total[30d])
-                        unless last_over_time(fawkes_canary_argocd_syncs_total[5d] offset 30d))
-                      or 0 * min_over_time(fawkes_canary_argocd_syncs_total[30d])
-                    )
-                  )
+                  sum by (name, phase) (count_over_time(fawkes_canary_argocd_syncs_total[30d]))
               # Every dora:* sync rule below reads this one: syncs in 30 days, canaries removed.
               - record: "dora:argocd_syncs:increase30d"
                 expr: |
                   clamp_min(
-                    dora:argocd_syncs_all:increase30d
-                    - on (name, phase) group_left () dora:canary_syncs:increase30d,
+                    sum by (name, phase) (dora:argocd_syncs_all:increase30d)
+                    - on (name, phase) dora:canary_syncs:increase30d,
                     0
                   )
-                  or dora:argocd_syncs_all:increase30d
+                  or sum by (name, phase) (dora:argocd_syncs_all:increase30d)
               # Deploy events from other CI/CD tools (#3179): one sample per deploy, so counted, not increased.
               - record: "dora:event_deploys:count30d"
                 expr: |
@@ -250,11 +244,11 @@ spec:
               - record: "dora:canary_pipelinerun_duration_bucket:increase30d"
                 expr: |
                   sum by (le, pipeline) (
-                    increase(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
-                    + (
-                      (min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
-                        unless last_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[5d] offset 30d))
-                      or 0 * min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+                    label_replace(
+                      max_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+                      - min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+                      + clamp_max(min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d]), 1),
+                      "le", "$1.0", "le", "([0-9]+)"
                     )
                   )
               - record: "dora:pipelinerun_duration_bucket:increase30d"
