@@ -30,6 +30,12 @@ on:
   # Plans the AKS Argo CD root on main without a code change (#3049): a re-run of an old run reuses
   # that run's commit, and the AKS jobs otherwise start only on a push that touches infra/azure-argocd.
   workflow_dispatch:
+    inputs:
+      drill:
+        description: "Prove the failed-apply alert: fail the apply job before it checks out code, signs in or runs Terraform. Opens a real alert issue and changes nothing."
+        required: false
+        type: boolean
+        default: false
 
 # One apply at a time: a second queue waits instead of applying a stale plan artifact.
 concurrency:
@@ -58,7 +64,7 @@ jobs:
   terraform-apply:
     name: Terraform Apply
     needs: terraform-plan
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.terraform-plan.outputs.changes == 'true'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.terraform-plan.outputs.changes == 'true') || (inputs.drill && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: terraform-apply
@@ -77,6 +83,13 @@ jobs:
           echo "sha:${{ github.sha }}"
           echo "workflow:${{ github.workflow }}"
           echo "job:${{ github.job }}"
+
+      # Keep this second: after job-start, so the alert counts the job as started, and before anything can change.
+      - name: Fail on purpose (alert drill)
+        if: inputs.drill
+        run: |
+          echo "::error::Alert drill: this job fails on purpose. Nothing was applied."
+          exit 1
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -181,7 +194,7 @@ jobs:
   aks-plan:
     name: AKS Terraform Plan (self-hosted)
     needs: terraform-plan
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.terraform-plan.outputs.aks_root == 'true'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.terraform-plan.outputs.aks_root == 'true' && !inputs.drill
     runs-on: [self-hosted, fawkes-lan]
     timeout-minutes: 45
     permissions:

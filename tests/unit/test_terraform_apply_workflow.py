@@ -178,6 +178,44 @@ def test_a_rejected_approval_does_not_raise_the_failed_apply_alert() -> None:
         ), job
 
 
+# --- A drill proves the failed-apply alert without an apply (#2353) ---------------------------------------------------
+
+
+def test_the_drill_is_off_unless_someone_ticks_it() -> None:
+    drill = _on()["workflow_dispatch"]["inputs"]["drill"]
+    assert drill["type"] == "boolean"
+    assert drill["default"] is False
+
+
+def test_the_drill_fails_the_apply_job_before_it_can_reach_a_cloud() -> None:
+    """Right after job-start, so `started` is set (the alert needs it) and no code, login or Terraform has run."""
+    steps = _jobs()["terraform-apply"]["steps"]
+    assert steps[0]["id"] == "start"
+    drill = steps[1]
+    assert drill["if"] == "inputs.drill"
+    done = subprocess.run(["bash", "-c", drill["run"]], capture_output=True, text=True, check=False)
+    assert done.returncode == 1
+    assert "drill" in done.stdout.lower()
+    # Any later step that runs after a failure would undo the promise above; only the timestamp may.
+    after_failure = [s["name"] for s in steps[2:] if "always()" in str(s.get("if")) or "failure()" in str(s.get("if"))]
+    assert after_failure == ["job-finish"]
+
+
+def test_a_drill_starts_the_hosted_apply_job_on_main_only() -> None:
+    condition = _jobs()["terraform-apply"]["if"]
+    push, drill = condition.split(" || ")
+    assert "github.event_name == 'push'" in push and "outputs.changes == 'true'" in push
+    assert "inputs.drill" in drill
+    for part in (push, drill):
+        assert "github.ref == 'refs/heads/main'" in part
+
+
+def test_a_drill_never_starts_the_aks_jobs() -> None:
+    """A manual run normally plans AKS, and could then apply it. aks-apply needs aks-plan, so this stops both."""
+    assert "!inputs.drill" in _jobs()["aks-plan"]["if"]
+    assert _jobs()["aks-apply"]["needs"] == "aks-plan"
+
+
 # --- Dependabot pull requests cannot plan (#3093) ---------------------------------------------------------------------
 # Dependabot-triggered runs get Dependabot's secret store, not the Actions secrets, so `azure/login` has no client-id
 # and the plan fails before it reads any state. They are validated (fmt, init -backend=false, validate, tflint) instead.
