@@ -52,7 +52,8 @@ Not built yet. For the owner to review before task 4.
   only CDEvents series, not any metric name.
 - **Token.** `store-secrets.sh` generates `monitoring/otel-ingest-token` in each cluster's OpenBao, External Secrets
   syncs it, and the collector reads it from a mounted file. Adopters keep it as a CI secret. Rotating means a new
-  value in OpenBao and a collector restart.
+  value in OpenBao: the collector rereads the file, no restart needed (checked with the 0.165.0 image, 31 Dec 2026).
+  On a cluster that already runs, `scripts/store-secrets.sh` must run once to create the token.
 - **Ingress.** `otlp.platform.ufawkes.dev` on AKS, path `/v1/metrics` only, TLS from cert-manager, and an
   ingress-nginx rate limit. k3s-lan waits for its local-CA issuer (#2629).
 - **Counters per pod.** The collector runs as a DaemonSet, so a deploy reaches whichever pod the Service picks. Each

@@ -62,6 +62,10 @@ grafana_admin() { jq -n --arg p "$(rand 24)" '{"admin-user": "admin", "admin-pas
 
 webhook_key() { jq -n --arg t "$(rand 20)" '{secretToken: $t}'; }
 
+# The bearer token another team's CI/CD tool sends deploy events with (#3179). One token per line in the file the
+# OpenTelemetry collector reads.
+otel_ingest_token() { jq -n --arg t "$(rand 32)" '{token: $t}'; }
+
 # smart-alerting: a generated API token. The channel credentials (mattermost-webhook-url,
 # slack-webhook-url, pagerduty-api-key) are optional in the Deployment: add them with put-secret.sh.
 smart_alerting_secrets() { jq -n --arg t "$(rand 32)" '{"alerting-api-token": $t}'; }
@@ -116,6 +120,7 @@ db_login() {
 }
 
 store monitoring grafana-admin grafana_admin
+store monitoring otel-ingest-token otel_ingest_token
 # HMAC key for the GitHub webhook; paste the same value into the webhook's "Secret" field.
 store fawkes github-webhook-secret webhook_key
 store fawkes smart-alerting-secrets smart_alerting_secrets
