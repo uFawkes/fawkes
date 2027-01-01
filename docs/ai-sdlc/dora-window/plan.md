@@ -6,7 +6,7 @@
 | Milestone | 0.5 Self-serve delivery |
 | Track | `cluster`, access `fawkes-dev-aks` |
 | Planned by | Claude Code, Opus 5.6, read-only on the cluster |
-| Sign-off | @paruff: pending, with decisions 1 and 2 below |
+| Sign-off | @paruff: window decided (7 days, 1 January 2027); the plan itself is signed off by merging it |
 
 ## Objective
 
@@ -18,10 +18,10 @@ The rules read 30 days. Measured on 1 January 2027, Prometheus grows about 1.1 G
 holds about 14 days. The 30-day values can never be complete. The owner chose a shorter window over a larger volume
 (#3932, 1 January 2027).
 
-## Decisions for the owner
+## Decisions
 
-1. **Window length. Recommended: 7 days.** About 10 was discussed, but the rules look 5 days past the window to tell
-   a new series from an old one:
+1. **Window length: 7 days** (owner, 1 January 2027). The rules look 5 days past the window to tell a new series from
+   an old one, so 10 days does not fit:
 
    | Window | History needed | Fits in about 14 days | Complete from |
    |---|---|---|---|
@@ -30,9 +30,9 @@ holds about 14 days. The 30-day values can never be complete. The owner chose a 
 
    Seven also covers each weekday once. Shortening the 5 days means a series silent for over 2 days counts as new, so
    its old syncs count again.
-2. **Accept that quiet services go blank.** With no production deploy or incident in the window, a service has no
+2. **Consequence: quiet services go blank.** With no production deploy or incident in the window, a service has no
    failure rate or recovery time. The only production recovery so far (`invoices`, 31 December) leaves a 7-day window
-   on 7 January, so a dashboard screenshot for AC-BETA-05 has to be taken within a week of the events it shows.
+   on 7 January. The owner accepts that recovery as AC-BETA-05 evidence (1 January 2027), so a dashboard screenshot for AC-BETA-05 has to be taken within a week of the events it shows.
 
 ## Scope
 
@@ -51,7 +51,7 @@ test first.
 
 | # | Task | Files | Depends on |
 |---|---|---|---|
-| 1 | Add the new-window rules for syncs, deploys, frequency and failure rate | `dora.yml`, `prometheus-application.yaml`, `dora_rules_test.yml`, this plan | #4072 merged; decisions 1 and 2 |
+| 1 | Add the new-window rules for syncs, deploys, frequency and failure rate | `dora.yml`, `prometheus-application.yaml`, `dora_rules_test.yml`, this plan | #4072 merged |
 | 2 | Add them for run time, incidents, recovery time and availability | the same, plus `dora_cfr_incidents_test.yml` | 1 |
 | 3 | Move the dashboard to the new names, titles and default time range | `dora-metrics-dashboard-configmap.yaml`, `test_dora_rules_and_dashboards.py`, `validate-dora-dashboard.sh`, this plan | 2, live |
 | 4 | Move the nightly check and the member journeys | `validate-golden-path-dora.sh`, `member_journeys/dora.py`, `test_journey_dora.py`, this plan | 2, live |
