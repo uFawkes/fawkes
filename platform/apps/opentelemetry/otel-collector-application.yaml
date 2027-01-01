@@ -179,8 +179,8 @@ spec:
                 http:
                   endpoint: 0.0.0.0:4318
 
-            # Deploy events from CI/CD tools outside the cluster, through the ingress below (#3179). Every request
-            # needs the bearer token; `otlp` above stays unauthenticated and cluster-internal.
+            # Deploy events from CI/CD tools outside the cluster (#3179). deploy-event-collector has the public address now,
+            # so nothing sends here; it goes in batch 3 of #4064. Every request needs the bearer token.
             otlp/external:
               protocols:
                 http:
@@ -730,31 +730,6 @@ spec:
             containerPort: 55679
             servicePort: 55679
             protocol: TCP
-
-        # ============================================================
-        # Public deploy-event endpoint (#3179): https://otlp.platform.ufawkes.dev/v1/metrics
-        # The token authenticates; the limits, per source address, only narrow who can try.
-        # ============================================================
-        ingress:
-          enabled: true
-          ingressClassName: nginx
-          annotations:
-            cert-manager.io/cluster-issuer: letsencrypt-prod
-            nginx.ingress.kubernetes.io/ssl-redirect: "true"
-            nginx.ingress.kubernetes.io/limit-rpm: "30"
-            nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
-            nginx.ingress.kubernetes.io/limit-connections: "5"
-            nginx.ingress.kubernetes.io/proxy-body-size: 64k
-          hosts:
-            - host: otlp.platform.ufawkes.dev
-              paths:
-                - path: /v1/metrics
-                  pathType: Exact
-                  port: 4319
-          tls:
-            - secretName: otel-ingest-tls
-              hosts:
-                - otlp.platform.ufawkes.dev
 
         # ============================================================
         # Environment Variables

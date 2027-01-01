@@ -164,7 +164,18 @@ def test_it_writes_to_prometheus_within_its_memory() -> None:
     assert config()["processors"]["memory_limiter"]["limit_mib"] < limit  # act before the container is killed
 
 
-def test_only_one_collector_has_the_public_address() -> None:
-    """ingress-nginx refuses a second ingress for the same host and path, and that sync would fail."""
-    node = yaml.safe_load(application("otel-collector-application.yaml")["spec"]["source"]["helm"]["values"])
-    assert [v.get("ingress", {}).get("enabled", False) for v in (node, values())].count(True) == 1
+def test_the_ingress_exposes_only_the_event_receiver() -> None:
+    ingress = values()["ingress"]
+    assert ingress["enabled"] is True and not ingress.get("additionalIngresses")
+    (host,) = ingress["hosts"]
+    assert host == {
+        "host": "otlp.platform.ufawkes.dev",  # senders have this address in their CI
+        "paths": [{"path": "/v1/metrics", "pathType": "Exact", "port": 4319}],
+    }
+    # Its own Secret: otel-ingest-tls belongs to the Certificate that goes with the node collector's old ingress.
+    assert ingress["tls"] == [{"secretName": "deploy-event-tls", "hosts": [host["host"]]}]
+    notes = {k.removeprefix("nginx.ingress.kubernetes.io/"): v for k, v in ingress["annotations"].items()}
+    assert notes["cert-manager.io/cluster-issuer"] == "letsencrypt-prod"
+    assert notes["ssl-redirect"] == "true"
+    assert int(notes["limit-rpm"]) <= 60 and int(notes["limit-connections"]) <= 5
+    assert notes["proxy-body-size"] == "64k"
