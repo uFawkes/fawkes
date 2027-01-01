@@ -78,7 +78,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: dora-metrics
-          image: ghcr.io/paruff/fawkes-dora-metrics:d5da6c9
+          image: ghcr.io/paruff/fawkes-dora-metrics:5c68f1b
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
