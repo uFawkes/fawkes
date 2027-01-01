@@ -1300,7 +1300,7 @@ The VSM service uses an 8-stage value stream:
    - Phase 9: ArgoCD Application (sync and health status)
    - Generates JSON test report
 
-2. **Tests** (`services/vsm/tests/`)
+2. **Tests** (`services/fawkes-devex-service/tests/vsm/`)
    - VSM service deployment and accessibility
    - Work item creation and tracking
    - Stage transitions with validation
@@ -1331,7 +1331,7 @@ make validate-at-e2-005
 ./scripts/validate-at-e2-005.sh --namespace fawkes
 
 # Run BDD tests (when available)
-(cd services/vsm && pytest tests -v --tb=short)
+(cd services/fawkes-devex-service && pytest tests/vsm -v --tb=short)
 ```
 
 ### API Endpoints

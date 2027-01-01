@@ -16,7 +16,7 @@
         "key": "vsm_api_url",
         "display_name": "VSM Service API URL",
         "type": "text",
-        "default": "http://vsm-service.fawkes.svc:8000/api/v1",
+        "default": "http://devex-service.fawkes.svc/vsm/api/v1",
         "help_text": "URL of the VSM service API"
       },
       {

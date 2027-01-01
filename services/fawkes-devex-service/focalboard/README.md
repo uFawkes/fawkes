@@ -11,7 +11,7 @@ This guide provides quick instructions for using the VSM-Focalboard integration.
 In Focalboard/Mattermost settings, create a webhook:
 
 ```
-Webhook URL: http://vsm-service.fawkes.svc:8000/api/v1/focalboard/webhook
+Webhook URL: http://devex-service.fawkes.svc/vsm/api/v1/focalboard/webhook
 Events:
   - card.created
   - card.moved
@@ -24,7 +24,7 @@ Events:
 Send a test webhook:
 
 ```bash
-curl -X POST http://vsm-service.fawkes.svc:8000/api/v1/focalboard/webhook \
+curl -X POST http://devex-service.fawkes.svc/vsm/api/v1/focalboard/webhook \
   -H "Content-Type: application/json" \
   -d '{
     "action": "card.created",
@@ -43,6 +43,9 @@ curl -X POST http://vsm-service.fawkes.svc:8000/api/v1/focalboard/webhook \
 
 ## Column-to-Stage Mapping
 
+These are the older stage names. The service now uses six stages (Work item, Commit, Pull request, Build, Deploy to
+staging, Promotion to production), so update `COLUMN_TO_STAGE` in `app/vsm/focalboard.py` before you use this.
+
 Default mappings:
 
 | Focalboard Column        | VSM Stage           |
@@ -59,7 +62,7 @@ Default mappings:
 ### View Mappings
 
 ```bash
-curl http://vsm-service.fawkes.svc:8000/api/v1/focalboard/stages/mapping
+curl http://devex-service.fawkes.svc/vsm/api/v1/focalboard/stages/mapping
 ```
 
 ## Manual Board Sync
@@ -72,7 +75,7 @@ reporting a sync that did not happen.
 ### 1. Build Widget
 
 ```bash
-cd services/vsm/focalboard-widget
+cd services/fawkes-devex-service/focalboard/widget
 npm install
 npm run build
 ```
@@ -95,7 +98,7 @@ In Focalboard:
 1. Add new widget to board
 2. Select "VSM Flow Metrics"
 3. Configure:
-   - **VSM API URL**: `http://vsm-service.fawkes.svc:8000/api/v1`
+   - **VSM API URL**: `http://devex-service.fawkes.svc/vsm/api/v1`
    - **Refresh Interval**: `30` (seconds)
    - **Show Bottleneck Warnings**: `true`
 
@@ -104,7 +107,7 @@ In Focalboard:
 ### Check Integration Status
 
 ```bash
-curl http://vsm-service.fawkes.svc:8000/ | jq '.integrations.focalboard'
+curl http://devex-service.fawkes.svc/vsm/ | jq '.integrations.focalboard'
 ```
 
 Should return `true`.
@@ -114,7 +117,7 @@ Should return `true`.
 After creating cards in Focalboard:
 
 ```bash
-curl http://vsm-service.fawkes.svc:8000/api/v1/work-items | jq
+curl http://devex-service.fawkes.svc/vsm/api/v1/work-items | jq
 ```
 
 Look for work items with titles matching your Focalboard cards.
@@ -122,7 +125,7 @@ Look for work items with titles matching your Focalboard cards.
 ### Check Flow Metrics
 
 ```bash
-curl http://vsm-service.fawkes.svc:8000/api/v1/metrics?days=7 | jq
+curl http://devex-service.fawkes.svc/vsm/api/v1/metrics?days=7 | jq
 ```
 
 ## Troubleshooting
@@ -132,13 +135,13 @@ curl http://vsm-service.fawkes.svc:8000/api/v1/metrics?days=7 | jq
 1. Check VSM service logs:
 
    ```bash
-   kubectl logs -n fawkes deployment/vsm-service -f
+   kubectl logs -n fawkes deployment/devex-service -f
    ```
 
 2. Verify webhook endpoint is accessible:
 
    ```bash
-   curl http://vsm-service.fawkes.svc:8000/api/v1/health
+   curl http://devex-service.fawkes.svc/vsm/api/v1/health
    ```
 
 3. Check Focalboard webhook configuration
@@ -238,6 +241,6 @@ Get column-to-stage mapping.
 
 ## Support
 
-- Documentation: `/services/vsm/README.md`
-- Widget Guide: `/services/vsm/focalboard-widget/README.md`
+- API endpoints: `docs/API_SURFACE.md`
+- Widget Guide: [`widget/README.md`](widget/README.md)
 - Issues: https://github.com/paruff/fawkes/issues

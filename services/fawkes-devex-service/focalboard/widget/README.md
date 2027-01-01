@@ -22,7 +22,7 @@ A custom Focalboard widget that displays real-time Value Stream Mapping (VSM) fl
 ### Build the Widget
 
 ```bash
-cd services/vsm/focalboard-widget
+cd services/fawkes-devex-service/focalboard/widget
 npm install
 npm run build
 ```
@@ -51,7 +51,7 @@ cp dist/main.js /path/to/focalboard/plugins/vsm-metrics-widget/
 2. Add a new widget
 3. Select "VSM Flow Metrics"
 4. Configure settings:
-   - **VSM Service API URL**: URL of your VSM service (default: `http://vsm-service.fawkes.svc:8000/api/v1`)
+   - **VSM Service API URL**: URL of your VSM service (default: `http://devex-service.fawkes.svc/vsm/api/v1`)
    - **Refresh Interval**: How often to refresh metrics in seconds (default: 30)
    - **Show Bottleneck Warnings**: Enable/disable bottleneck detection (default: true)
 
@@ -71,10 +71,10 @@ The widget connects to the VSM service API. Ensure your VSM service is running:
 
 ```bash
 # Check VSM service health
-curl http://vsm-service.fawkes.svc:8000/api/v1/health
+curl http://devex-service.fawkes.svc/vsm/api/v1/health
 
 # Test metrics endpoint
-curl http://vsm-service.fawkes.svc:8000/api/v1/metrics?days=7
+curl http://devex-service.fawkes.svc/vsm/api/v1/metrics?days=7
 ```
 
 ## Widget Display
@@ -137,7 +137,7 @@ The widget includes a link to the full VSM flow metrics Grafana dashboard:
 1. Check VSM service is accessible:
 
    ```bash
-   curl http://vsm-service.fawkes.svc:8000/api/v1/health
+   curl http://devex-service.fawkes.svc/vsm/api/v1/health
    ```
 
 2. Verify API URL in widget settings

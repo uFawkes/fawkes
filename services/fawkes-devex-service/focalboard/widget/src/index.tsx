@@ -52,7 +52,7 @@ const VSMMetricsWidget: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<WidgetSettings>({
-    vsm_api_url: "http://vsm-service.fawkes.svc:8000/api/v1",
+    vsm_api_url: "http://devex-service.fawkes.svc/vsm/api/v1",
     refresh_interval: 30,
     show_bottlenecks: true,
   });
