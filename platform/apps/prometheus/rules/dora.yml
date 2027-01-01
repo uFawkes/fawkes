@@ -105,26 +105,21 @@ groups:
   # Canary deploys (#3057): the nightly verification run pushes one commit through the real path
   # and reports it as fawkes_canary_argocd_syncs_total{name,phase}, shaped like argocd_app_sync_total.
   # Argo CD's own counter cannot tell a canary sync from a real one, so the rules subtract it.
+  # Prometheus gets one sample per canary, so count the samples: increase() needs a steady series.
   - record: dora:canary_syncs:increase30d
     expr: |
-      sum by (name, phase) (
-        increase(fawkes_canary_argocd_syncs_total[30d])
-        + (
-          (min_over_time(fawkes_canary_argocd_syncs_total[30d])
-            unless last_over_time(fawkes_canary_argocd_syncs_total[5d] offset 30d))
-          or 0 * min_over_time(fawkes_canary_argocd_syncs_total[30d])
-        )
-      )
+      sum by (name, phase) (count_over_time(fawkes_canary_argocd_syncs_total[30d]))
 
-  # Every dora:* sync rule below reads this one: syncs per series in 30 days, canaries removed.
+  # Every dora:* sync rule below reads this one: syncs per app and phase in 30 days, canaries
+  # removed. Summed first: a restarted controller starts a new series, and each would lose every canary.
   - record: dora:argocd_syncs:increase30d
     expr: |
       clamp_min(
-        dora:argocd_syncs_all:increase30d
-        - on (name, phase) group_left () dora:canary_syncs:increase30d,
+        sum by (name, phase) (dora:argocd_syncs_all:increase30d)
+        - on (name, phase) dora:canary_syncs:increase30d,
         0
       )
-      or dora:argocd_syncs_all:increase30d
+      or sum by (name, phase) (dora:argocd_syncs_all:increase30d)
 
   # Deploys by a CI/CD tool Fawkes doesn't run (#3179): CDEvents service.deployed, sent as OTLP. Prometheus gets
   # one sample per deploy, so count the samples: increase() needs a steady series. Production only, named and
@@ -188,14 +183,16 @@ groups:
         )
       )
 
+  # One sample per canary here too, and each adds at most 1 to a bucket: the rise over the window, plus 1 if
+  # the first sample is not 0. The label_replace turns remote write's le="300" into the scraped le="300.0".
   - record: dora:canary_pipelinerun_duration_bucket:increase30d
     expr: |
       sum by (le, pipeline) (
-        increase(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
-        + (
-          (min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
-            unless last_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[5d] offset 30d))
-          or 0 * min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+        label_replace(
+          max_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+          - min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+          + clamp_max(min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d]), 1),
+          "le", "$1.0", "le", "([0-9]+)"
         )
       )
 

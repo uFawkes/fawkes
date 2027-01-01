@@ -135,13 +135,13 @@ tests:
       - series: 'argocd_app_sync_total{name="svc",phase="Succeeded"}'
         values: '_ 5x5'
       - series: 'fawkes_canary_argocd_syncs_total{name="svc",phase="Succeeded"}'
-        values: '_ 2x5'
+        values: '_ 1 2'
       - series: 'argocd_app_sync_total{name="other",phase="Succeeded"}'
         values: '_ 1x5'
       - series: 'argocd_app_sync_total{name="svc",phase="Failed"}'
         values: '_ 2x5'
       - series: 'fawkes_canary_argocd_syncs_total{name="svc",phase="Failed"}'
-        values: '_ 1x5'
+        values: '_ 1'
     promql_expr_test:
       - expr: dora:argocd_syncs:increase30d{phase="Succeeded"}
         eval_time: 4h
@@ -174,18 +174,18 @@ tests:
   - name: canary runs do not move lead time
     interval: 1h
     input_series:
-      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="600"}'
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="600.0"}'
         values: '_ 2x5'
-      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="1800"}'
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="1800.0"}'
         values: '_ 4x5'
       - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="+Inf"}'
         values: '_ 4x5'
       - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="600"}'
-        values: '_ 0x5'
+        values: '_ 0 0'
       - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="1800"}'
-        values: '_ 2x5'
+        values: '_ 1 2'
       - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="+Inf"}'
-        values: '_ 2x5'
+        values: '_ 1 2'
     promql_expr_test:
       - expr: dora:lead_time_hours:p50_30d
         eval_time: 4h
@@ -197,6 +197,63 @@ tests:
         exp_samples:
           - labels: 'dora:lead_time_hours:p50_30d_by_app{name="svc",pipeline="svc-pipeline"}'
             value: 0.08333333333333333
+
+  # The canary's series as they arrive on a cluster (#3057): the collector writes one sample per canary, hours
+  # apart, and its pod name is a label, so a collector restart starts a new series at 1. Here 3 canaries, 2 of
+  # them from one pod. Argo CD's counter has two series because its controller restarted: 7 + 2 syncs, 6 real.
+  - name: sparse canary samples are counted once each and subtracted once
+    interval: 1h
+    input_series:
+      - series: 'argocd_app_sync_total{name="svc",phase="Succeeded",instance="a"}'
+        values: '_ 2x20 stale'
+      - series: 'argocd_app_sync_total{name="svc",phase="Succeeded",instance="b"}'
+        values: '_x22 7x30'
+      - series: 'fawkes_canary_argocd_syncs_total{name="svc",phase="Succeeded",host_name="pod-a"}'
+        values: '_x10 1 _x9 2'
+      - series: 'fawkes_canary_argocd_syncs_total{name="svc",phase="Succeeded",host_name="pod-b"}'
+        values: '_x30 1'
+    promql_expr_test:
+      - expr: dora:canary_syncs:increase30d
+        eval_time: 15h
+        exp_samples:
+          - labels: 'dora:canary_syncs:increase30d{name="svc",phase="Succeeded"}'
+            value: 1
+      - expr: dora:canary_syncs:increase30d
+        eval_time: 48h
+        exp_samples:
+          - labels: 'dora:canary_syncs:increase30d{name="svc",phase="Succeeded"}'
+            value: 3
+      - expr: dora:argocd_syncs:increase30d
+        eval_time: 48h
+        exp_samples:
+          - labels: 'dora:argocd_syncs:increase30d{name="svc",phase="Succeeded"}'
+            value: 6
+
+  # Run times of the same 3 canaries: 2 within 300s, 1 slower. Prometheus 3 writes a scraped bucket as
+  # le="300.0"; the collector's remote write sends le="300".
+  - name: sparse canary run times leave Tekton's buckets
+    interval: 1h
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="300.0"}'
+        values: '_ 5x50'
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="+Inf"}'
+        values: '_ 9x50'
+      - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="300",host_name="pod-a"}'
+        values: '_x10 0 _x9 1'
+      - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="300",host_name="pod-b"}'
+        values: '_x30 1'
+      - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="+Inf",host_name="pod-a"}'
+        values: '_x10 1 _x9 2'
+      - series: 'fawkes_canary_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="+Inf",host_name="pod-b"}'
+        values: '_x30 1'
+    promql_expr_test:
+      - expr: dora:pipelinerun_duration_bucket:increase30d
+        eval_time: 48h
+        exp_samples:
+          - labels: 'dora:pipelinerun_duration_bucket:increase30d{pipeline="svc-pipeline",le="300.0"}'
+            value: 3
+          - labels: 'dora:pipelinerun_duration_bucket:increase30d{pipeline="svc-pipeline",le="+Inf"}'
+            value: 6
 
   # A first-ever failed sync counts too.
   - name: change failure rate includes the first failed sync
