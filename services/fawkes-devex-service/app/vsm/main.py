@@ -16,9 +16,9 @@ from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.database import get_db, init_db
-from app.models import Stage, StageTransition, StageType, WorkItem
-from app.schemas import (
+from app.vsm.database import get_db, init_db
+from app.vsm.models import Stage, StageTransition, StageType, WorkItem
+from app.vsm.schemas import (
     FlowMetricsResponse,
     HealthResponse,
     StageResponse,
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 # Import Focalboard integration
 try:
-    from integrations.focalboard import router as focalboard_router
+    from app.vsm.focalboard import router as focalboard_router
 
     FOCALBOARD_INTEGRATION_AVAILABLE = True
 except ImportError as e:

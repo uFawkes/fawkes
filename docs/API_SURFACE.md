@@ -20,8 +20,8 @@ auto-generated OpenAPI docs at `/docs` (Swagger UI) and `/redoc` unless otherwis
 
 ## VSM — Value Stream Mapping
 
-**Source:** `services/vsm/`
-**Base URL (in-cluster):** `http://vsm-service.fawkes.svc`
+**Source:** `services/fawkes-devex-service/app/vsm/`. Every path below is served under `/vsm` (ADR-039).
+**Base URL (in-cluster):** not deployed yet (#3177, task 5e)
 **Container port:** 8000 | **Service port:** 80
 **Backend:** PostgreSQL
 

@@ -7,11 +7,11 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+# The service's root, so that `app` can be imported from any working directory
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), *[os.pardir] * 3)))
 
-from app.database import DATABASE_URL
-from app.models import Base
+from app.vsm.database import DATABASE_URL
+from app.vsm.models import Base
 
 # this is the Alembic Config object
 config = context.config
@@ -42,6 +42,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        version_table="alembic_version_vsm",
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -63,7 +64,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(connection=connection, target_metadata=target_metadata, version_table="alembic_version_vsm")
 
         with context.begin_transaction():
             context.run_migrations()

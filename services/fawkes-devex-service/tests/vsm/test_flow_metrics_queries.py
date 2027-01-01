@@ -3,9 +3,9 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from app.database import get_db
-from app.main import app
-from app.models import Base, Stage, StageTransition, StageType, WorkItem, WorkItemType
+from app.vsm.database import get_db
+from app.vsm.main import app
+from app.vsm.models import Base, Stage, StageTransition, StageType, WorkItem, WorkItemType
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker

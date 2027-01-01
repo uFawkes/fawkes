@@ -23,6 +23,6 @@ def test_discovery_lists_extensions_beside_services(tmp_path: Path) -> None:
 
     matrix = json.loads(output.read_text().removeprefix("matrix="))
     assert set(EXTENSIONS) <= set(matrix)
-    assert "vsm" in matrix
+    assert "fawkes-devex-service" in matrix
     # "on" is read as the boolean True by YAML 1.1
     assert "extensions/**" in workflow[True]["pull_request"]["paths"]

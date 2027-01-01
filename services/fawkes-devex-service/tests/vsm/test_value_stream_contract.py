@@ -3,10 +3,10 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from app import database
-from app.database import get_db
-from app.main import app
-from app.models import Base, Stage, StageTransition, WorkItem, WorkItemType
+from app.vsm import database
+from app.vsm.database import get_db
+from app.vsm.main import app
+from app.vsm.models import Base, Stage, StageTransition, WorkItem, WorkItemType
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker

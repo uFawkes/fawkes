@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import StageCategory, StageType, WorkItemType
+from app.vsm.models import StageCategory, StageType, WorkItemType
 
 
 # Work Item Schemas

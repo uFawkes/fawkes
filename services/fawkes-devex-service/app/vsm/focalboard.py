@@ -16,11 +16,12 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 
 import httpx  # Required for future Focalboard API integration
-from app.database import get_db
-from app.models import Stage, StageTransition, WorkItem, WorkItemType
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+
+from app.vsm.database import get_db
+from app.vsm.models import Stage, StageTransition, WorkItem, WorkItemType
 
 logger = logging.getLogger(__name__)
 
