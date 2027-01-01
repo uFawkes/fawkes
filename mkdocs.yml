@@ -113,6 +113,7 @@ nav:
     - Capabilities: capabilities.md
   - Reference:
     - Overview: reference/index.md
+    - Supported Tools: reference/supported-tools.md
     - API:
       - Backstage Plugins API: reference/api/backstage-plugins.md
     - CRDs:
