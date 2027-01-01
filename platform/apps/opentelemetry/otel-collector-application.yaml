@@ -179,6 +179,16 @@ spec:
                 http:
                   endpoint: 0.0.0.0:4318
 
+            # Deploy events from CI/CD tools outside the cluster, through the ingress below (#3179). Every request
+            # needs the bearer token; `otlp` above stays unauthenticated and cluster-internal.
+            otlp/external:
+              protocols:
+                http:
+                  endpoint: 0.0.0.0:4319
+                  max_request_body_size: 65536
+                  auth:
+                    authenticator: bearertokenauth/external
+
             # ============================================================
             # Filelog Receiver for Container Log Collection
             # Collects logs from /var/log/containers/*.log
@@ -325,6 +335,20 @@ spec:
                 network: {}
 
           processors:
+            # A token holder can write the two deploy-event metrics and nothing else (#3179).
+            filter/cdevents:
+              error_mode: propagate
+              metrics:
+                metric:
+                  - 'not IsMatch(name, "^cdevents\\.(service\\.deployed|change\\.lead_time)$")'
+
+            # Each collector keeps its own counters, so it names them itself, whatever the sender put here.
+            resource/external:
+              attributes:
+                - key: host.name
+                  value: ${env:K8S_NODE_NAME}
+                  action: upsert
+
             # ============================================================
             # Delta to Cumulative (#3179)
             # A pipeline Fawkes doesn't run sends a delta of 1 per deploy
@@ -582,6 +606,13 @@ spec:
               endpoint: 0.0.0.0:13133
             zpages:
               endpoint: 0.0.0.0:55679
+            # A missing file must not stop the collector: it starts, answers 401, and keeps looking (#3179).
+            bearertokenauth/external:
+              scheme: Bearer
+              filename: /etc/otel-ingest/token
+              retry_on_failure:
+                enabled: true
+                interval: 30s
             # File storage extension for persistent queue during restarts
             file_storage:
               directory: /var/lib/otelcol/file_storage
@@ -592,6 +623,7 @@ spec:
               - health_check
               - zpages
               - file_storage
+              - bearertokenauth/external
             pipelines:
               # ============================================================
               # Metrics Pipeline
@@ -607,6 +639,19 @@ spec:
                   - k8sattributes
                   - resourcedetection
                   - transform
+                  - deltatocumulative
+                  - batch
+                exporters:
+                  - prometheusremotewrite
+
+              # Deploy events from outside the cluster (#3179)
+              metrics/cdevents:
+                receivers:
+                  - otlp/external
+                processors:
+                  - memory_limiter
+                  - filter/cdevents
+                  - resource/external
                   - deltatocumulative
                   - batch
                 exporters:
@@ -665,6 +710,11 @@ spec:
             containerPort: 4318
             servicePort: 4318
             protocol: TCP
+          otlp-external:
+            enabled: true
+            containerPort: 4319
+            servicePort: 4319
+            protocol: TCP
           metrics:
             enabled: true
             containerPort: 8888
@@ -680,6 +730,31 @@ spec:
             containerPort: 55679
             servicePort: 55679
             protocol: TCP
+
+        # ============================================================
+        # Public deploy-event endpoint (#3179): https://otlp.platform.ufawkes.dev/v1/metrics
+        # The token authenticates; the limits, per source address, only narrow who can try.
+        # ============================================================
+        ingress:
+          enabled: true
+          ingressClassName: nginx
+          annotations:
+            cert-manager.io/cluster-issuer: letsencrypt-prod
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
+            nginx.ingress.kubernetes.io/limit-rpm: "30"
+            nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+            nginx.ingress.kubernetes.io/limit-connections: "5"
+            nginx.ingress.kubernetes.io/proxy-body-size: 64k
+          hosts:
+            - host: otlp.platform.ufawkes.dev
+              paths:
+                - path: /v1/metrics
+                  pathType: Exact
+                  port: 4319
+          tls:
+            - secretName: otel-ingest-tls
+              hosts:
+                - otlp.platform.ufawkes.dev
 
         # ============================================================
         # Environment Variables
@@ -741,6 +816,10 @@ spec:
           - name: file-storage
             emptyDir:
               sizeLimit: 500Mi
+          - name: ingest-token
+            secret:
+              secretName: otel-ingest-token
+              optional: true
 
         extraVolumeMounts:
           - name: varlogcontainers
@@ -754,6 +833,9 @@ spec:
             readOnly: true
           - name: file-storage
             mountPath: /var/lib/otelcol/file_storage
+          - name: ingest-token
+            mountPath: /etc/otel-ingest
+            readOnly: true
 
   destination:
     server: https://kubernetes.default.svc

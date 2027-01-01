@@ -47,6 +47,7 @@ source "${LIB_DIR}/validation.sh"
 source "${LIB_DIR}/cluster.sh"
 source "${LIB_DIR}/argocd.sh"
 source "${LIB_DIR}/summary.sh"
+source "${LIB_DIR}/steps.sh"
 
 # Source provider modules
 source "${LIB_DIR}/providers/local.sh"
@@ -112,22 +113,22 @@ main() {
     if [[ -z "${PROVIDER}" ]]; then
       error_exit "Destroy requires --provider to be specified (local|aws|azure|gcp)."
     fi
+    # Not a recorded step: --resume must never skip a destroy.
     case "${PROVIDER}" in
-      aws) run_step "destroy_cluster" destroy_aws_cluster ;;
-      azure) run_step "destroy_cluster" destroy_azure_cluster ;;
-      gcp) run_step "destroy_cluster" destroy_gcp_cluster ;;
+      aws) destroy_aws_cluster ;;
+      azure) destroy_azure_cluster ;;
+      gcp) destroy_gcp_cluster ;;
       local) error_exit "Destroy for local provider not implemented via Terraform; use minikube delete or docker-desktop reset." ;;
     esac
+    # The cluster is gone, so a later --resume must start from provisioning again.
+    if [[ $DRY_RUN -eq 0 ]]; then state_clear_provider "${PROVIDER}"; fi
     echo "✅ Destroy completed for provider '${PROVIDER}'."
     return 0
   fi
 
-  # Determine if we should provision cluster
-  local do_provision=1
-  if [[ $ONLY_APPS -eq 1 || $SKIP_CLUSTER -eq 1 ]]; then do_provision=0; fi
-
-  if [[ $do_provision -eq 1 ]]; then
-    run_step "provision_cluster" provision_cluster
+  # The steps, their order and what a dry run skips are the table in lib/steps.sh.
+  if [[ $ONLY_APPS -eq 0 && $SKIP_CLUSTER -eq 0 ]]; then
+    run_phase cluster
     if [[ $ONLY_CLUSTER -eq 1 ]]; then
       echo "✅ Cluster provisioning completed (--only-cluster)."
       return 0
@@ -139,32 +140,7 @@ main() {
     require_provider_cluster
   fi
 
-  # Validate cluster if not dry-run
-  if [[ $DRY_RUN -eq 0 ]]; then
-    run_step "validate_cluster" validate_cluster
-  else
-    echo "[DRY-RUN] Skipping cluster validation"
-  fi
-
-  # Generated credentials must exist before ArgoCD syncs the apps that read them
-  if [[ $DRY_RUN -eq 0 ]]; then
-    run_step "bootstrap_secrets" "${ROOT_DIR}/scripts/bootstrap-secrets.sh"
-  fi
-
-  # Deploy ArgoCD
-  run_step "maybe_cleanup_argocd_cluster_resources" maybe_cleanup_argocd_cluster_resources
-  run_step "deploy_argocd" deploy_argocd
-
-  # Wait for ArgoCD and seed applications
-  if [[ $DRY_RUN -eq 0 ]]; then
-    run_step "ensure_argocd_workloads" ensure_argocd_workloads
-    run_step "wait_for_argocd_endpoints" wait_for_argocd_endpoints
-    run_step "seed_applications" seed_applications
-    # OpenBao is running now; External Secrets turns what this stores into Secrets.
-    run_step "store_secrets" "${ROOT_DIR}/scripts/store-secrets.sh"
-  else
-    echo "[DRY-RUN] Skipping workload waits and application seeding"
-  fi
+  run_phase apps
 
   # Print access summary
   post_deploy_summary
