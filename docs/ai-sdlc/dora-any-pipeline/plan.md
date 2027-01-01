@@ -12,8 +12,33 @@ self-hosted `fawkes-lan` runner only) and asked for option 1, an ingress any ado
 |---|---|---|
 | 1 | The collector turns delta sums into counters (`deltatocumulative` in the metrics pipeline), with a unit test | |
 | 2 | A test workflow on `[self-hosted, fawkes-lan]` that port-forwards to the k3s-lan collector and sends one `service.deployed` data point per run. A workflow change, so it needs the owner's approval | 1 on k3s-lan |
-| 3 | Check `cdevents_service_deployed_total` moves in k3s-lan's Prometheus, then move the spike's two rules into `dora.yml` with their promtool test in `tests/prometheus/` | 2 |
-| 4 | Option 1, after the owner reviews the design below | 3, owner |
+| 3a | The sender keeps the environment (`deployment.environment.name`) and can send the change's lead time | 2 |
+| 3b | `dora.yml` and its live copy count production deploy events: deployment frequency, change failure rate and lead time, with promtool tests. Edits an Argo CD Application, so it needs the owner's approval | 3a, owner |
+| 3c | The DORA dashboard lists these services and shows the three metrics | 3b |
+| 4 | Option 1, after the owner reviews the design below | 3b, owner |
+| 5 | AC-CP-04: `docs/reference/supported-tools.md` lists each tool, its depth and its standard, with a test against the shipped template and rules | |
+
+## Rules design (task 3b, replaces the spike's two rules)
+
+The first live run (31 Dec 2026) showed the spike's rules would not work, for two reasons its promtool test hid.
+
+- **The environment was lost.** The collector's `transform` sets `environment` to `development` on every metric, so
+  `environment="production"` never matched. The event now uses OpenTelemetry's `deployment.environment.name`, which
+  reaches Prometheus as `deployment_environment_name`.
+- **One sample per deploy.** Prometheus gets a sample only when an event arrives. `increase()` returns nothing for a
+  service's first deploy and 2.42 for two. `count_over_time()` returns 2, and a collector restart doesn't change it.
+
+So task 3b:
+
+- Counts events with `count_over_time(...[30d])`, summed over collector pods, production only, and names them
+  `<service>-prod` with `phase` `Succeeded` or `Failed`, like an Argo CD app.
+- Feeds that beside the Argo CD syncs into the existing `dora:deployment_frequency:*` and
+  `dora:change_failure_rate:ratio30d*` rules. An app Argo CD already counts is not counted twice.
+- Leaves the incident-based rules on Argo CD alone: Fawkes sees no incidents for these services yet.
+- Takes the median lead time over the raw samples, pooled across collector pods with a 1-minute subquery.
+
+Limits: two events for one service in the same 10-second batch and collector pod may count once. Two lead times in the
+same minute keep the longer. A sender must send one event per deploy, not a counter it exports on a timer.
 
 ## 1.0 design: an OTLP ingress for adopters' CI (option 1)
 
@@ -44,6 +69,7 @@ Not built yet. For the owner to review before task 4.
   label their own counters.
 - Tasks 2 and 3: the series moves in k3s-lan's Prometheus after two workflow runs. Then the spike's promtool test runs
   in CI beside the other DORA rule tests.
+- Task 3a: `tests/unit/test_send_deploy_event.py` fails if an event uses an attribute name the collector overwrites.
 - Task 4: a request without the token gets 401, a non-`cdevents.*` metric with the token never reaches Prometheus,
   and a deploy event with it does.
 
@@ -56,3 +82,6 @@ Not built yet. For the owner to review before task 4.
   for `cdevents_service_deployed_total` in Prometheus. It refuses `production` as the environment, so a check never
   counts as a real deploy (`tests/unit/test_send_deploy_event.py`, against a fake collector and Prometheus). The
   manual workflow `cdevents-lan-check.yml` runs it on the `fawkes-lan` runner through port-forwards.
+- 31 Dec 2026: the first LAN run ([53022710432](https://github.com/uFawkes/fawkes/actions/runs/53022710432)) failed:
+  `environment="test"` arrived as `development`. Task 3a fixes the sender. Sent twice to k3s-lan with it, first
+  commits 3 and 5 hours old: the label stayed `test`, the count was 2 and the median lead time 4.0 hours.
