@@ -36,10 +36,24 @@ def counts(junit: Path) -> tuple[int, int, int]:
     return passed, failed, skipped
 
 
-def plane_counts(folder: Path) -> tuple[int, int, int]:
-    """Passed and failed checks summed over the golden path plane reports in folder (they have no skips)."""
-    passed = failed = 0
+def newest_per_plane(folder: Path) -> list[Path]:
+    """The newest report for each plane and service (#4031).
+
+    A plane polled until it passes writes one report per attempt, named golden-path-<plane>[-<service>]-validation-
+    <YYYYMMDD-HHMMSS>.json; only the last attempt is its result, so earlier attempts are not counted as failures.
+    """
+    newest: dict[str, Path] = {}
     for f in sorted(folder.glob("golden-path-*-validation-*.json")):
+        key = f.name.rsplit("-validation-", 1)[0]
+        if key not in newest or f.name > newest[key].name:
+            newest[key] = f
+    return sorted(newest.values())
+
+
+def plane_counts(folder: Path) -> tuple[int, int, int]:
+    """Passed and failed checks summed over the newest golden path plane reports in folder (they have no skips)."""
+    passed = failed = 0
+    for f in newest_per_plane(folder):
         try:
             summary = json.loads(f.read_text()).get("summary", {})
         except (OSError, ValueError):

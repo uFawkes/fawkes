@@ -137,3 +137,31 @@ def test_junit_and_plane_reports_are_not_both_allowed(tmp_path: Path) -> None:
     (tmp_path / "planes").mkdir()
     run, _ = _from_planes(tmp_path, "--junit", str(tmp_path / "r.xml"))
     assert run.returncode != 0
+
+
+def test_only_the_newest_report_per_plane_and_service_counts(tmp_path: Path) -> None:
+    # A plane polled until it passed leaves one report per attempt (#4031); the earlier attempts are not failures.
+    planes = tmp_path / "planes"
+    planes.mkdir()
+    _plane(planes, "golden-path-gitops-python-fawkes-path-validation-20261231-031500.json", 2, 4)
+    _plane(planes, "golden-path-gitops-python-fawkes-path-validation-20261231-031800.json", 3, 3)
+    _plane(planes, "golden-path-gitops-python-fawkes-path-validation-20261231-032100.json", 6, 0)
+    _plane(planes, "golden-path-gitops-java-fawkes-path-validation-20261231-031500.json", 6, 0)
+    _plane(planes, "golden-path-dora-validation-20261231-031000.json", 4, 0)
+    run, report = _from_planes(tmp_path)
+    assert run.returncode == 0, run.stderr
+    assert report is not None
+    assert report["conclusion"] == "success"
+    assert report["summary"] == {"total": 16, "passed": 16, "failed": 0, "skipped": 0}
+
+
+def test_a_final_failure_after_earlier_attempts_still_counts(tmp_path: Path) -> None:
+    planes = tmp_path / "planes"
+    planes.mkdir()
+    _plane(planes, "golden-path-pipeline-python-fawkes-path-validation-20261231-031500.json", 5, 0)
+    _plane(planes, "golden-path-pipeline-python-fawkes-path-validation-20261231-032000.json", 4, 1)
+    run, report = _from_planes(tmp_path)
+    assert run.returncode == 0, run.stderr
+    assert report is not None
+    assert report["conclusion"] == "failure"
+    assert report["summary"] == {"total": 5, "passed": 4, "failed": 1, "skipped": 0}
