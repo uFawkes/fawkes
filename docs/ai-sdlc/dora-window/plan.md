@@ -51,7 +51,7 @@ test first.
 
 | # | Task | Files | Depends on |
 |---|---|---|---|
-| 1 | Add the new-window rules for syncs, deploys, frequency and failure rate | `dora.yml`, `prometheus-application.yaml`, `dora_rules_test.yml`, this plan | #4072 merged |
+| 1 | Add the new-window rules for syncs, deploys, frequency and failure rate, in their own group `dora-metrics-7d` | `dora.yml`, `prometheus-application.yaml`, `dora_rules_test.yml`, this plan | #4072 merged |
 | 2 | Add them for run time, incidents, recovery time and availability | the same, plus `dora_cfr_incidents_test.yml` | 1 |
 | 3 | Move the dashboard to the new names, titles and default time range | `dora-metrics-dashboard-configmap.yaml`, `test_dora_rules_and_dashboards.py`, `validate-dora-dashboard.sh`, this plan | 2, live |
 | 4 | Move the nightly check and the member journeys | `validate-golden-path-dora.sh`, `member_journeys/dora.py`, `test_journey_dora.py`, this plan | 2, live |
