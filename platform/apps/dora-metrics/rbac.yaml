@@ -18,8 +18,8 @@
 # OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 # OR OTHER DEALINGS IN THE SOFTWARE.
 
-# Change lead time ends when Argo CD syncs the service's production app (#3671), so dora-metrics reads that
-# Application's status.history. `get` on the one name: no list, no watch, no other Application.
+# Change lead time ends when Argo CD syncs a service's production app (#3671), so dora-metrics reads that
+# Application's status.history. `get` on the measured services' names: no list, no watch, no other Application.
 # It lives in argocd, so kustomization.yaml sets no namespace; each resource names its own.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -31,7 +31,7 @@ metadata:
 rules:
   - apiGroups: ["argoproj.io"]
     resources: ["applications"]
-    resourceNames: ["python-fawkes-path-prod"]
+    resourceNames: ["python-fawkes-path-prod", "invoices-fawkes-path-prod"]
     verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

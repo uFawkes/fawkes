@@ -30,6 +30,11 @@ on:
         required: false
         type: string
         default: ""
+      build-context:
+        description: "Docker build context, defaults to the service's directory"
+        required: false
+        type: string
+        default: ""
       platforms:
         description: "Image platforms. The arm64 build runs under QEMU"
         required: false
@@ -168,7 +173,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
-          context: services/${{ inputs.service-name }}
+          context: ${{ inputs.build-context || format('services/{0}', inputs.service-name) }}
+          file: services/${{ inputs.service-name }}/Dockerfile
           push: true
           platforms: ${{ inputs.platforms }}
           tags: ${{ steps.meta.outputs.tags }}

@@ -1,4 +1,4 @@
-"""Change lead time of the measured golden-path service, read and summarised (#3671, batch 2).
+"""Change lead time of the measured golden-path services, read and summarised (#3671, batch 2).
 
 Reads GitHub (main's history, merged pull requests, the prod pin at each gitops revision) and the Argo CD
 production Application, with the pod's own token (platform/apps/dora-metrics/rbac.yaml). The value is the
@@ -18,14 +18,9 @@ from statistics import median
 from urllib.request import Request, urlopen
 
 from .collectors.github import GH_TIMEOUT_SECONDS, GitHubCollector
-from .lead_time import LEAD_TIME_SERVICES, Change, ProdSync, lead_times
+from .lead_time import Change, ProdSync, lead_times
 from .prod_syncs import prod_syncs
 
-SERVICE = LEAD_TIME_SERVICES[0]
-SERVICE_REPO = f"uFawkes/{SERVICE}"
-GITOPS_REPO = f"{SERVICE_REPO}-gitops"
-IMAGE = f"ghcr.io/paruff/{SERVICE}"
-PROD_APPLICATION = f"{SERVICE}-prod"
 TOKEN_DIR = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 APPLICATIONS_URL = "https://kubernetes.default.svc/apis/argoproj.io/v1alpha1/namespaces/argocd/applications"
 
@@ -76,37 +71,50 @@ def summarise(
     return Measured(median(hours) if hours else None, len(hours), len(result.waiting))
 
 
-def measure() -> Measured:
-    main_shas, changes = GitHubCollector().read_lead_time_inputs(SERVICE_REPO)
+def measure(service: str) -> Measured:
+    repo = f"uFawkes/{service}"
+    main_shas, changes = GitHubCollector().read_lead_time_inputs(repo)
     syncs = prod_syncs(
-        read_application(PROD_APPLICATION),
-        IMAGE,
-        lambda revision, path: read_gitops_file(GITOPS_REPO, revision, path),
+        read_application(f"{service}-prod"),
+        f"ghcr.io/paruff/{service}",
+        lambda revision, path: read_gitops_file(f"{repo}-gitops", revision, path),
     )
     return summarise(main_shas, changes, syncs, datetime.now(UTC))
 
 
-def render(service: str, measured: Measured | None, failures: int) -> list[str]:
-    labels = f'{{service="{service}"}}'
-    lines = [
-        "# TYPE fawkes_service_lead_time_refresh_failures_total counter",
-        f"fawkes_service_lead_time_refresh_failures_total{labels} {failures}",
+def _series(name: str, kind: str, help_text: str, values: dict[str, float]) -> list[str]:
+    if not values:
+        return []
+    samples = [f'{name}{{service="{service}"}} {value}' for service, value in values.items()]
+    return [f"# HELP {name} {help_text}", f"# TYPE {name} {kind}", *samples]
+
+
+def render(measured: dict[str, Measured | None], failures: dict[str, int]) -> list[str]:
+    """One block per series, every service in it. A service not read yet has only its failure count."""
+    read = {service: m for service, m in measured.items() if m is not None}
+    return [
+        *_series(
+            "fawkes_service_lead_time_refresh_failures_total",
+            "counter",
+            "Failed lead time refreshes since this process started.",
+            {service: failures.get(service, 0) for service in measured},
+        ),
+        *_series(
+            "fawkes_service_changes_waiting",
+            "gauge",
+            "Merged pull requests not yet in production.",
+            {service: m.waiting for service, m in read.items()},
+        ),
+        *_series(
+            "fawkes_service_changes_deployed",
+            "gauge",
+            "Changes first deployed to production in the last 30 days.",
+            {service: m.changes for service, m in read.items()},
+        ),
+        *_series(
+            "fawkes_service_change_lead_time_hours",
+            "gauge",
+            "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days.",
+            {service: m.median_hours for service, m in read.items() if m.median_hours is not None},
+        ),
     ]
-    if measured is None:
-        return lines
-    lines += [
-        "# HELP fawkes_service_changes_waiting Merged pull requests not yet in production.",
-        "# TYPE fawkes_service_changes_waiting gauge",
-        f"fawkes_service_changes_waiting{labels} {measured.waiting}",
-        "# HELP fawkes_service_changes_deployed Changes first deployed to production in the last 30 days.",
-        "# TYPE fawkes_service_changes_deployed gauge",
-        f"fawkes_service_changes_deployed{labels} {measured.changes}",
-    ]
-    if measured.median_hours is not None:
-        lines += [
-            "# HELP fawkes_service_change_lead_time_hours Median hours from a change's first commit to its "
-            + "production sync, over changes deployed in the last 30 days.",
-            "# TYPE fawkes_service_change_lead_time_hours gauge",
-            f"fawkes_service_change_lead_time_hours{labels} {measured.median_hours}",
-        ]
-    return lines

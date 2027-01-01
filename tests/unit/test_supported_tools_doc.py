@@ -25,6 +25,8 @@ NATIVE_SERIES = {
     "Argo CD": "argocd_app_sync_total",
     "Tekton": "tekton_pipelines_controller_pipelinerun_duration_seconds_bucket",
 }
+# Fawkes's own value stream API (#3177): the portal reads it, but it is not one of a team's tools.
+OWN_API = "http://devex-service.fawkes.svc/vsm"
 EVENT_SERIES = "cdevents_service_deployed_total"
 
 
@@ -85,7 +87,12 @@ def test_link_depth_matches_the_shipped_template() -> None:
 
 
 def test_status_depth_matches_the_portal_configuration() -> None:
-    endpoints = {name for proxy in _find(_values(BACKSTAGE), "proxy") for name in proxy.get("endpoints", {})}
+    endpoints = {
+        name
+        for proxy in _find(_values(BACKSTAGE), "proxy")
+        for name, endpoint in proxy.get("endpoints", {}).items()
+        if endpoint["target"] != OWN_API
+    }
     claimed = {tool for (_, tool), (depths, _) in documented().items() if "status" in depths}
     assert bool(claimed) == bool(endpoints), f"doc claims status for {claimed}; the portal proxies {endpoints}"
 

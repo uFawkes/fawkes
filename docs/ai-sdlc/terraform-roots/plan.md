@@ -51,7 +51,7 @@ One PR each, tests first.
 | # | Change | Files | Needs |
 | --- | --- | --- | --- |
 | 1 | `infra/roots.json` with the five roots above. Each row: path, backend, state key, who plans, who applies, reason. Tests compare it with the directories, the backends and both workflows | `infra/roots.json`, `tests/unit/test_terraform_roots.py` (runs the workflow steps with `terraform` stubbed), KL-01 | — |
-| 2 | Root selection and state keys in both workflows come from the table. The AWS key and the plan-file path are fixed here, which turns two expected failures in batch 1's tests into passes | `terraform-plan.yml`, `terraform-apply.yml`, their two test files | 1; owner's yes for workflow edits |
+| 2 | Root selection and state keys in both workflows come from the table. The AWS key and the plan-file path are fixed here, which turns two expected failures in batch 1's tests into passes. A `watches` field lists other paths that feed a root | `terraform-plan.yml`, `terraform-apply.yml`, `infra/roots.json`, the three Terraform workflow test files | 1; owner's yes for workflow edits |
 | 3 | `infra/azure` takes `allowed_ips` and `cluster_admin_group_id`. The IP lookup and caller identity go. The kubeconfig file becomes optional. `ignite.sh` fills in unset inputs | `infra/azure/main.tf`, `variables.tf`, `tests/`, `scripts/lib/providers/azure.sh`, its bats test | Can run beside 1 and 2 |
 | 4 | Owner setup, below | none | — |
 | 5 | CI plans and applies `infra/azure` on `main`. The table row changes and the two "applied by hand" skips go. A plan that deletes or replaces the cluster, a node pool or a vault fails before approval | both workflows, `infra/roots.json`, tests | 2, 3, 4; owner's yes |

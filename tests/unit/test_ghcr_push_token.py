@@ -33,7 +33,7 @@ def _callers() -> list[Path]:
         if any(job.get("uses") == CALLER_USES for job in _load(p).get("jobs", {}).values())
     ]
     # nps, ai-code-review and anomaly-detection were removed (legacy-service-removal).
-    assert len(found) == 3, f"expected three service callers, found {[p.name for p in found]}"
+    assert len(found) == 4, f"expected four service callers, found {[p.name for p in found]}"
     return found
 
 
@@ -68,7 +68,7 @@ def test_every_service_caller_passes_the_named_secret() -> None:
     assert not wrong, "\n".join(wrong)
 
 
-@pytest.mark.parametrize("service", ["smart-alerting", "space-metrics", "dora-metrics"])
+@pytest.mark.parametrize("service", ["smart-alerting", "space-metrics", "dora-metrics", "devex-service"])
 def test_service_runs_when_its_pipeline_changes(service: str) -> None:
     triggers = _load(WORKFLOWS / f"{service}-ci.yml")[True]
     wanted = {f".github/workflows/{service}-ci.yml", ".github/workflows/reusable-python-service-golden-path.yml"}

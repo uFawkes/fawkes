@@ -63,8 +63,8 @@ spec:
           image:
             registry: ghcr.io/paruff
             repository: fawkes-backstage
-            tag: "1.58.0-1"
-            digest: sha256:6f970ba3b504e61a4ea74f552e871c08230352954c3617768f26b437bdda1c59
+            tag: "1.58.0-2"
+            digest: sha256:de20f363ddda001eb3702d05c9a81556a81f52940d10b1d430332df1c3c996a3
             # The package is private.
             pullSecrets:
               - ghcr-pull
@@ -96,6 +96,13 @@ spec:
               github:
                 - host: github.com
                   token: ${GITHUB_TOKEN}
+            # The service page's Value stream tab reads the VSM API here (#3177). Read-only, for signed-in users, and
+            # no credential is added. Never a team's own tool: those stay links.
+            proxy:
+              endpoints:
+                /vsm:
+                  target: http://devex-service.fawkes.svc/vsm
+                  allowedMethods: [GET]
             # Values every template run can read as environment.parameters / environment.secrets (#2354).
             # The webhook secret is the one the Tekton listener checks; it is injected, never typed or committed.
             scaffolder:

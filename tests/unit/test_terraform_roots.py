@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TABLE = ROOT / "infra" / "roots.json"
 PLAN = ROOT / ".github/workflows/terraform-plan.yml"
 APPLY = ROOT / ".github/workflows/terraform-apply.yml"
-FIELDS = {"path", "backend", "state_key", "plan", "apply", "reason"}
+FIELDS = {"path", "backend", "state_key", "plan", "apply", "watches", "reason"}
 PLANS = {"pull-request", "hosted", "self-hosted", "never"}
 APPLIES = {"ci-hosted", "ci-self-hosted", "ignite", "hand"}
 BASH_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
@@ -65,6 +65,7 @@ def repo(tmp_path: Path) -> Path:
         (repo / root / "main.tf").write_text(
             f'terraform {{\n  backend "{backend}" {{}}\n}}\n' if backend else "# none\n"
         )
+    (repo / "infra" / "roots.json").write_text(TABLE.read_text())
     stub = tmp_path / "bin" / "terraform"
     stub.parent.mkdir()
     stub.write_text(
@@ -98,12 +99,11 @@ def _planned(repo: Path, root: str, event: str) -> str:
     out = repo.parent / "out"
     env = {"EVENT_NAME": event, "ACTOR": "someone", "PR_BASE_SHA": base, "PUSH_BEFORE_SHA": base}
     env |= {"HEAD_SHA": _git(repo, "rev-parse", "HEAD"), "HAS_AWS": "true", "HAS_AZURE": "true"}
-    env |= {"NO_BACKEND_ROOTS": "infra/terraform/argocd", "GITHUB_OUTPUT": str(out)}
+    env |= {"GITHUB_OUTPUT": str(out)}
     done = _bash(_step(PLAN, "terraform-plan", "Select changed root modules"), repo, env)
     assert done.returncode == 0, done.stdout + done.stderr
     result = dict(line.split("=", 1) for line in out.read_text().splitlines())
-    # A root with no backend can be selected, but the next step skips it.
-    if root in result["roots"].split(",") and _declared_backend(root):
+    if root in result["roots"].split(","):
         return "hosted"
     return "self-hosted" if root == "infra/azure-argocd" and result["aks_root"] == "true" else "never"
 
@@ -162,21 +162,7 @@ def test_infra_azure_is_planned_on_a_pull_request(repo: Path) -> None:
     assert _planned(repo, "infra/azure", "pull_request") == "hosted"
 
 
-@pytest.mark.parametrize(
-    "path",
-    [
-        "infra/azure",
-        "infra/azure-argocd",
-        pytest.param(
-            "infra/aws",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="TF_STATE_KEY_PREFIX is azure, so CI builds azure/infra-aws.tfstate; batch 2 of #4036 fixes it",
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("path", ["infra/azure", "infra/azure-argocd", "infra/aws"])
 def test_ci_uses_the_state_key_in_the_table(repo: Path, path: str) -> None:
     env = {"TF_STATE_KEY_PREFIX": "azure", "TF_STATE_BUCKET": "b", "TF_STATE_STORAGE_ACCOUNT": "s"}
     env |= {
@@ -216,16 +202,40 @@ def test_ci_does_not_apply_a_root_applied_by_hand(repo: Path) -> None:
     assert not (repo.parent / "applied").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="the apply step looks for ../tfplans from two folders down; batch 2 of #4036 fixes it",
-)
 def test_ci_applies_the_hosted_roots(repo: Path) -> None:
     assert _rows()["infra/aws"]["apply"] == "ci-hosted"
     done = _apply(repo, "infra/aws")
     assert done.returncode == 0, done.stderr
     assert (repo.parent / "applied").read_text().split() == ["infra/aws"]
+    assert (repo.parent / "keys").read_text().split('"')[1] == _rows()["infra/aws"]["state_key"]
+
+
+def test_a_plan_file_for_an_unknown_root_fails_the_apply(repo: Path) -> None:
+    done = _apply(repo, "infra/unknown")
+    assert done.returncode == 1
+    assert "infra-unknown" in done.stdout
+
+
+def test_a_root_is_planned_when_a_path_it_watches_changes(repo: Path) -> None:
+    """infra/azure-argocd installs Argo CD through infra/terraform/argocd (#2721)."""
+    assert _rows()["infra/azure-argocd"]["watches"] == ["infra/terraform/argocd"]
+    _planned(repo, "infra/terraform/argocd", "push")
+    assert "aks_root=true" in (repo.parent / "out").read_text()
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job", "step"),
+    [
+        (PLAN, "terraform-plan", "Select changed root modules"),
+        (PLAN, "terraform-plan", "Generate Terraform plans"),
+        (APPLY, "terraform-apply", "Apply Terraform plans"),
+    ],
+)
+def test_the_hosted_steps_name_no_root_and_no_state_key(workflow: Path, job: str, step: str) -> None:
+    lines = _step(workflow, job, step).splitlines()
+    script = "\n".join(line for line in lines if not line.strip().startswith("#"))
+    assert "infra/roots.json" in script
+    assert re.findall(r"infra/(?:azure|aws|terraform/argocd)[\w/-]*|\.tfstate", script) == []
 
 
 def test_ignite_applies_the_roots_the_table_gives_it() -> None:

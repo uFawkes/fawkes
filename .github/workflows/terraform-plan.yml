@@ -107,9 +107,6 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           HAS_AWS: ${{ vars.TF_STATE_BUCKET != '' }}
           HAS_AZURE: ${{ vars.TF_STATE_STORAGE_ACCOUNT != '' }}
-          # Roots with no remote state, so CI cannot plan them (space-separated). scripts/ignite.sh applies
-          # infra/terraform/argocd, and AKS gets it as a module of infra/azure-argocd.
-          NO_BACKEND_ROOTS: infra/terraform/argocd
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -142,41 +139,38 @@ jobs:
           done
           selected=()
           aks_root=false
-          for r in infra/azure infra/azure-argocd infra/aws infra/terraform/argocd; do
-            if [[ ! -d "$r" ]]; then echo "::warning::$r is listed as a Terraform root but does not exist"; continue; fi
-            # Never skip a root silently: infra/terraform/argocd went unplanned and nothing said so (#2977).
-            skip=""
-            if [[ "$r" == infra/azure* && "$HAS_AZURE" != true ]]; then skip="TF_STATE_STORAGE_ACCOUNT is not set"; fi
-            if [[ "$r" == infra/aws && "$HAS_AWS" != true ]]; then skip="TF_STATE_BUCKET is not set"; fi
-            if [[ -n "$skip" ]]; then
-              echo "- $r: not planned, $skip" >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            has_backend=true
-            if ! grep -qsE '^\s*backend "' "$r"/*.tf; then
-              has_backend=false
-              echo "::warning::$r declares no backend, so CI does not plan or apply it"
-              echo "- $r: not planned, it declares no backend" >> "$GITHUB_STEP_SUMMARY"
-            fi
-            # infra/azure is applied by hand: it takes the admin role and allowed IP from whoever runs it, so a CI
-            # apply would hand the cluster to the runner (PR #3306's plan). PRs still plan it for review.
-            if [[ "$r" == infra/azure && "$EVENT_NAME" != pull_request ]]; then
-              echo "- infra/azure: applied by hand, not planned on $EVENT_NAME" >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
+          # One row per root: infra/roots.json (#4036). "-" stands for null, because read merges empty tab fields.
+          table=$(jq -er '.roots[] | [.path, .backend // "-", .plan, (.watches | join(" ") | if . == "" then "-" else . end), .reason] | @tsv' infra/roots.json)
+          while IFS=$'\t' read -r r backend plan watches reason; do
+            if [[ ! -d "$r" ]]; then echo "::warning::$r is listed in infra/roots.json but does not exist"; continue; fi
             hit=$modules_changed
             for f in "${CHANGED[@]}"; do
               if [[ "$f" == "$r"/* ]]; then hit=true; fi
-              # infra/azure-argocd installs Argo CD through ../terraform/argocd, so a change there reaches AKS too (#2721).
-              if [[ "$r" == infra/azure-argocd && "$f" == infra/terraform/argocd/* && "$f" != *.md ]]; then hit=true; fi
+              for w in $watches; do
+                if [[ "$f" == "$w"/* && "$f" != *.md ]]; then hit=true; fi
+              done
             done
-            if [[ "$hit" == true && "$has_backend" == false && " $NO_BACKEND_ROOTS " != *" $r "* ]]; then
-              echo "::error::$r changed but declares no backend, so CI would skip it. Add a backend, or add it to NO_BACKEND_ROOTS"
+            # Never skip a root silently: infra/terraform/argocd went unplanned and nothing said so (#2977).
+            skip=""
+            if [[ "$plan" == never ]]; then skip="$reason"; fi
+            if [[ "$backend" == azurerm && "$HAS_AZURE" != true ]]; then skip="TF_STATE_STORAGE_ACCOUNT is not set"; fi
+            if [[ "$backend" == s3 && "$HAS_AWS" != true ]]; then skip="TF_STATE_BUCKET is not set"; fi
+            if [[ -n "$skip" ]]; then
+              echo "- $r: not planned, $skip" >> "$GITHUB_STEP_SUMMARY"
+              if [[ "$hit" == true && "$plan" == never ]]; then echo "::warning::$r changed, but CI does not plan or apply it: $reason"; fi
+              continue
+            fi
+            if [[ "$hit" == true ]] && ! grep -qsE '^\s*backend "' "$r"/*.tf; then
+              echo "::error::$r changed but declares no backend, so CI would plan it against an empty state. Add the backend, or change its row in infra/roots.json"
               exit 1
             fi
-            if [[ "$hit" == true && "$r" == infra/azure-argocd ]]; then aks_root=true; continue; fi
+            if [[ "$plan" == pull-request && "$EVENT_NAME" != pull_request ]]; then
+              echo "- $r: not planned on $EVENT_NAME, $reason" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if [[ "$hit" == true && "$plan" == self-hosted ]]; then aks_root=true; continue; fi
             if [[ "$hit" == true ]]; then selected+=("$r"); fi
-          done
+          done <<< "$table"
           roots=""
           if [[ ${#selected[@]} -gt 0 ]]; then roots=$(IFS=,; echo "${selected[*]}"); fi
           echo "roots=$roots" >> "$GITHUB_OUTPUT"
@@ -242,7 +236,6 @@ jobs:
         shell: bash
         env:
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
-          TF_STATE_KEY_PREFIX: ${{ vars.TF_STATE_KEY_PREFIX }}
           TF_STATE_REGION: ${{ vars.TF_STATE_REGION }}
           TF_STATE_LOCK_TABLE: ${{ vars.TF_STATE_LOCK_TABLE }}
           TF_STATE_RESOURCE_GROUP: ${{ vars.TF_STATE_RESOURCE_GROUP }}
@@ -260,19 +253,17 @@ jobs:
           mkdir -p tfplans
           any_changes=false
           for d in "${DIRS[@]}"; do
-            grep -qE '^\s*backend "' "$d"/*.tf 2>/dev/null || continue
             echo "=== Planning Terraform in $d ==="
             key="${d//\//-}"
-            if [[ "$d" == infra/azure* ]]; then
-              state_key="${TF_STATE_KEY_PREFIX:-azure}/$key.tfstate"
-              # fawkes-dev-aks was applied from backend.tf's own key; any other key is an empty state
-              # and plans a second cluster (18 to add on PR #3306).
-              if [[ "$d" == infra/azure ]]; then state_key="azure/terraform.tfstate"; fi
+            # The key comes from the table: another key is an empty state, and plans a second cluster (#3306).
+            row=$(jq -er --arg d "$d" '.roots[] | select(.path == $d) | [.backend, .state_key] | @tsv' infra/roots.json)
+            IFS=$'\t' read -r backend state_key <<< "$row"
+            if [[ "$backend" == azurerm ]]; then
               printf 'resource_group_name  = "%s"\nstorage_account_name = "%s"\ncontainer_name       = "%s"\nkey                  = "%s"\nuse_azuread_auth     = true\n' \
                 "$TF_STATE_RESOURCE_GROUP" "$TF_STATE_STORAGE_ACCOUNT" "${TF_STATE_CONTAINER:-tfstate}" "$state_key" > "$d/backend.hcl"
             else
-              printf 'bucket         = "%s"\nkey            = "%s/%s.tfstate"\nregion         = "%s"\ndynamodb_table = "%s"\nencrypt        = true\n' \
-                "$TF_STATE_BUCKET" "${TF_STATE_KEY_PREFIX:-aws}" "$key" "${TF_STATE_REGION:-us-east-1}" "$TF_STATE_LOCK_TABLE" > "$d/backend.hcl"
+              printf 'bucket         = "%s"\nkey            = "%s"\nregion         = "%s"\ndynamodb_table = "%s"\nencrypt        = true\n' \
+                "$TF_STATE_BUCKET" "$state_key" "${TF_STATE_REGION:-us-east-1}" "$TF_STATE_LOCK_TABLE" > "$d/backend.hcl"
             fi
             pushd "$d" >/dev/null
             terraform init -input=false -no-color -backend-config=backend.hcl

@@ -6,6 +6,7 @@
       "state_key": "aws/terraform.tfstate",
       "plan": "hosted",
       "apply": "ci-hosted",
+      "watches": [],
       "reason": "Skipped until the repo variable TF_STATE_BUCKET is set: the state bucket does not exist yet (KL-01)."
     },
     {
@@ -14,6 +15,7 @@
       "state_key": null,
       "plan": "never",
       "apply": "hand",
+      "watches": [],
       "reason": "Creates the bucket that holds infra/aws state, so its own state is local. Run once per account."
     },
     {
@@ -22,6 +24,7 @@
       "state_key": "azure/terraform.tfstate",
       "plan": "pull-request",
       "apply": "hand",
+      "watches": [],
       "reason": "Takes the cluster admin and the allowed IP from whoever runs it, so a CI apply would hand the cluster to the runner."
     },
     {
@@ -30,6 +33,9 @@
       "state_key": "azure/infra-azure-argocd.tfstate",
       "plan": "self-hosted",
       "apply": "ci-self-hosted",
+      "watches": [
+        "infra/terraform/argocd"
+      ],
       "reason": "Needs the AKS API server, which allows only the LAN address. Runs on main only, never on a pull request."
     },
     {
@@ -38,6 +44,7 @@
       "state_key": null,
       "plan": "never",
       "apply": "ignite",
+      "watches": [],
       "reason": "Installs Argo CD on any cluster but AKS, with one local workspace per cluster. AKS gets it through infra/azure-argocd."
     }
   ]
