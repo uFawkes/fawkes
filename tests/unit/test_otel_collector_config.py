@@ -249,17 +249,6 @@ def test_a_public_sender_cannot_choose_the_host_label() -> None:
     assert action == {"key": "host.name", "value": "${env:K8S_NODE_NAME}", "action": "upsert"}
 
 
-def test_the_ingress_exposes_only_the_public_receiver() -> None:
-    port = values()["ports"]["otlp-external"]
-    assert port["servicePort"] == int(external_receiver()["http"]["endpoint"].rsplit(":", 1)[1])
-    assert "hostPort" not in port
-    ingress = values()["ingress"]
-    assert ingress["enabled"] is True and not ingress.get("additionalIngresses")
-    (host,) = ingress["hosts"]
-    assert host["paths"] == [{"path": "/v1/metrics", "pathType": "Exact", "port": port["servicePort"]}]
-    (tls,) = ingress["tls"]
-    assert tls["hosts"] == [host["host"]]
-    notes = {k.removeprefix("nginx.ingress.kubernetes.io/"): v for k, v in ingress["annotations"].items()}
-    assert notes["ssl-redirect"] == "true"
-    assert int(notes["limit-rpm"]) <= 60 and int(notes["limit-connections"]) <= 5
-    assert notes["proxy-body-size"] == "64k"
+def test_the_node_collector_has_no_public_address() -> None:
+    """It runs as root and reads every pod's logs; deploy-event-collector serves the public endpoint (#4064)."""
+    assert not values().get("ingress", {}).get("enabled")

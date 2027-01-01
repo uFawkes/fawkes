@@ -20,8 +20,7 @@
 
 # The collector for deploy events that other teams' CI/CD tools send from outside the cluster (#3179, #4064).
 # It is apart from otel-collector because that one runs as root on every node and reads every pod's logs.
-# It has no ingress yet: otel-collector still serves the public address, and ingress-nginx refuses a second ingress
-# for it. Plan: docs/ai-sdlc/deploy-event-collector/plan.md.
+# Plan: docs/ai-sdlc/deploy-event-collector/plan.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -185,6 +184,29 @@ spec:
             containerPort: 8888
             servicePort: 8888
             protocol: TCP
+
+        # https://otlp.platform.ufawkes.dev/v1/metrics. The token authenticates; the limits, per source address, only
+        # narrow who can try.
+        ingress:
+          enabled: true
+          ingressClassName: nginx
+          annotations:
+            cert-manager.io/cluster-issuer: letsencrypt-prod
+            nginx.ingress.kubernetes.io/ssl-redirect: "true"
+            nginx.ingress.kubernetes.io/limit-rpm: "30"
+            nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+            nginx.ingress.kubernetes.io/limit-connections: "5"
+            nginx.ingress.kubernetes.io/proxy-body-size: 64k
+          hosts:
+            - host: otlp.platform.ufawkes.dev
+              paths:
+                - path: /v1/metrics
+                  pathType: Exact
+                  port: 4319
+          tls:
+            - secretName: deploy-event-tls
+              hosts:
+                - otlp.platform.ufawkes.dev
 
         extraEnvs:
           - name: K8S_NODE_NAME
