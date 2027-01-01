@@ -56,7 +56,7 @@ test first.
 | 3 | Move the dashboard to the new names, titles and default time range, and the member journeys, which read those names from it. `validate-dora-dashboard.sh` checks an old dashboard file that is not deployed, so it stays | `dora-metrics-dashboard-configmap.yaml`, `member_journeys/dora.py`, `test_dora_rules_and_dashboards.py`, `test_journey_dora.py`, this plan | 2, live |
 | 4 | Move the nightly check to the 7-day frequency and failure rate rules; a week with 0 deploys has no failure rate and passes | `validate-golden-path-dora.sh`, `test_golden_path_dora_plane.py`, this plan | 2, live |
 | 5 | Remove the 30-day rules; set `retention` to the history needed plus a day; update `docs/METRICS.md` | `dora.yml`, `prometheus-application.yaml`, both promtool tests, `docs/METRICS.md` | 3 and 4, live |
-| 6 | Alert when the oldest sample is younger than the history needed | `dora.yml`, `prometheus-application.yaml`, `dora_rules_test.yml`, this plan | 1 |
+| 6 | `DoraHistoryTooShort` (severity `info`): alert when the oldest sample is under 12 days old | `dora.yml`, `prometheus-application.yaml`, `dora_rules_test.yml`, this plan | 1 |
 
 Tasks 1, 2, 5 and 6 change an Argo CD `Application`. Signing off this plan approves those edits; each PR is still
 reviewed.
