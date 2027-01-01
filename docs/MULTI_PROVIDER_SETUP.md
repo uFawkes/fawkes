@@ -51,6 +51,13 @@ The credentials in this document are not committed. On each cluster:
    # GitHub OAuth apps that sign people in to Grafana and Backstage (ADR-043, #2190); same shape.
    #   ./scripts/put-secret.sh monitoring grafana-github-oauth clientID=<client-id> clientSecret=-
    #   ./scripts/put-secret.sh fawkes backstage-github-oauth clientID=<client-id> clientSecret=-
+   # 0.8 live status (#3178, docs/ai-sdlc/live-status/spec.md): read-only tokens for the status cards.
+   # Each is optional; a tool without one shows "not configured".
+   #   ./scripts/put-secret.sh fawkes backstage-live-gitlab token=-      # GitLab, scope read_api
+   #   ./scripts/put-secret.sh fawkes backstage-live-jira token=-        # 'Basic <base64 email:API token>'
+   #   ./scripts/put-secret.sh fawkes backstage-live-jenkins username=<user> apiKey=-   # Overall/Read, Job/Read
+   #   ./scripts/put-secret.sh fawkes backstage-live-datadog apiKey=<api-key> appKey=-  # read scopes
+   #   ./scripts/put-secret.sh fawkes backstage-live-pagerduty clientId=<id> clientSecret=-  # *.read scopes
    ```
 
    To see which GitHub token a Secret holds, without printing it, run `scripts/token-whoami.sh`:

@@ -277,6 +277,56 @@ spec:
                   name: backstage-argocd-credentials
                   key: token
                   optional: true
+            # 0.8 live status (#3178): read-only tokens for the status cards, from OpenBao. Optional, so a tool
+            # with no token yet shows "not configured" and cannot stop the portal.
+            - name: GITLAB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-gitlab
+                  key: token
+                  optional: true
+            - name: JIRA_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-jira
+                  key: token
+                  optional: true
+            - name: JENKINS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-jenkins
+                  key: username
+                  optional: true
+            - name: JENKINS_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-jenkins
+                  key: apiKey
+                  optional: true
+            - name: DATADOG_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-datadog
+                  key: apiKey
+                  optional: true
+            - name: DATADOG_APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-datadog
+                  key: appKey
+                  optional: true
+            - name: PAGERDUTY_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-pagerduty
+                  key: clientId
+                  optional: true
+            - name: PAGERDUTY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-live-pagerduty
+                  key: clientSecret
+                  optional: true
 
           replicas: 2
           resources:

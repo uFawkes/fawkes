@@ -34,7 +34,7 @@ Each credential has its own OpenBao path and its own `ExternalSecret`, and reach
 ## Decisions
 
 - **D1.** One plugin per tool, from the table above, at a pinned version. All five publish a new-frontend-system entry (`./alpha`); task 5 confirms each one loads.
-- **D2. Datadog (owner to decide, Slack question 3).** The maintained plugin only embeds public share URLs and reads no API, which fails criterion 1 and #2437. *Recommended:* a Backstage proxy route to Datadog's monitor search API with read-scoped keys, and a small monitors card of our own. *Alternative:* another plugin or another observability tool.
+- **D2. Datadog (owner chose the recommended option, Slack, 1 January 2027, question 3).** The maintained plugin only embeds public share URLs and reads no API, which fails criterion 1 and #2437. *Recommended:* a Backstage proxy route to Datadog's monitor search API with read-scoped keys, and a small monitors card of our own. *Alternative:* another plugin or another observability tool.
 - **D3.** PagerDuty uses scoped OAuth, PagerDuty's own recommendation, not a general REST key.
 - **D4.** Accounts are opened by the owner under a Fawkes address; tokens go straight into OpenBao and never through chat or an agent (owner, Slack question 2).
 
