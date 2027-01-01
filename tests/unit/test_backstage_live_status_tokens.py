@@ -37,12 +37,14 @@ def test_each_token_comes_from_its_secret_and_is_optional(secret: str) -> None:
         assert env[name]["valueFrom"]["secretKeyRef"] == {"name": secret, "key": key, "optional": True}
 
 
-@pytest.mark.parametrize("secret", sorted(TOKENS))
-def test_an_external_secret_reads_it_from_openbao(secret: str) -> None:
-    es = _external_secrets()[secret]
-    assert es["metadata"]["namespace"] == "fawkes"
-    assert es["spec"]["secretStoreRef"] == {"kind": "ClusterSecretStore", "name": "openbao"}
-    assert es["spec"]["dataFrom"] == [{"extract": {"key": f"fawkes/{secret}"}}]
+def test_any_external_secret_for_a_token_reads_it_from_openbao() -> None:
+    """Each one is added when its token is stored: the nightly AKS smoke run fails on any that hasn't synced."""
+    found = _external_secrets()
+    for secret in TOKENS.keys() & found.keys():
+        es = found[secret]
+        assert es["metadata"]["namespace"] == "fawkes"
+        assert es["spec"]["secretStoreRef"] == {"kind": "ClusterSecretStore", "name": "openbao"}
+        assert es["spec"]["dataFrom"] == [{"extract": {"key": f"fawkes/{secret}"}}]
 
 
 def test_no_live_status_token_is_written_in_app_config() -> None:

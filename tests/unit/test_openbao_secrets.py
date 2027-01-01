@@ -32,12 +32,6 @@ BY_HAND = {
     ("staging", "ghcr-pull"),
     ("prod", "ghcr-pull"),
     ("fawkes", "ghcr-pull"),
-    # 0.8 live status tokens (#3178)
-    ("fawkes", "backstage-live-gitlab"),
-    ("fawkes", "backstage-live-jira"),
-    ("fawkes", "backstage-live-ci"),
-    ("fawkes", "backstage-live-datadog"),
-    ("fawkes", "backstage-live-pagerduty"),
 }
 
 

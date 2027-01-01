@@ -29,7 +29,7 @@
 | Datadog | see D2 | an API key and an application key scoped to reads |
 | PagerDuty | `@pagerduty/backstage-plugin` and `-backend` | a scoped OAuth app with `services.read`, `incidents.read`, `oncalls.read`, `escalation_policies.read`, `schedules.read`, `users.read`, `teams.read` |
 
-Each credential has its own OpenBao path and its own `ExternalSecret`, named by category (`backstage-live-ci` for Jenkins, since the repo's retired-name guard keeps that name out of `platform/`; owner, Slack question 5), and reaches Backstage as an environment variable that `appConfig` references. None is written in `appConfig`.
+Each credential has its own OpenBao path and its own `ExternalSecret`, added once its token is stored, because the nightly AKS smoke run fails on any that has not synced (owner, 1 January 2027). They are named by category (`backstage-live-ci` for Jenkins, since the repo's retired-name guard keeps that name out of `platform/`; owner, Slack question 5). Each token reaches Backstage as an environment variable that `appConfig` references. None is written in `appConfig`.
 
 ## Decisions
 
