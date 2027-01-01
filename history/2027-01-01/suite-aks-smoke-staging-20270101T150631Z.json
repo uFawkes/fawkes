@@ -1,0 +1,14 @@
+{
+  "suite": "aks-smoke",
+  "environment": "staging",
+  "run_url": "https://github.com/uFawkes/fawkes/actions/runs/53156157790",
+  "started_at": "2027-01-01T15:06:14Z",
+  "finished_at": "2027-01-01T15:06:31Z",
+  "conclusion": "success",
+  "summary": {
+    "total": 39,
+    "passed": 32,
+    "failed": 0,
+    "skipped": 7
+  }
+}
