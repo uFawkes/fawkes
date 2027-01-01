@@ -453,6 +453,8 @@ def get_flow_metrics(
 
         # Calculate cycle, lead and per-stage times for completed items
         cycle_times = []
+        first_stage = db.query(Stage).order_by(Stage.order.asc()).first()
+        work_started: dict[int, datetime] = {}
         lead_times: list[float] = []
         stage_hours: dict[int, list[float]] = {}
         if production_stage:
@@ -481,13 +483,16 @@ def get_flow_metrics(
                     )
                     .join(WorkItem, WorkItem.id == StageTransition.work_item_id)
                     .filter(StageTransition.work_item_id.in_(completed_ids))
-                    .order_by(StageTransition.work_item_id, StageTransition.timestamp.asc())
+                    .join(Stage, Stage.id == StageTransition.to_stage_id)
+                    .order_by(StageTransition.work_item_id, StageTransition.timestamp.asc(), Stage.order.asc())
                     .all()
                 )
                 previous: tuple[int, int, datetime] | None = None
                 for work_item_id, timestamp, to_stage_id, created_at in rows:
                     transitions_by_item.setdefault(work_item_id, []).append(timestamp)
                     created_by_item[work_item_id] = created_at
+                    if to_stage_id not in (first_stage.id, production_stage.id):
+                        work_started.setdefault(work_item_id, timestamp)
                     if previous and previous[0] == work_item_id:
                         hours = (timestamp - previous[2]).total_seconds() / 3600
                         stage_hours.setdefault(previous[1], []).append(hours)
@@ -497,7 +502,9 @@ def get_flow_metrics(
                 lead_times.append((timestamps[-1] - created_by_item[work_item_id]).total_seconds() / 3600)
                 if len(timestamps) < 2:
                     continue
-                cycle_time = (timestamps[-1] - timestamps[0]).total_seconds() / 3600
+                # Cycle time starts when work does, lead time when the item was created.
+                started = work_started.get(work_item_id, timestamps[0])
+                cycle_time = (timestamps[-1] - started).total_seconds() / 3600
                 if cycle_time:
                     cycle_times.append(cycle_time)
 
