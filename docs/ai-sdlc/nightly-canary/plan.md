@@ -23,6 +23,7 @@ Each nightly `golden-path-verification` run pushes one canary commit through `py
 - Done: design note `design.md` (decisions: the canary is a real commit through the webhook; canaries are excluded from DORA by option A). `--expect-sha` exists in all four planes (`scripts/lib/expect-sha.sh`). #3101 makes the `dora:*` rules subtract `fawkes_canary_argocd_syncs_total` and `fawkes_canary_pipelinerun_duration_seconds_bucket`. #2953 (B0) is closed. The webhook Ingress is TLS (`hooks.platform.ufawkes.dev`, #3055).
 - Not done: nothing emits the canary series; `.github/workflows/golden-path-verification.yml` does not create a canary or pass a SHA; docs and badge.
 - Known gap: `dora:change_incident:by_app` can still be briefly affected by a canary sync.
+- Timing: the first two canaries took 11 and 14.5 minutes. Argo CD noticed the GitOps commit after 55 s, then after 3 min 46 s. The script now waits 990 s, not 900, inside the step's unchanged 17 minutes.
 
 ## Tasks
 
