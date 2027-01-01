@@ -733,9 +733,8 @@ GET /api/v1/metrics?days=7
 
 ## Additional Resources
 
-- [VSM Service README](../../services/vsm/README.md)
-- [Stage Configuration](../../services/vsm/config/stages.yaml)
-- [Transition Rules](../../services/vsm/config/transitions.yaml)
+- VSM API code: `services/fawkes-devex-service/app/vsm/`, with its endpoints in [API Surface](../API_SURFACE.md)
+- How each change is dated: `services/fawkes-devex-service/app/vsm/collector/`
 - [Flow Metrics Dashboard](http://grafana.fawkes.local/d/vsm-flow-metrics)
 - [Prometheus Metrics](http://prometheus.fawkes.local/graph?g0.expr=vsm_*)
 

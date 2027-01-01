@@ -58,7 +58,7 @@ def test_the_coverage_job_uses_its_own_filter() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "services/vsm/app/main.py",
+        "services/fawkes-devex-service/app/main.py",
         "services/common/requirements.txt",
         "scripts/coverage-services.sh",
         ".github/workflows/code-quality.yml",

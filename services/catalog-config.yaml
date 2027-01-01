@@ -69,17 +69,6 @@ services:
     golden-path: fawkes-devex-service
     output: services/fawkes-devex-service/catalog-info.yaml
 
-  - name: vsm
-    description: Value Stream Mapping service with Focalboard integration
-    tags:
-      - python
-      - fastapi
-      - vsm
-      - focalboard
-      - devex
-    golden-path: fawkes-vsm
-    output: services/vsm/catalog-info.yaml
-
   - name: analytics-dashboard
     description: Analytics dashboard for platform metrics and insights
     tags:

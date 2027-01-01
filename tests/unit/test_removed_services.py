@@ -1,6 +1,7 @@
 """Services removed from the repository stay removed: nothing still points at them (docs/ai-sdlc/legacy-service-removal).
 
-nps, ai-code-review and anomaly-detection were never deployed and no release criterion needed them. A reference to
+nps, ai-code-review and anomaly-detection were never deployed and no release criterion needed them. vsm moved into
+services/fawkes-devex-service/app/vsm (#3177). A reference to
 `services/<name>/` or to `<name>-ci` outside the history paths below is a dead link, and a catalog or workflow entry for a
 service that no longer exists. Published images at ghcr.io/paruff/<name> stay, so the image path is not checked.
 """
@@ -15,7 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 # Services already removed. Each removal batch adds its name here in the same PR.
-REMOVED = ["nps", "ai-code-review", "anomaly-detection"]
+REMOVED = ["nps", "ai-code-review", "anomaly-detection", "vsm"]
 # History: plans, archive, the changelog, generated issue data and reports describe what was true when written.
 HISTORY = (
     "docs/archive/",

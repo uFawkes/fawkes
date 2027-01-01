@@ -560,12 +560,12 @@ sum(rate(vsm_stage_transitions_total{to_stage="Production"}[5m]))
 
 Requires:
 
-1. VSM service running (`services/vsm/`)
+1. The DevEx service running, which holds the VSM API (`services/fawkes-devex-service/app/vsm/`)
 2. Work items being tracked through stages
 3. Prometheus scraping VSM `/metrics` endpoint
 4. ServiceMonitor configured for metrics collection
 
-See [VSM Service README](../../../../services/vsm/README.md) for setup details.
+See the [DevEx service manifests](../../devex-service/) for how it is deployed.
 
 ---
 
