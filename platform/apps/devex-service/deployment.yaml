@@ -27,7 +27,7 @@ metadata:
   namespace: fawkes
   labels: &labels
     app.kubernetes.io/name: devex-service
-    app.kubernetes.io/version: unbuilt
+    app.kubernetes.io/version: 64c2d9d
     app.kubernetes.io/component: devex
     app.kubernetes.io/part-of: fawkes
     app.kubernetes.io/managed-by: argocd
@@ -53,7 +53,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       initContainers:
         - name: migrate
-          image: ghcr.io/paruff/fawkes-devex-service:unbuilt
+          image: ghcr.io/paruff/fawkes-devex-service:64c2d9d
           command: [alembic, -c, app/vsm/alembic.ini, upgrade, head]
           env: &database
             - name: DATABASE_HOST
@@ -75,7 +75,7 @@ spec:
             capabilities: {drop: [ALL]}
       containers:
         - name: devex-service
-          image: ghcr.io/paruff/fawkes-devex-service:unbuilt
+          image: ghcr.io/paruff/fawkes-devex-service:64c2d9d
           ports:
             - {name: http, containerPort: 8000}
           env: *database
@@ -96,7 +96,7 @@ metadata:
   namespace: fawkes
   labels:
     app.kubernetes.io/name: vsm-collector
-    app.kubernetes.io/version: unbuilt
+    app.kubernetes.io/version: 64c2d9d
     app.kubernetes.io/component: devex
     app.kubernetes.io/part-of: fawkes
     app.kubernetes.io/managed-by: argocd
@@ -126,7 +126,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: collect
-              image: ghcr.io/paruff/fawkes-devex-service:unbuilt
+              image: ghcr.io/paruff/fawkes-devex-service:64c2d9d
               command: [python, -m, app.vsm.collector]
               env:
                 # A new service needs its two Applications in rbac.yaml as well.
