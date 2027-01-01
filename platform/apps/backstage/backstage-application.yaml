@@ -96,6 +96,13 @@ spec:
               github:
                 - host: github.com
                   token: ${GITHUB_TOKEN}
+            # The service page's Value stream tab reads the VSM API here (#3177). Read-only, for signed-in users, and
+            # no credential is added. Never a team's own tool: those stay links.
+            proxy:
+              endpoints:
+                /vsm:
+                  target: http://devex-service.fawkes.svc/vsm
+                  allowedMethods: [GET]
             # Values every template run can read as environment.parameters / environment.secrets (#2354).
             # The webhook secret is the one the Tekton listener checks; it is injected, never typed or committed.
             scaffolder:
