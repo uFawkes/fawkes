@@ -14,8 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-LEAD_TIME_SERVICES = ("python-fawkes-path",)
-"""Services measured so far (L2): one, until its number matches a hand count."""
+LEAD_TIME_SERVICES = ("python-fawkes-path", "invoices-fawkes-path")
+"""Services measured (L2). platform/apps/dora-metrics/rbac.yaml must name each one's production Application."""
 
 
 @dataclass(frozen=True)

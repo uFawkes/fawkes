@@ -1,4 +1,4 @@
-"""dora-metrics may read the one production Application it measures, and nothing else (#3671).
+"""dora-metrics may read the production Applications it measures, and nothing else (#3671).
 
 The owner chose Kubernetes RBAC over an Argo CD token (29 Dec 2026).
 """
@@ -28,14 +28,14 @@ def _one(docs: list[dict], kind: str) -> dict:
     return found
 
 
-def test_the_role_reads_only_the_measured_production_application(docs):
+def test_the_role_reads_only_the_measured_production_applications(docs):
     role = _one(docs, "Role")
     assert role["metadata"]["namespace"] == "argocd"
     assert role["rules"] == [
         {
             "apiGroups": ["argoproj.io"],
             "resources": ["applications"],
-            "resourceNames": ["python-fawkes-path-prod"],
+            "resourceNames": ["python-fawkes-path-prod", "invoices-fawkes-path-prod"],
             "verbs": ["get"],
         }
     ]
