@@ -1,7 +1,7 @@
 # Plan: a collector of its own for the public deploy event endpoint
 
 **Issue:** #4064 | **Milestone:** 1.0 Come as you are | **Follows:** #3179
-([its plan](../dora-any-pipeline/plan.md)) | **Checked against:** `main` at `5da555593` or later, and
+([its plan](../dora-any-pipeline/plan.md)) | **Checked against:** `main` at `d1ba45340`, and
 fawkes-dev-aks read-only, 2027-01-01
 
 ## Objective
