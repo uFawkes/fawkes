@@ -482,7 +482,8 @@ def test_outage_age_is_not_published_as_recovery_time() -> None:
         records = {r["record"] for r in rules}
         assert {"dora:outage_age_hours:current", "dora:outage_age_hours:current_by_app"} <= records
         fdrt = [r for r in rules if r["record"].startswith("dora:fdrt_hours")]
-        assert {r["record"] for r in fdrt} == {"dora:fdrt_hours:avg30d", "dora:fdrt_hours:avg30d_by_app"}
+        names = {f"dora:fdrt_hours:avg{window}{split}" for window in ("30d", "7d") for split in ("", "_by_app")}
+        assert {r["record"] for r in fdrt} == names
         for rule in fdrt:
             assert "outage_age" not in rule["expr"]
             assert "dora:change_incident_recovery_seconds:by_app" in rule["expr"]
