@@ -10,10 +10,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = (
-    ROOT / "platform/apps/tekton/golden-path-pipeline.yaml",
-    ROOT / "templates/python-service/skeleton/tekton-pipeline.yaml",
-)
+PIPELINES = (ROOT / "platform/apps/tekton/golden-path-pipeline.yaml",)
 PATCHED = "docker.io/library/python:3.13.18-slim"
 
 

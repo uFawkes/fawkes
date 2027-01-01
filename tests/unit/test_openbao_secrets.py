@@ -80,7 +80,10 @@ def test_backstage_and_dex_read_one_client_secret() -> None:
     # Argo CD resolves $<secret>:<key> in dex.config only from Secrets labelled part-of argocd.
     assert dex["spec"]["target"]["template"]["metadata"]["labels"] == {"app.kubernetes.io/part-of": "argocd"}
     assert backstage["spec"]["data"] == [
-        {"secretKey": "clientSecret", "remoteRef": {"key": "argocd/argocd-backstage-dex", "property": "clientSecret"}}
+        {
+            "secretKey": "clientSecret",  # pragma: allowlist secret
+            "remoteRef": {"key": "argocd/argocd-backstage-dex", "property": "clientSecret"},
+        }
     ]
 
 
@@ -103,8 +106,8 @@ def test_both_apps_are_deployed() -> None:
 
 
 def test_ignite_stores_secrets_after_argo_cd_starts_openbao() -> None:
-    ignite = (ROOT / "scripts" / "ignite.sh").read_text()
-    assert ignite.index('"seed_applications"') < ignite.index("store-secrets.sh")
+    ignite = (ROOT / "scripts" / "lib" / "steps.sh").read_text()
+    assert ignite.index('"seed_applications|') < ignite.index("store-secrets.sh")
 
 
 def test_only_the_platform_namespaces_may_use_the_store() -> None:

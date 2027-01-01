@@ -24,11 +24,11 @@ KNOWN_ALERTS_MISSING_FROM_LIVE: set[str] = set()
 KNOWN_UNPRODUCED_SERIES: set[str] = set()
 KNOWN_UNPROVISIONED_UIDS: set[str] = set()
 
-# These rule names also exist in uFawkesObs, sometimes with another unit, so a panel states ours (#2310).
+# uFawkesObs has 30-day rules of these names, sometimes with another unit, so a panel states ours (#2310).
 SHARED_RULE_UNITS = {
-    "dora:deployment_frequency:rate30d": "(per day)",
-    "dora:lead_time_hours:p50_30d": "(hours)",
-    "dora:change_failure_rate:ratio30d": "(%)",
+    "dora:deployment_frequency:rate7d": "(per day)",
+    "dora:lead_time_hours:p50_7d": "(hours)",
+    "dora:change_failure_rate:ratio7d": "(%)",
     "dora:rework_rate:ratio": "(extra syncs per app)",
 }
 
@@ -41,6 +41,9 @@ EXTERNAL_SERIES = {
     # The nightly canary run reports its own sync and run duration so the rules can subtract them (#3057).
     "fawkes_canary_argocd_syncs_total",
     "fawkes_canary_pipelinerun_duration_seconds_bucket",
+    # Deploy events from CI/CD tools Fawkes doesn't run, through the OTel collector (#3179).
+    "cdevents_service_deployed_total",
+    "cdevents_change_lead_time_seconds",
     "fawkes_repo_deployment_frequency_per_day",  # services/dora-metrics/app/main.py
     "fawkes_repo_lead_time_hours",  # services/dora-metrics/app/main.py
     "nginx_ingress_controller_requests",  # ingress-nginx controller, for availability (#3031)
@@ -267,27 +270,36 @@ def test_pipeline_run_time_is_not_shown_as_lead_time() -> None:
     assert not unexplained, f"the description must say it stands in for lead time: {unexplained}"
 
 
+def test_deploy_events_are_counted_not_increased() -> None:
+    """Prometheus gets one sample per deploy event: increase() gave 0 for one deploy and 2.42 for two (#3179)."""
+    for ref in (True, False):
+        exprs = [r["expr"] for r in _rules(ROOT, ref) if "cdevents_" in r["expr"]]
+        assert exprs
+        assert not [e for e in exprs if "increase(" in e or "rate(" in e]
+        assert all('deployment_environment_name="production"' in e for e in exprs)
+
+
 # AC-BETA-05: per service, labelled `name` like the Argo CD application.
 PER_APP_RULES = {
-    "dora:deployment_frequency:rate30d_by_app",
-    "dora:change_failure_rate:ratio30d_by_app",
-    "dora:change_failure_rate:incident_ratio30d_by_app",  # #1805 criterion 4
-    "dora:lead_time_hours:p50_30d_by_app",
+    "dora:deployment_frequency:rate7d_by_app",
+    "dora:change_failure_rate:ratio7d_by_app",
+    "dora:change_failure_rate:incident_ratio7d_by_app",  # #1805 criterion 4
+    "dora:lead_time_hours:p50_7d_by_app",
     "dora:outage_age_hours:current_by_app",
 }
 
 
 def test_change_failure_rate_panel_shows_the_rate_from_incidents() -> None:
     """#1805 criterion 4: CFR from incidents after deploys sits beside the failed-sync rate."""
-    exprs = {expr for _, _, panel, expr in dashboard_expressions(ROOT) if panel == "Change Failure Rate (%)"}
-    assert "dora:change_failure_rate:ratio30d" in exprs
-    assert "dora:change_failure_rate:incident_ratio30d" in exprs
+    exprs = {expr for _, _, panel, expr in dashboard_expressions(ROOT) if panel == "Change Failure Rate (%), 7d"}
+    assert "dora:change_failure_rate:ratio7d" in exprs
+    assert "dora:change_failure_rate:incident_ratio7d" in exprs
 
 
 def test_per_app_rules_are_live_grouped_by_app_and_shown() -> None:
     rules = {r["record"]: r["expr"] for r in _rules(ROOT, False) if "record" in r}
     assert PER_APP_RULES <= set(rules)
-    lead_time = rules.pop("dora:lead_time_hours:p50_30d_by_app")
+    lead_time = rules.pop("dora:lead_time_hours:p50_7d_by_app")
     assert all("by (name)" in rules[name] for name in PER_APP_RULES & set(rules))
     # Tekton has no service label: the name comes from the `<service>-pipeline` convention.
     assert "label_replace(" in lead_time
@@ -297,10 +309,9 @@ def test_per_app_rules_are_live_grouped_by_app_and_shown() -> None:
 
 
 def test_golden_path_pipelines_follow_the_name_the_lead_time_rule_reads() -> None:
-    skeletons = list((ROOT / "templates").glob("*/skeleton/tekton-pipeline.yaml"))
-    assert skeletons
-    for file in skeletons:
-        assert "kind: Pipeline\nmetadata:\n  name: ${{ values.name }}-pipeline\n" in file.read_text(), file
+    # Scaffolded services run the shared pipeline, not a copy of their own (#4048).
+    docs = yaml.safe_load_all((ROOT / "platform/apps/tekton/golden-path-pipeline.yaml").read_text())
+    assert [d["metadata"]["name"] for d in docs if d and d["kind"] == "Pipeline"] == ["python-fawkes-path-pipeline"]
 
 
 # --- red paths on fixtures --------------------------------------------------
@@ -398,19 +409,22 @@ def _rows(dash: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 # scraped Service, so the measured service is `exported_service`. The OTel collector has also sent the series
 # without that label (30 Dec 2026), which drew a second line named "Value", so the queries require it.
 LEAD_TIME_SERIES = "fawkes_service_change_lead_time_hours"
-LEAD_TIME = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!=""}})'
+# Services other CI/CD tools deploy have their lead time from deploy events (#3179), under the same label.
+EVENT_LEAD_TIME = "dora:event_lead_time_hours:p50_7d_by_service"
+LEAD_TIME = f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!=""}}) or {EVENT_LEAD_TIME}'
 LEAD_TIME_BY_SERVICE = (
     f'max by (exported_service) ({LEAD_TIME_SERIES}{{exported_service!="",exported_service=~"$app"}})'
+    f' or {EVENT_LEAD_TIME}{{exported_service=~"$app"}}'
 )
 
 
 @pytest.mark.parametrize(
     ("title", "expr"),
     [
-        ("Change Lead Time (hours)", LEAD_TIME),
-        ("Change Lead Time Trend (hours)", LEAD_TIME),
-        ("Change Lead Time Band (hours)", LEAD_TIME),
-        ("Change Lead Time by service (hours)", LEAD_TIME_BY_SERVICE),
+        ("Change Lead Time (hours), 30d", LEAD_TIME),
+        ("Change Lead Time Trend (hours), 30d", LEAD_TIME),
+        ("Change Lead Time Band (hours), 30d", LEAD_TIME),
+        ("Change Lead Time by service (hours), 30d", LEAD_TIME_BY_SERVICE),
     ],
 )
 def test_lead_time_panels_show_commit_to_production(title: str, expr: str) -> None:
@@ -435,7 +449,7 @@ def test_every_panel_titled_change_lead_time_reads_the_lead_time_series() -> Non
 def test_pipeline_run_time_keeps_its_own_row() -> None:
     rows = _rows(_dora_dashboard())
     panels = rows["Pipeline run time (not one of the five metrics)"]
-    assert {p["title"] for p in panels} == {"Pipeline Run Time (hours)", "Pipeline Run Time Trend (hours)"}
+    assert {p["title"] for p in panels} == {"Pipeline Run Time (hours), 7d", "Pipeline Run Time Trend (hours), 7d"}
 
 
 def test_five_metrics_row_has_recovery_time_and_reliability_and_rework_is_not_dora() -> None:
@@ -445,11 +459,11 @@ def test_five_metrics_row_has_recovery_time_and_reliability_and_rework_is_not_do
     five = next(title for title in rows if "Five Key Metrics" in title)
     exprs = {t["expr"] for p in rows[five] for t in p.get("targets", [])}
     for rule in (
-        "dora:deployment_frequency:rate30d",
+        "dora:deployment_frequency:rate7d",
         LEAD_TIME,
-        "dora:change_failure_rate:ratio30d",
-        "dora:fdrt_hours:avg30d",
-        "dora:availability:ratio30d_by_service",
+        "dora:change_failure_rate:ratio7d",
+        "dora:fdrt_hours:avg7d",
+        "dora:availability:ratio7d_by_service",
     ):
         assert rule in exprs, f"{rule} not in the {five!r} row"
     assert "dora:rework_rate:ratio" not in exprs
@@ -468,7 +482,8 @@ def test_outage_age_is_not_published_as_recovery_time() -> None:
         records = {r["record"] for r in rules}
         assert {"dora:outage_age_hours:current", "dora:outage_age_hours:current_by_app"} <= records
         fdrt = [r for r in rules if r["record"].startswith("dora:fdrt_hours")]
-        assert {r["record"] for r in fdrt} == {"dora:fdrt_hours:avg30d", "dora:fdrt_hours:avg30d_by_app"}
+        names = {f"dora:fdrt_hours:avg{window}{split}" for window in ("30d", "7d") for split in ("", "_by_app")}
+        assert {r["record"] for r in fdrt} == names
         for rule in fdrt:
             assert "outage_age" not in rule["expr"]
             assert "dora:change_incident_recovery_seconds:by_app" in rule["expr"]
@@ -513,6 +528,33 @@ def test_no_open_outage_is_not_shown_as_a_performance_band() -> None:
         defaults = panel["fieldConfig"]["defaults"]
         assert "green" not in [s["color"] for s in defaults["thresholds"]["steps"]], title
         assert defaults["mappings"][0]["options"]["0"]["text"] == "No open outage", title
+
+
+# #3932: Prometheus holds about 14 days, so a panel may show 30 days only of what the dora-metrics service reads from
+# GitHub: lead time per service, and uFawkes/fawkes itself.
+GITHUB_SERIES = ("dora:fawkes_repo_", LEAD_TIME_SERIES)
+
+
+def test_no_panel_reads_more_prometheus_history_than_there_is() -> None:
+    dash = _dora_dashboard()
+    exprs = [t["expr"] for p in _panels(dash["panels"]) for t in p.get("targets", []) if t.get("expr")]
+    rules = {s for e in [*exprs, _service_variable()["query"]] for s in re.findall(r"dora:[\w:]+", e)}
+    assert [r for r in sorted(rules) if "30d" in r and not r.startswith("dora:fawkes_repo_")] == []
+    assert dash["time"] == {"from": "now-7d", "to": "now"}
+
+
+def test_each_panel_title_states_the_window_of_its_value() -> None:
+    wrong = []
+    for panel in _panels(_dora_dashboard()["panels"]):
+        exprs = [t.get("expr", "") for t in panel.get("targets", [])]
+        if not any("7d" in e or "30d" in e for e in exprs) or any(e.startswith("count(") for e in exprs):
+            continue
+        window = "30d" if any(s in e for e in exprs for s in GITHUB_SERIES) else "7d"
+        if not panel["title"].endswith(f", {window}"):
+            wrong.append((panel["title"], window))
+        if window == "7d" and re.search(r"30.?d", json.dumps([panel.get("description", ""), panel["targets"]])):
+            wrong.append((panel["title"], "text still says 30 days"))
+    assert not wrong, wrong
 
 
 def test_dora_dashboard_has_no_duplicate_panels_or_wrong_frequency_unit() -> None:
@@ -579,6 +621,25 @@ def test_the_service_variable_lists_services_not_apps(app: str, service: str) ->
     assert _variable_value(app) == service
 
 
+def test_the_service_variable_lists_services_other_tools_deploy() -> None:
+    # dora:deploys:count7d holds the Argo CD apps and the services known only from deploy events (#3179).
+    assert _service_variable()["query"] == "label_values(dora:deploys:count7d, name)"
+
+
+def test_the_panels_say_which_numbers_include_deploy_events() -> None:
+    combined = [
+        p
+        for p in _panels(_dora_dashboard()["panels"])
+        for t in p.get("targets", [])
+        if re.match(
+            r"dora:(deployment_frequency:rate7d|change_failure_rate:ratio7d)|max by .*lead_time", t.get("expr", "")
+        )
+    ]
+    assert len(combined) >= 8
+    missing = [p["title"] for p in combined if "deploy events" not in p.get("description", "")]
+    assert not missing, missing
+
+
 def _per_service_targets() -> list[tuple[str, dict[str, Any]]]:
     return [
         (panel["title"], target)
@@ -626,15 +687,15 @@ def test_the_run_time_panel_says_every_language_shares_one_pipeline() -> None:
     (panel,) = [
         p
         for p in _panels(_dora_dashboard().get("panels", []))
-        if p.get("title") == "Pipeline Run Time by service (hours)"
+        if p.get("title") == "Pipeline Run Time by service (hours), 7d"
     ]
     assert "python-fawkes-path-pipeline" in panel["description"]
     assert "every language" in panel["description"].lower()
 
 
-# #3671: failed deployment recovery time per service. dora:fdrt_hours:avg30d_by_app keeps the labels of the
+# #3671: failed deployment recovery time per service. dora:fdrt_hours:avg7d_by_app keeps the labels of the
 # per-app incident series it averages, so it has no `by (name)` of its own and is not in PER_APP_RULES.
-RECOVERY_BY_APP = 'dora:fdrt_hours:avg30d_by_app{name=~"($app)(-staging|-prod)?"}'
+RECOVERY_BY_APP = 'dora:fdrt_hours:avg7d_by_app{name=~"($app)(-staging|-prod)?"}'
 
 
 def test_recovery_time_is_shown_per_service_beside_outage_age() -> None:
@@ -643,7 +704,7 @@ def test_recovery_time_is_shown_per_service_beside_outage_age() -> None:
     recovery = [p for p in per_service if any(t.get("expr") == RECOVERY_BY_APP for t in p.get("targets", []))]
     assert len(recovery) == 1, sorted(by_title)
     (panel,) = recovery
-    assert panel["title"] == "Failed Deployment Recovery Time by service (hours)"
+    assert panel["title"] == "Failed Deployment Recovery Time by service (hours), 7d"
     assert panel["targets"][0]["legendFormat"] == "{{name}}"
     assert panel["fieldConfig"]["defaults"]["unit"] == "h"
     text = panel.get("description", "") + panel["fieldConfig"]["defaults"].get("noValue", "")

@@ -1006,12 +1006,12 @@ spec:
               # pipeline: the promotion itself already succeeded, and DORA
               # visibility is observability, not a build-correctness gate.
               DEPLOY_PAYLOAD=$(jq -n --arg ref "$(params.new-tag)" \
-                '{ref:$ref, environment:"production", auto_merge:false, required_contexts:[]}')
+                '{ref:$ref, environment:"staging", auto_merge:false, required_contexts:[]}')
               DEPLOY_ID=$(echo "$DEPLOY_PAYLOAD" \
                 | gh api "repos/$(params.app-repo)/deployments" --method POST --input - --jq '.id' 2>&1) \
                 || { echo "WARNING: failed to create GitHub Deployment for DORA tracking: $DEPLOY_ID"; exit 0; }
 
-              STATUS_PAYLOAD=$(jq -n '{state:"success", environment:"production"}')
+              STATUS_PAYLOAD=$(jq -n '{state:"success", environment:"staging"}')
               echo "$STATUS_PAYLOAD" \
                 | gh api "repos/$(params.app-repo)/deployments/${DEPLOY_ID}/statuses" --method POST --input - > /dev/null \
                 || echo "WARNING: created Deployment ${DEPLOY_ID} but failed to mark it successful"

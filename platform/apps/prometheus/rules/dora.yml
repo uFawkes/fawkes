@@ -105,32 +105,64 @@ groups:
   # Canary deploys (#3057): the nightly verification run pushes one commit through the real path
   # and reports it as fawkes_canary_argocd_syncs_total{name,phase}, shaped like argocd_app_sync_total.
   # Argo CD's own counter cannot tell a canary sync from a real one, so the rules subtract it.
+  # Prometheus gets one sample per canary, so count the samples: increase() needs a steady series.
   - record: dora:canary_syncs:increase30d
     expr: |
-      sum by (name, phase) (
-        increase(fawkes_canary_argocd_syncs_total[30d])
-        + (
-          (min_over_time(fawkes_canary_argocd_syncs_total[30d])
-            unless last_over_time(fawkes_canary_argocd_syncs_total[5d] offset 30d))
-          or 0 * min_over_time(fawkes_canary_argocd_syncs_total[30d])
-        )
-      )
+      sum by (name, phase) (count_over_time(fawkes_canary_argocd_syncs_total[30d]))
 
-  # Every dora:* sync rule below reads this one: syncs per series in 30 days, canaries removed.
+  # Every dora:* sync rule below reads this one: syncs per app and phase in 30 days, canaries
+  # removed. Summed first: a restarted controller starts a new series, and each would lose every canary.
   - record: dora:argocd_syncs:increase30d
     expr: |
       clamp_min(
-        dora:argocd_syncs_all:increase30d
-        - on (name, phase) group_left () dora:canary_syncs:increase30d,
+        sum by (name, phase) (dora:argocd_syncs_all:increase30d)
+        - on (name, phase) dora:canary_syncs:increase30d,
         0
       )
-      or dora:argocd_syncs_all:increase30d
+      or sum by (name, phase) (dora:argocd_syncs_all:increase30d)
+
+  # Deploys by a CI/CD tool Fawkes doesn't run (#3179): CDEvents service.deployed, sent as OTLP. Prometheus gets
+  # one sample per deploy, so count the samples: increase() needs a steady series. Production only, named and
+  # phased like the service's production Argo CD app.
+  - record: dora:event_deploys:count30d
+    expr: |
+      label_replace(
+        label_replace(
+          label_replace(
+            sum by (service, outcome) (
+              count_over_time(cdevents_service_deployed_total{deployment_environment_name="production", outcome=~"success|failure"}[30d])
+            ),
+            "name", "$1-prod", "service", "(.+)"
+          ),
+          "phase", "Succeeded", "outcome", "success"
+        ),
+        "phase", "Failed", "outcome", "failure"
+      )
+
+  # Every deploy the frequency and failure rate rules count: Argo CD syncs, plus events for apps it doesn't run.
+  - record: dora:deploys:count30d
+    expr: |
+      sum by (name, phase) (dora:argocd_syncs:increase30d)
+      or sum by (name, phase) (dora:event_deploys:count30d unless on (name) dora:argocd_syncs:increase30d)
+
+  # Unit: hours. Median time from a change's first commit to its production deploy, from the same events. The
+  # subquery pools every collector pod's samples: each lands in exactly one 1-minute step.
+  - record: dora:event_lead_time_hours:p50_30d_by_service
+    expr: |
+      max by (exported_service) (
+        label_replace(
+          quantile_over_time(0.5,
+            (max by (service) (last_over_time(cdevents_change_lead_time_seconds{deployment_environment_name="production"}[1m])))[30d:1m]
+          ) / 3600,
+          "exported_service", "$1", "service", "(.+)"
+        )
+      )
 
   # Unit: per day (uFawkesObs's rule of this name is a per-week sum).
-  # Deployment Frequency: successful ArgoCD syncs per day, 30d window.
+  # Deployment Frequency: successful ArgoCD syncs and deploy events per day, 30d window.
   - record: dora:deployment_frequency:rate30d
     expr: |
-      sum(dora:argocd_syncs:increase30d{phase="Succeeded"}) / 30
+      sum(dora:deploys:count30d{phase="Succeeded"}) / 30
 
   # Unit: hours.
   # Lead Time for Changes: median Tekton PipelineRun duration.
@@ -151,14 +183,16 @@ groups:
         )
       )
 
+  # One sample per canary here too, and each adds at most 1 to a bucket: the rise over the window, plus 1 if
+  # the first sample is not 0. The label_replace turns remote write's le="300" into the scraped le="300.0".
   - record: dora:canary_pipelinerun_duration_bucket:increase30d
     expr: |
       sum by (le, pipeline) (
-        increase(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
-        + (
-          (min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
-            unless last_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[5d] offset 30d))
-          or 0 * min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+        label_replace(
+          max_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+          - min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d])
+          + clamp_max(min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[30d]), 1),
+          "le", "$1.0", "le", "([0-9]+)"
         )
       )
 
@@ -176,12 +210,12 @@ groups:
       histogram_quantile(0.5, sum by (le) (dora:pipelinerun_duration_bucket:increase30d)) / 3600
 
   # Unit: ratio, 0 to 1.
-  # Change Failure Rate: failed syncs / total syncs, 30d window.
+  # Change Failure Rate: failed / all syncs and deploy events, 30d window.
   - record: dora:change_failure_rate:ratio30d
     expr: |
-      (sum(dora:argocd_syncs:increase30d{phase="Failed"}) or 0 * sum(dora:argocd_syncs:increase30d))
+      (sum(dora:deploys:count30d{phase="Failed"}) or 0 * sum(dora:deploys:count30d))
       /
-      (sum(dora:argocd_syncs:increase30d) > 0)
+      (sum(dora:deploys:count30d) > 0)
 
   # Unit: hours.
   # NOT recovery time (that is dora:fdrt_hours:*, below): the average age of
@@ -212,14 +246,14 @@ groups:
   # Unit: per day.
   - record: dora:deployment_frequency:rate30d_by_app
     expr: |
-      sum by (name) (dora:argocd_syncs:increase30d{phase="Succeeded"}) / 30
+      sum by (name) (dora:deploys:count30d{phase="Succeeded"}) / 30
 
   # Unit: ratio, 0 to 1.
   - record: dora:change_failure_rate:ratio30d_by_app
     expr: |
-      (sum by (name) (dora:argocd_syncs:increase30d{phase="Failed"}) or 0 * sum by (name) (dora:argocd_syncs:increase30d))
+      (sum by (name) (dora:deploys:count30d{phase="Failed"}) or 0 * sum by (name) (dora:deploys:count30d))
       /
-      (sum by (name) (dora:argocd_syncs:increase30d) > 0)
+      (sum by (name) (dora:deploys:count30d) > 0)
 
   # Change Failure Rate from incidents (#1805 criterion 4), next to the failed-sync rate above.
   # An incident is an ArgoCDAppDegraded alert that fires. It is a change failure when the app
@@ -354,3 +388,163 @@ groups:
       )
       /
       count(count by (name) (argocd_app_sync_total))
+
+# The same rules over 7 days, each explained at its 30-day twin above. Prometheus holds about 14 days, and a
+# rule reads 5 days past its window, so 30 days never fills (#3932, docs/ai-sdlc/dora-window/plan.md).
+- name: dora-metrics-7d
+  interval: 3m
+  rules:
+  - record: dora:argocd_syncs_all:increase7d
+    expr: |
+      increase(argocd_app_sync_total[7d])
+      + (
+        (min_over_time(argocd_app_sync_total[7d])
+          unless last_over_time(argocd_app_sync_total[5d] offset 7d))
+        or 0 * min_over_time(argocd_app_sync_total[7d])
+      )
+  - record: dora:canary_syncs:increase7d
+    expr: |
+      sum by (name, phase) (count_over_time(fawkes_canary_argocd_syncs_total[7d]))
+  - record: dora:argocd_syncs:increase7d
+    expr: |
+      clamp_min(
+        sum by (name, phase) (dora:argocd_syncs_all:increase7d)
+        - on (name, phase) dora:canary_syncs:increase7d,
+        0
+      )
+      or sum by (name, phase) (dora:argocd_syncs_all:increase7d)
+  - record: dora:event_deploys:count7d
+    expr: |
+      label_replace(
+        label_replace(
+          label_replace(
+            sum by (service, outcome) (
+              count_over_time(cdevents_service_deployed_total{deployment_environment_name="production", outcome=~"success|failure"}[7d])
+            ),
+            "name", "$1-prod", "service", "(.+)"
+          ),
+          "phase", "Succeeded", "outcome", "success"
+        ),
+        "phase", "Failed", "outcome", "failure"
+      )
+  - record: dora:deploys:count7d
+    expr: |
+      sum by (name, phase) (dora:argocd_syncs:increase7d)
+      or sum by (name, phase) (dora:event_deploys:count7d unless on (name) dora:argocd_syncs:increase7d)
+  # Unit: per day.
+  - record: dora:deployment_frequency:rate7d
+    expr: |
+      sum(dora:deploys:count7d{phase="Succeeded"}) / 7
+  # Unit: per day.
+  - record: dora:deployment_frequency:rate7d_by_app
+    expr: |
+      sum by (name) (dora:deploys:count7d{phase="Succeeded"}) / 7
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:ratio7d
+    expr: |
+      (sum(dora:deploys:count7d{phase="Failed"}) or 0 * sum(dora:deploys:count7d))
+      /
+      (sum(dora:deploys:count7d) > 0)
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:ratio7d_by_app
+    expr: |
+      (sum by (name) (dora:deploys:count7d{phase="Failed"}) or 0 * sum by (name) (dora:deploys:count7d))
+      /
+      (sum by (name) (dora:deploys:count7d) > 0)
+  - record: dora:pipelinerun_duration_bucket_all:increase7d
+    expr: |
+      sum by (le, pipeline) (
+        increase(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+        + (
+          (min_over_time(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+            unless last_over_time(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[5d] offset 7d))
+          or 0 * min_over_time(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+        )
+      )
+  - record: dora:canary_pipelinerun_duration_bucket:increase7d
+    expr: |
+      sum by (le, pipeline) (
+        label_replace(
+          max_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+          - min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+          + clamp_max(min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[7d]), 1),
+          "le", "$1.0", "le", "([0-9]+)"
+        )
+      )
+  - record: dora:pipelinerun_duration_bucket:increase7d
+    expr: |
+      clamp_min(
+        dora:pipelinerun_duration_bucket_all:increase7d
+        - on (le, pipeline) group_left () dora:canary_pipelinerun_duration_bucket:increase7d,
+        0
+      )
+      or dora:pipelinerun_duration_bucket_all:increase7d
+  # Unit: hours.
+  - record: dora:lead_time_hours:p50_7d
+    expr: |
+      histogram_quantile(0.5, sum by (le) (dora:pipelinerun_duration_bucket:increase7d)) / 3600
+  # Unit: hours.
+  - record: dora:lead_time_hours:p50_7d_by_app
+    expr: |
+      label_replace(
+        histogram_quantile(0.5,
+          sum by (le, pipeline) (dora:pipelinerun_duration_bucket:increase7d{pipeline=~".+-pipeline"})
+        ) / 3600,
+        "name", "$1", "pipeline", "(.+)-pipeline"
+      )
+  # Unit: hours.
+  - record: dora:event_lead_time_hours:p50_7d_by_service
+    expr: |
+      max by (exported_service) (
+        label_replace(
+          quantile_over_time(0.5,
+            (max by (service) (last_over_time(cdevents_change_lead_time_seconds{deployment_environment_name="production"}[1m])))[7d:1m]
+          ) / 3600,
+          "exported_service", "$1", "service", "(.+)"
+        )
+      )
+  - record: dora:change_incidents:increase7d_by_app
+    expr: |
+      resets(dora:change_incident:by_app[7d])
+      + dora:change_incident:by_app
+      - (dora:change_incident:by_app offset 7d or 0 * dora:change_incident:by_app)
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:incident_ratio7d_by_app
+    expr: |
+      dora:change_incidents:increase7d_by_app
+      / on (name)
+      (sum by (name) (dora:argocd_syncs:increase7d{phase="Succeeded"}) > 0)
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:incident_ratio7d
+    expr: |
+      sum(dora:change_incidents:increase7d_by_app)
+      /
+      (sum(dora:argocd_syncs:increase7d{phase="Succeeded"}) > 0)
+  # Unit: hours.
+  - record: dora:fdrt_hours:avg7d_by_app
+    expr: |
+      avg_over_time(dora:change_incident_recovery_seconds:by_app[7d]) / 3600
+  # Unit: hours.
+  - record: dora:fdrt_hours:avg7d
+    expr: |
+      sum(sum_over_time(dora:change_incident_recovery_seconds:by_app[7d]))
+      / sum(count_over_time(dora:change_incident_recovery_seconds:by_app[7d]))
+      / 3600
+  # Unit: ratio, 0 to 1.
+  - record: dora:availability:ratio7d_by_service
+    expr: |
+      max by (service) (
+        label_replace(
+          (
+            sum by (exported_service) (increase(nginx_ingress_controller_requests{exported_namespace="prod", exported_service!="", status!~"5.."}[7d]))
+            or 0 * sum by (exported_service) (increase(nginx_ingress_controller_requests{exported_namespace="prod", exported_service!=""}[7d]))
+          )
+          /
+          (sum by (exported_service) (increase(nginx_ingress_controller_requests{exported_namespace="prod", exported_service!=""}[7d])) > 0),
+          "service", "$1", "exported_service", "(.+)"
+        )
+      )
+  # Unit: share of the 7-day error budget left at the 99.5% SLO.
+  - record: dora:availability:error_budget_remaining7d_by_service
+    expr: |
+      1 - (1 - dora:availability:ratio7d_by_service) / (1 - 0.995)

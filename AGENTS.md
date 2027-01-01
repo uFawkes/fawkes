@@ -31,6 +31,7 @@ are several readings, ask.
 verifying before claiming done, use the superpowers plugin's `test-driven-development`,
 `systematic-debugging` and `verification-before-completion`. Where a skill in `.agents/skills/`
 and a plugin or user-level skill cover the same task, the repo skill wins.
+Superpowers `brainstorming` and `writing-plans` may write their output under `docs/superpowers/`.
 
 ---
 
@@ -76,7 +77,8 @@ HashiCorp Vault (now OpenBao, ADR-037), DevLake (now PromQL rules in
 
 - Environment-specific values live in overrides, not base `values.yaml`.
 - No `latest` tags — pin digest or version; resource limits on every container.
-- Labels: `app`, `version`, `component`, `managed-by: fawkes`.
+- Labels: the Kubernetes recommended set, `app.kubernetes.io/name`, `app.kubernetes.io/version`,
+  `app.kubernetes.io/component` and `app.kubernetes.io/managed-by`.
 
 ### Python (FastAPI) Services
 

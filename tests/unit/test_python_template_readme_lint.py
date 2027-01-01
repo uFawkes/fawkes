@@ -9,7 +9,10 @@ from pathlib import Path
 
 import yaml
 
-SKELETON = Path(__file__).resolve().parents[2] / "templates" / "python-service" / "skeleton"
+ROOT = Path(__file__).resolve().parents[2]
+SKELETON = ROOT / "templates" / "python-service" / "skeleton"
+# A new service runs the shared pipeline, not a copy of its own (#4048).
+PIPELINE = ROOT / "platform" / "apps" / "tekton" / "golden-path-pipeline.yaml"
 
 
 def _readme_lint_commands() -> list[str]:
@@ -20,8 +23,7 @@ def _readme_lint_commands() -> list[str]:
 
 
 def _pipeline_lint_commands() -> list[str]:
-    # The pipeline file holds template placeholders, so read the lint step's script as text.
-    text = (SKELETON / "tekton-pipeline.yaml").read_text()
+    text = PIPELINE.read_text()
     script = re.search(r"- name: lint\n(.*?)(?=\n\s*- name: )", text, re.DOTALL)
     assert script, "pipeline has no lint step"
     return re.findall(r"^\s*(ruff [^\n]+)$", script.group(1), re.MULTILINE)
@@ -42,8 +44,3 @@ def test_every_readme_lint_tool_is_in_requirements_dev() -> None:
     }
     tools = {c.split()[0] for c in _readme_lint_commands()}
     assert tools <= pinned, tools - pinned
-
-
-def test_pipeline_yaml_still_parses_without_placeholders() -> None:
-    text = re.sub(r"\$\{\{[^}]*\}\}", "x", (SKELETON / "tekton-pipeline.yaml").read_text())
-    assert list(yaml.safe_load_all(text))

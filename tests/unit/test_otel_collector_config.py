@@ -68,8 +68,8 @@ def test_pipeline_wiring(name: str, wiring: tuple[list[str], list[str], list[str
     assert (pipeline["receivers"], pipeline["processors"], pipeline["exporters"]) == (receivers, processors, exporters)
 
 
-def test_only_the_three_pipelines_exist() -> None:
-    assert set(config()["service"]["pipelines"]) == {"metrics", "logs", "traces"}
+def test_only_these_pipelines_exist() -> None:
+    assert set(config()["service"]["pipelines"]) == set(PIPELINES)
 
 
 def test_every_component_a_pipeline_names_is_defined() -> None:
@@ -200,3 +200,20 @@ def test_pod_scrape_leaves_service_monitored_namespaces_alone() -> None:
 
     assert is_dropped("staging") and is_dropped("prod") and is_dropped("fawkes")
     assert not is_dropped("monitoring"), "a pod elsewhere with no ServiceMonitor must still be collected"
+
+
+def test_the_node_collector_takes_nothing_from_outside_the_cluster() -> None:
+    """It runs as root and reads every pod's logs; deploy-event-collector serves the public endpoint (#4064)."""
+    assert not values().get("ingress", {}).get("enabled")
+    assert {p["containerPort"] for p in values()["ports"].values() if p["enabled"]} == {4317, 4318, 8888, 13133, 55679}
+    assert set(config()["receivers"]) == {"otlp", "filelog", "prometheus", "kubeletstats", "hostmetrics"}
+    assert not [e for e in config()["extensions"] if e.startswith("bearertokenauth")]
+    assert "otel-ingest-token" not in str(values()["extraVolumes"])
+
+
+def test_it_defines_no_component_it_does_not_use() -> None:
+    """A leftover receiver or processor is one line in a pipeline away from being live again."""
+    pipelines = config()["service"]["pipelines"].values()
+    for kind in ("receivers", "processors"):
+        unused = set(config()[kind]) - {name for p in pipelines for name in p[kind]}
+        assert not unused, f"{kind}: {unused}"

@@ -1,0 +1,118 @@
+name: Ignite tools image
+
+# Builds the pinned tools image scripts/ignite.sh runs in (tools/ignite/Dockerfile, #2415). The build
+# itself fails when a tool is off its pin. Then, with no network: ignite's own tool check, and an
+# Azure --dry-run through `make ignite-docker` with az and terraform stubbed, so no cloud is reached
+# and no credentials exist. The stubs refuse apply, destroy and import.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/ignite/**"
+      - "scripts/ignite.sh"
+      - "scripts/lib/**"
+      - "tools.versions"
+      - "Makefile"
+      - ".github/workflows/ignite-tools-image.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ignite-tools-image:
+    name: ignite-tools-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IGNITE_IMAGE: fawkes-ignite:ci
+    steps:
+      - name: job-start
+        run: |
+          echo "job-start:$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "sha:${{ github.sha }}"
+          echo "workflow:${{ github.workflow }}"
+          echo "job:${{ github.job }}"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build the image (make ignite-image)
+        run: make ignite-image IGNITE_IMAGE="$IGNITE_IMAGE"
+
+      - name: Tool check (ignite's prerequisites for --provider azure, no network)
+        run: |
+          docker run --rm --network none -v "$PWD:/workspace:ro" -w /workspace "$IGNITE_IMAGE" bash -c '
+            set -euo pipefail
+            source scripts/lib/common.sh
+            source scripts/lib/prereqs.sh
+            PROVIDER=azure check_prereqs
+          '
+
+      - name: Stub az and terraform, and a kubeconfig for a cluster that does not exist
+        run: |
+          stubs="$RUNNER_TEMP/stubs"
+          mkdir -p "$stubs"
+          cat > "$stubs/az" << 'EOF'
+          #!/usr/bin/env bash
+          echo "stub: az $*" >&2
+          case "$*" in
+            "account show --query id -o tsv" | "account show --query tenantId -o tsv") echo 00000000-0000-0000-0000-000000000000 ;;
+            "account show") echo '{}' ;;
+            "storage blob "*) ;;
+            "group exists "*) echo false ;;
+            *) echo "stub az: unexpected call: $*" >&2; exit 1 ;;
+          esac
+          EOF
+          cat > "$stubs/terraform" << 'EOF'
+          #!/usr/bin/env bash
+          echo "stub: terraform $*" >&2
+          if [[ "${1:-}" == -chdir=* ]]; then shift; fi
+          case "${1:-}" in
+            init | plan | workspace) ;;
+            show) echo '{"variables": {"resource_group_name": {"value": "fawkes-dev-rg"}, "cluster_name": {"value": "fawkes-dev-aks"}}, "resource_changes": []}' ;;
+            output) exit 1 ;; # no state yet, so no outputs
+            *) echo "stub terraform: refusing '${1:-}' in a dry run" >&2; exit 1 ;;
+          esac
+          EOF
+          cat > "$stubs/kubeconfig" << 'EOF'
+          apiVersion: v1
+          kind: Config
+          clusters:
+            - name: dry-run
+              cluster:
+                server: https://ignite-dry-run.invalid:443
+          users:
+            - name: dry-run
+              user: {}
+          contexts:
+            - name: dry-run
+              context:
+                cluster: dry-run
+                user: dry-run
+          current-context: dry-run
+          EOF
+          chmod 0755 "$stubs/az" "$stubs/terraform"
+          echo "STUBS=$stubs" >> "$GITHUB_ENV"
+
+      - name: Azure dry run in the image (make ignite-docker, no network)
+        run: |
+          log="$RUNNER_TEMP/ignite.log"
+          make ignite-docker IGNITE_IMAGE="$IGNITE_IMAGE" IGNITE_MOUNTS= \
+            IGNITE_ARGS="--provider azure --dry-run dev" \
+            IGNITE_DOCKER_FLAGS="--network none -v $STUBS:/stubs:ro -e KUBECONFIG=/stubs/kubeconfig -e PATH=/stubs:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            2>&1 | tee "$log"
+          grep -q "stub: terraform plan -input=false -out=plan.tfplan" "$log"
+          grep -q "\[DRY-RUN\] Skipping terraform apply for ArgoCD module" "$log"
+          grep -q "FAWKES PLATFORM ACCESS GUIDE" "$log"
+          if grep -E "stub (az|terraform): (refusing|unexpected)" "$log"; then exit 1; fi
+
+      - name: job-finish
+        if: always()
+        run: echo "job-finish:$(date -u +%Y-%m-%dT%H:%M:%SZ)"

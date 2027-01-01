@@ -94,15 +94,28 @@ state_mark_done() {
   ' "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
 }
 
+# Forget every run on a provider: once its cluster is destroyed, none of their steps is done.
+# A run's key is env:provider:name:region:location (context_id).
+state_clear_provider() {
+  local tmp
+  tmp=$(mktemp -t ignite-state-XXXX.json)
+  jq --arg p "$1" '.runs |= with_entries(select((.key | split(":")[1]) != $p))' "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
+}
+
+# --resume skips only the done steps before the first step that runs. Once a step has run, what
+# the later steps left behind may be gone (a cluster made again has no Argo CD), so they run too.
+STEP_HAS_RUN="${STEP_HAS_RUN:-0}"
+
 run_step() {
   local step_name="$1"
   shift
   local fn="$1"
   shift || true
-  if [[ ${RESUME:-0} -eq 1 ]] && state_is_done "$step_name"; then
+  if [[ ${RESUME:-0} -eq 1 && $STEP_HAS_RUN -eq 0 ]] && state_is_done "$step_name"; then
     echo "⏭️  Skipping step '$step_name' (resume)"
     return 0
   fi
+  STEP_HAS_RUN=1
   "$fn" "$@"
   local rc=$?
   if [[ $rc -ne 0 ]]; then

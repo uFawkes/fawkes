@@ -33,6 +33,7 @@ Still open, read from `main` and GitHub: the promote step in `platform/apps/tekt
 | 3 | DORA: production deployment events labelled by environment; promtool cases first | M | Claude Code Sonnet | — |
 | 4 | Golden-path templates scaffold both environments and the CODEOWNERS file. Python built: the gitops skeleton's `.github/CODEOWNERS` gives `/overlays/prod/` to `@<owner>/approvers`; `publish-gitops` sets `requireCodeOwnerReviews: true`, `requiredApprovingReviewCount: 0` and push access for the team (`tests/unit/test_python_template_creates_gitops_repo.py`). Java and Node.js follow | M | Claude Code Sonnet | 1, 2 |
 | 5 | Live walk-through: a developer's prod PR is blocked, then an approver merges it | S | Claude Code Sonnet (Cluster, staging) with owner | 1, 2 |
+| 6 | The staging bump records its GitHub Deployment as `staging`, not `production` (#4037; owner, 2026-12-31) | S | Claude Code | 1 |
 
 ## Acceptance criteria
 
@@ -44,7 +45,8 @@ Still open, read from `main` and GitHub: the promote step in `platform/apps/tekt
 
 ## Verification Strategy
 
-Unit and promtool tests offline; criteria 2 to 5 on `fawkes-dev-aks` and GitHub, evidence on #3053.
+Unit and promtool tests offline; criteria 2 to 5 on `fawkes-dev-aks` and GitHub, evidence on #3053. Task 6: a unit test runs the step and reads the
+recorded payloads; then one PipelineRun creates a `staging` deployment, linked on #4037.
 
 ## Factory spec block
 

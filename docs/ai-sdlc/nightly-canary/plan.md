@@ -23,12 +23,13 @@ Each nightly `golden-path-verification` run pushes one canary commit through `py
 - Done: design note `design.md` (decisions: the canary is a real commit through the webhook; canaries are excluded from DORA by option A). `--expect-sha` exists in all four planes (`scripts/lib/expect-sha.sh`). #3101 makes the `dora:*` rules subtract `fawkes_canary_argocd_syncs_total` and `fawkes_canary_pipelinerun_duration_seconds_bucket`. #2953 (B0) is closed. The webhook Ingress is TLS (`hooks.platform.ufawkes.dev`, #3055).
 - Not done: nothing emits the canary series; `.github/workflows/golden-path-verification.yml` does not create a canary or pass a SHA; docs and badge.
 - Known gap: `dora:change_incident:by_app` can still be briefly affected by a canary sync.
+- Timing: the first two canaries took 11 and 14.5 minutes. Argo CD noticed the GitOps commit after 55 s, then after 3 min 46 s. The script now waits 990 s, not 900, inside the step's unchanged 17 minutes.
 
 ## Tasks
 
 | # | Task | Effort | Executor | Depends on |
 |---|---|---|---|---|
-| 1 | Mark canary runs (commit trailer → PipelineRun label) and emit the two `fawkes_canary_*` series; failing promtool or unit test first. First half built: `scripts/send-canary-metrics.py` sends both series over OTLP/HTTP as deltas, with the real app (`<service>-staging`), pipeline and Tekton v1.18.0's buckets (`tests/unit/test_send_canary_metrics.py`). The workflow step now runs it (task 2) | M | Claude Code Sonnet (Cluster, staging) | — |
+| 1 | Mark canary runs (commit trailer → PipelineRun label) and emit the two `fawkes_canary_*` series; failing promtool or unit test first. First half built: `scripts/send-canary-metrics.py` sends both series over OTLP/HTTP as deltas, with the real app (`<service>-staging`), pipeline and Tekton v1.18.0's buckets (`tests/unit/test_send_canary_metrics.py`). The workflow step now runs it (task 2). The first two canaries on AKS showed the #3101 rules subtracting 3.28 syncs for 2, once per controller restart, and no run times; the rules now count one sample per canary (`tests/prometheus/dora_rules_test.yml`) | M | Claude Code Sonnet (Cluster, staging) | — |
 | 2 | Workflow: create the empty canary commit, wait on each stage with explicit deadlines, pass the SHA to every plane; keep DORA job timestamps and `timeout-minutes` ≤ 20 (`github-actions` skill). Built: `scripts/golden-path-canary.sh` (`tests/bats/unit/test_golden_path_canary.bats`), off until `vars.GOLDEN_PATH_CANARY` is `true` and `secrets.CANARY_GITHUB_TOKEN` may push to `uFawkes/python-fawkes-path`. Not built: the `PipelineRun` label and `canary` environment marks | M | Claude Code Sonnet (Cluster, staging) | 1 |
 | 3 | `docs/golden-path-verification-planes.md` and the README badge | S | Claude Code Haiku | 2 |
 | 4 | Watch three scheduled runs after merge; record durations and the DORA panels | S | Claude Code Sonnet (Cluster, staging) | 2 |

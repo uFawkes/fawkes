@@ -1,0 +1,6 @@
+# The providers ignite.sh accepts (#4039). Tab-separated; '-' means none.
+# Add a provider here only when its Terraform root has a main.tf: --provider is checked against this table.
+# Columns: provider, Terraform root, CLI that check_prereqs requires, how require_provider_cluster recognises its clusters.
+local	-	-	local API server with no cloud nodes, and not a gke_ context
+aws	infra/aws	aws	API server under .eks.amazonaws.com
+azure	infra/azure	az	API server under .azmk8s.io

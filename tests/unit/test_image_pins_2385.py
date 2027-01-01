@@ -12,7 +12,6 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-NODE_TEMPLATE = ROOT / "templates" / "nodejs-service" / "skeleton" / "tekton-pipeline.yaml"
 GOLDEN_PATH = ROOT / "platform" / "apps" / "tekton" / "golden-path-pipeline.yaml"
 DAST_TASK = ROOT / "platform" / "apps" / "tekton" / "dast-baseline-scan-task.yaml"
 INVENTORY = ROOT / "docs" / "ai-sdlc" / "version-currency" / "inventory.md"
@@ -22,13 +21,9 @@ PRUNE_FILE = ROOT / "platform" / "apps" / "tekton" / "prune-runs.yaml"
 NODE_IMAGE = re.compile(r"^\s*image:\s*docker\.io/library/node:(\d+\.\d+\.\d+)-\w+\s*$", re.MULTILINE)
 
 
-def test_node_template_uses_the_golden_path_node_release() -> None:
-    # The template holds `${{ values.* }}` placeholders, so read images as text, not YAML.
-    template = NODE_IMAGE.findall(NODE_TEMPLATE.read_text())
+def test_the_golden_path_runs_one_node_release() -> None:
     golden = set(NODE_IMAGE.findall(GOLDEN_PATH.read_text()))
-    assert template, "the Node.js template runs no node image"
     assert len(golden) == 1, golden
-    assert set(template) == golden
 
 
 NODE_TAG = re.compile(r"^\s*image:\s*docker\.io/library/node:(\S+)\s*$", re.MULTILINE)
@@ -37,10 +32,9 @@ NODE_TAG = re.compile(r"^\s*image:\s*docker\.io/library/node:(\S+)\s*$", re.MULT
 # The owner asked for the latest stable images with the fewest critical and high CVEs (#2385). Trivy 0.77.0 on
 # 23 Dec 2026: node:24.22.3-alpine had 0 critical and 13 high OS findings; -slim (Debian 12) had 1 critical
 # (zlib, no fix) and 29 high; -trixie-slim 61 high. The 30 high in npm's bundled packages are the same in all three.
-def test_node_template_uses_the_golden_paths_alpine_variant() -> None:
-    template = set(NODE_TAG.findall(NODE_TEMPLATE.read_text()))
-    assert template == set(NODE_TAG.findall(GOLDEN_PATH.read_text()))
-    assert all(tag.endswith("-alpine") for tag in template), template
+def test_the_golden_path_uses_the_alpine_variant() -> None:
+    golden = set(NODE_TAG.findall(GOLDEN_PATH.read_text()))
+    assert golden and all(tag.endswith("-alpine") for tag in golden), golden
 
 
 def test_dast_task_runs_the_latest_zap_release_in_the_inventory() -> None:

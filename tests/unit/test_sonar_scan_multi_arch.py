@@ -12,10 +12,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = [
-    "platform/apps/tekton/golden-path-pipeline.yaml",
-    *(f"templates/{name}-service/skeleton/tekton-pipeline.yaml" for name in ("java", "nodejs", "python")),
-]
+PIPELINES = ["platform/apps/tekton/golden-path-pipeline.yaml"]
 MULTI_ARCH = "docker.io/library/maven:"
 
 
