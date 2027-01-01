@@ -90,3 +90,5 @@ Not built yet. For the owner to review before task 4.
   `dora:deploys:count30d`, `dora:event_lead_time_hours:p50_30d_by_service`) and four existing ones that now read the
   combined count. The promtool cases cover a first deploy, two collector pods, a counter restart, staging, a failed
   deploy and an app Argo CD already counts.
+- 31 Dec 2026: task 3c. The Service list reads `dora:deploys:count30d`, and the four lead time panels add
+  `dora:event_lead_time_hours:p50_30d_by_service`. The frequency and failure rate panels needed no new query.
