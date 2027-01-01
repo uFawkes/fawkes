@@ -388,3 +388,66 @@ groups:
       )
       /
       count(count by (name) (argocd_app_sync_total))
+
+# The same rules over 7 days, each explained at its 30-day twin above. Prometheus holds about 14 days, and a
+# rule reads 5 days past its window, so 30 days never fills (#3932, docs/ai-sdlc/dora-window/plan.md).
+- name: dora-metrics-7d
+  interval: 3m
+  rules:
+  - record: dora:argocd_syncs_all:increase7d
+    expr: |
+      increase(argocd_app_sync_total[7d])
+      + (
+        (min_over_time(argocd_app_sync_total[7d])
+          unless last_over_time(argocd_app_sync_total[5d] offset 7d))
+        or 0 * min_over_time(argocd_app_sync_total[7d])
+      )
+  - record: dora:canary_syncs:increase7d
+    expr: |
+      sum by (name, phase) (count_over_time(fawkes_canary_argocd_syncs_total[7d]))
+  - record: dora:argocd_syncs:increase7d
+    expr: |
+      clamp_min(
+        sum by (name, phase) (dora:argocd_syncs_all:increase7d)
+        - on (name, phase) dora:canary_syncs:increase7d,
+        0
+      )
+      or sum by (name, phase) (dora:argocd_syncs_all:increase7d)
+  - record: dora:event_deploys:count7d
+    expr: |
+      label_replace(
+        label_replace(
+          label_replace(
+            sum by (service, outcome) (
+              count_over_time(cdevents_service_deployed_total{deployment_environment_name="production", outcome=~"success|failure"}[7d])
+            ),
+            "name", "$1-prod", "service", "(.+)"
+          ),
+          "phase", "Succeeded", "outcome", "success"
+        ),
+        "phase", "Failed", "outcome", "failure"
+      )
+  - record: dora:deploys:count7d
+    expr: |
+      sum by (name, phase) (dora:argocd_syncs:increase7d)
+      or sum by (name, phase) (dora:event_deploys:count7d unless on (name) dora:argocd_syncs:increase7d)
+  # Unit: per day.
+  - record: dora:deployment_frequency:rate7d
+    expr: |
+      sum(dora:deploys:count7d{phase="Succeeded"}) / 7
+  # Unit: per day.
+  - record: dora:deployment_frequency:rate7d_by_app
+    expr: |
+      sum by (name) (dora:deploys:count7d{phase="Succeeded"}) / 7
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:ratio7d
+    expr: |
+      (sum(dora:deploys:count7d{phase="Failed"}) or 0 * sum(dora:deploys:count7d))
+      /
+      (sum(dora:deploys:count7d) > 0)
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:ratio7d_by_app
+    expr: |
+      (sum by (name) (dora:deploys:count7d{phase="Failed"}) or 0 * sum by (name) (dora:deploys:count7d))
+      /
+      (sum by (name) (dora:deploys:count7d) > 0)

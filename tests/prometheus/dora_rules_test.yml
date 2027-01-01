@@ -255,6 +255,52 @@ tests:
           - labels: 'dora:pipelinerun_duration_bucket:increase30d{pipeline="svc-pipeline",le="+Inf"}'
             value: 6
 
+  # The 7-day window (#3932). Old: 5 syncs and a deploy event in the first 10 days. Inside the last 7 days at
+  # 300h: 2 more syncs, 1 of them a canary, 1 failed sync, and 1 deploy event from another tool.
+  - name: the 7-day rules count only the last 7 days
+    interval: 1h
+    input_series:
+      - series: 'argocd_app_sync_total{name="svc",phase="Succeeded"}'
+        values: '5x239 7x70'
+      - series: 'argocd_app_sync_total{name="svc",phase="Failed"}'
+        values: '_x260 1x50'
+      - series: 'fawkes_canary_argocd_syncs_total{name="svc",phase="Succeeded"}'
+        values: '_x245 1'
+      - series: 'cdevents_service_deployed_total{service="ext",outcome="success",deployment_environment_name="production"}'
+        values: '_x10 1 _x279 2'
+    promql_expr_test:
+      - expr: round(dora:argocd_syncs:increase7d, 0.1)
+        eval_time: 300h
+        exp_samples:
+          - labels: '{name="svc",phase="Succeeded"}'
+            value: 1
+          - labels: '{name="svc",phase="Failed"}'
+            value: 1
+      - expr: round(dora:deployment_frequency:rate7d * 7, 0.1)
+        eval_time: 300h
+        exp_samples:
+          - labels: '{}'
+            value: 2
+      - expr: round(dora:deployment_frequency:rate7d_by_app * 7, 0.1)
+        eval_time: 300h
+        exp_samples:
+          - labels: '{name="svc"}'
+            value: 1
+          - labels: '{name="ext-prod"}'
+            value: 1
+      - expr: round(dora:change_failure_rate:ratio7d, 0.01)
+        eval_time: 300h
+        exp_samples:
+          - labels: '{}'
+            value: 0.33
+      - expr: round(dora:change_failure_rate:ratio7d_by_app, 0.01)
+        eval_time: 300h
+        exp_samples:
+          - labels: '{name="svc"}'
+            value: 0.5
+          - labels: '{name="ext-prod"}'
+            value: 0
+
   # A first-ever failed sync counts too.
   - name: change failure rate includes the first failed sync
     interval: 1h
