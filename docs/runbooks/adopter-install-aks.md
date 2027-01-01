@@ -5,15 +5,16 @@
 **Time:** about 90 minutes, most of it waiting for Azure.
 **Status:** draft. It is not proven until someone other than its author follows it and records the result at the end (#2353).
 
-A release is the git tag `vX.Y.Z` (ADR-044). Everything below uses one tag. The first release these steps build from is `v0.3.167`.
+A release is the git tag `vX.Y.Z` (ADR-044). Everything below uses one tag. Older releases do not work with these steps.
 
 ## Before you start
 
 - An Azure subscription where you can create resource groups and an AKS cluster (Contributor or Owner).
-- `az` (signed in with `az login`), `terraform` 1.11 or later, `kubectl`, `kubelogin`, `git`.
+- `az` (signed in with `az login`), `terraform` 1.11 or later, `kubectl`, `git`, `jq`, `openssl` and `htpasswd` (macOS has it; on Debian or Ubuntu it is in `apache2-utils`).
+- Quota for 16 to 28 vCPUs of the `Standard_D4ads_v6` size in your region: one system node and 3 to 6 user nodes of 4 vCPUs. Check it with `az vm list-usage --location <region> -o table`.
 - A storage account and container for Terraform state. Create them yourself; the roots never create their own state store.
 - The public IP address you will run Terraform from, as a `/32`. The API server rejects `0.0.0.0/0`.
-- The tag to install. Pick the newest on the releases page of github.com/paruff/fawkes and use it everywhere below in place of `v0.3.167`.
+- The tag to install. Pick the newest on the releases page of github.com/uFawkes/fawkes and use it everywhere below in place of `v0.4.10`.
 - `python3` with `PyYAML==6.0.5` and `check-jsonschema==0.40.0` (`pip install PyYAML==6.0.5 check-jsonschema==0.40.0`).
 
 ## 0. Write your deployment's config
@@ -21,7 +22,7 @@ A release is the git tag `vX.Y.Z` (ADR-044). Everything below uses one tag. The 
 Your choices (domain, cloud and region, GitHub organisation, which services run as SaaS) go in one file, `fawkes.config.yaml` (ADR-045). A command asks for them and writes it; it asks for no secret and changes no cluster.
 
 ```bash
-git clone --depth 1 --branch v0.3.167 https://github.com/paruff/fawkes.git fawkes-src
+git clone --depth 1 --branch v0.4.10 https://github.com/paruff/fawkes.git fawkes-src
 python3 fawkes-src/scripts/configure.py --output my-infra/fawkes.config.yaml
 ```
 
@@ -68,12 +69,13 @@ terraform apply aks.tfplan
 ## 3. Get access to the cluster
 
 ```bash
-az aks get-credentials -g "$(terraform output -raw resource_group_name)" \
+az aks get-credentials --admin -g "$(terraform output -raw resource_group_name)" \
   -n "$(terraform output -raw cluster_name)" --file ../kubeconfig
 export KUBECONFIG="$PWD/../kubeconfig"
-kubelogin convert-kubeconfig -l azurecli
 kubectl get nodes
 ```
+
+`--admin` is needed because the new cluster checks Azure roles and nobody has one yet: without it even the subscription's owner is refused. The file it writes gives full access to the cluster, so keep it out of Git. For daily use, give people the role `Azure Kubernetes Service RBAC Cluster Admin` or a smaller one, and sign in with `kubelogin`.
 
 **Check:** every node is `Ready`. A timeout means your IP is not in `api_server_authorized_ips`.
 
@@ -98,7 +100,8 @@ terraform apply argocd.tfplan
 The platform keeps its secrets in OpenBao, and OpenBao cannot start without a random key in the Secret `openbao/openbao-unseal-key`. Create it **before** the applications sync, or OpenBao never starts, nothing that reads a secret becomes healthy, and step 6 fails (run 51131814108 on #2353). The scripts use whatever cluster `kubectl` points at, so set it explicitly and check first:
 
 ```bash
-export KUBECONFIG="$PWD/kubeconfig"   # the file from step 3
+cd ../..                              # back to the folder that holds fawkes-src and my-infra
+export KUBECONFIG="$PWD/my-infra/kubeconfig"   # the file from step 3
 kubectl config current-context        # must be your new cluster
 ./fawkes-src/scripts/bootstrap-secrets.sh
 ```
@@ -107,18 +110,33 @@ kubectl config current-context        # must be your new cluster
 
 ## 5. Point Argo CD at the release
 
-The bootstrap manifests in `platform/bootstrap/` read the platform from `fawkesRevision`, which defaults to `HEAD`. Set it to your tag in your copy of the two ApplicationSets (`platform-applicationset.yaml`, `path-based-applications.yaml`):
+`platform/bootstrap/` in the release tells Argo CD which applications to install. By default it follows the newest Fawkes code (`HEAD`), not your release. Make your own copy and set two values. Run this from the folder that holds `fawkes-src` and `my-infra`:
+
+```bash
+cp -R fawkes-src/platform/bootstrap my-infra/bootstrap
+sed -i.bak -E 's/fawkesRevision: HEAD/fawkesRevision: v0.4.10/' \
+  my-infra/bootstrap/platform-applicationset.yaml my-infra/bootstrap/path-based-applications.yaml
+sed -i.bak -E 's/postgresBackups: .*/postgresBackups: "false"/' my-infra/bootstrap/path-based-applications.yaml
+rm my-infra/bootstrap/*.bak
+```
+
+`path-based-applications.yaml` now holds:
 
 ```yaml
-- fawkesRevision: v0.3.167
+- fawkesRevision: v0.4.10
   postgresBackups: "false"
 ```
 
-`postgresBackups` is in `path-based-applications.yaml` only. Leave it `"false"` until this cluster has a backup store: a database that names a store it does not have never starts. To turn backups on later, run `./fawkes-src/scripts/create-backup-store.sh <storage account> aks`, then set it to `"true"` through your GitOps repository.
+Leave `postgresBackups` at `"false"` until this cluster has a backup store: a database that names a store it does not have never starts. To turn backups on later, run `./fawkes-src/scripts/create-backup-store.sh <storage account> aks`, then set it to `"true"` and apply again as below.
 
-Apply them through your GitOps repository, not by hand, so the change is reviewed.
+Commit `my-infra/bootstrap` and have the change reviewed. Then apply it once. This is the only `kubectl apply` in the install: nothing watches this folder, so Argo CD cannot pick it up by itself (`docs/KNOWN_LIMITATIONS.md`, KL-14).
 
-**Check:** `kubectl -n argocd get applications -o custom-columns=NAME:.metadata.name,REV:.spec.source.targetRevision` shows `v0.3.167` for every application that comes from github.com/paruff/fawkes.
+```bash
+kubectl config current-context        # must be your new cluster
+kubectl apply -k my-infra/bootstrap
+```
+
+**Check:** `kubectl -n argocd get applications -o custom-columns=NAME:.metadata.name,REV:.spec.source.targetRevision` shows `v0.4.10` for every application that comes from github.com/paruff/fawkes.
 
 ## 5b. Store the platform's secrets
 

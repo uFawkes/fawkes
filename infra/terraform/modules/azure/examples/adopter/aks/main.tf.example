@@ -24,8 +24,7 @@
 # into your own infra repo. To upgrade, change the Fawkes version in the two `?ref=` strings and
 # read the `terraform plan` before it applies.
 #
-# v0.3.167 is the first release these roots can build from. v0.3.166 was tagged on an older commit
-# (87beff9b, 2026-12-09) and v0.3.165 pins an older azurerm and lacks inputs used here.
+# Use v0.4.10 or later: the platform in older releases does not converge on a new cluster (#2353).
 #
 # State lives in your own Azure storage account. Pass it at init, never commit it:
 #   terraform init -backend-config="resource_group_name=..." -backend-config="storage_account_name=..." \
@@ -90,7 +89,7 @@ variable "tags" {
 }
 
 module "resource_group" {
-  source = "git::https://github.com/paruff/fawkes.git//infra/terraform/modules/azure/resource-group?ref=v0.3.167"
+  source = "git::https://github.com/paruff/fawkes.git//infra/terraform/modules/azure/resource-group?ref=v0.4.10"
 
   name     = "${var.name}-rg"
   location = var.location
@@ -98,7 +97,7 @@ module "resource_group" {
 }
 
 module "network" {
-  source = "git::https://github.com/paruff/fawkes.git//infra/terraform/modules/azure/network?ref=v0.3.167"
+  source = "git::https://github.com/paruff/fawkes.git//infra/terraform/modules/azure/network?ref=v0.4.10"
 
   vnet_name               = "${var.name}-vnet"
   location                = module.resource_group.location

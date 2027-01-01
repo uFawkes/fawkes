@@ -45,3 +45,13 @@ Fawkes runs. `docs/runbooks/adopter-install-aks.md` says 1.11 and describes the 
 Verification: the example, with its Fawkes sources pointed at a v0.3.167 checkout and the module
 vendored locally, passes `terraform validate` and a mock-provider `terraform test` plan
 (Terraform 1.15.8). An adopter's first `terraform plan` is the real check.
+
+## Part 3: the example and the runbook use a release that converges (2027-01-01, #2353)
+
+Both example roots and `docs/runbooks/adopter-install-aks.md` move from `v0.3.167` to `v0.4.10`.
+The runbook also gains what its first reader would have stopped at: commands for step 5, admin
+credentials in step 3 (the example assigns no Azure role), the missing tools and the vCPU quota.
+
+Verification: `tests/unit/test_adopter_runbook.py` runs step 5's commands and builds the result with
+nothing left on `HEAD`; `FAWKES_TF_VALIDATE=tag` validates both roots against the tagged modules;
+`verify-release-cluster.yml` builds a cluster from `v0.4.10`, linked on #2353.
