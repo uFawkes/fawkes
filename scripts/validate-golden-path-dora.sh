@@ -94,7 +94,15 @@ check_rule() {
   value=$(query_rule "$rule" "$staging") || staging_rc=$?
   case "$staging_rc" in
     0) record_test "$rule" "PASS" "value for '$staging': $value" ;;
-    1) record_test "$rule" "FAIL" "no value for '$staging'" ;;
+    1)
+      # A failure rate over 0 deploys has no value. Canary syncs are subtracted, so a quiet week has 0 (#3932).
+      if [[ "$rule" == dora:change_failure_rate:* ]] && [ "$(query_rule "${RULES[0]}" "$staging" || true)" = "0" ]; then
+        record_test "$rule" "PASS" "no deploys of '$staging' in the window, so no failure rate"
+        staging_rc=0
+      else
+        record_test "$rule" "FAIL" "no value for '$staging'"
+      fi
+      ;;
     *) record_test "$rule" "FAIL" "Prometheus query failed: $value" ;;
   esac
   rc=0
