@@ -32,8 +32,8 @@ EXPECT_SHA=""
 REPORT_FILE="reports/golden-path-dora-validation-$(date +%Y%m%d-%H%M%S).json"
 REPORT_DIR="reports"
 RULES=(
-  dora:deployment_frequency:rate30d_by_app
-  dora:change_failure_rate:ratio30d_by_app
+  dora:deployment_frequency:rate7d_by_app
+  dora:change_failure_rate:ratio7d_by_app
 )
 
 TOTAL_TESTS=0
