@@ -451,3 +451,100 @@ groups:
       (sum by (name) (dora:deploys:count7d{phase="Failed"}) or 0 * sum by (name) (dora:deploys:count7d))
       /
       (sum by (name) (dora:deploys:count7d) > 0)
+  - record: dora:pipelinerun_duration_bucket_all:increase7d
+    expr: |
+      sum by (le, pipeline) (
+        increase(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+        + (
+          (min_over_time(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+            unless last_over_time(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[5d] offset 7d))
+          or 0 * min_over_time(tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+        )
+      )
+  - record: dora:canary_pipelinerun_duration_bucket:increase7d
+    expr: |
+      sum by (le, pipeline) (
+        label_replace(
+          max_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+          - min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[7d])
+          + clamp_max(min_over_time(fawkes_canary_pipelinerun_duration_seconds_bucket{status="success"}[7d]), 1),
+          "le", "$1.0", "le", "([0-9]+)"
+        )
+      )
+  - record: dora:pipelinerun_duration_bucket:increase7d
+    expr: |
+      clamp_min(
+        dora:pipelinerun_duration_bucket_all:increase7d
+        - on (le, pipeline) group_left () dora:canary_pipelinerun_duration_bucket:increase7d,
+        0
+      )
+      or dora:pipelinerun_duration_bucket_all:increase7d
+  # Unit: hours.
+  - record: dora:lead_time_hours:p50_7d
+    expr: |
+      histogram_quantile(0.5, sum by (le) (dora:pipelinerun_duration_bucket:increase7d)) / 3600
+  # Unit: hours.
+  - record: dora:lead_time_hours:p50_7d_by_app
+    expr: |
+      label_replace(
+        histogram_quantile(0.5,
+          sum by (le, pipeline) (dora:pipelinerun_duration_bucket:increase7d{pipeline=~".+-pipeline"})
+        ) / 3600,
+        "name", "$1", "pipeline", "(.+)-pipeline"
+      )
+  # Unit: hours.
+  - record: dora:event_lead_time_hours:p50_7d_by_service
+    expr: |
+      max by (exported_service) (
+        label_replace(
+          quantile_over_time(0.5,
+            (max by (service) (last_over_time(cdevents_change_lead_time_seconds{deployment_environment_name="production"}[1m])))[7d:1m]
+          ) / 3600,
+          "exported_service", "$1", "service", "(.+)"
+        )
+      )
+  - record: dora:change_incidents:increase7d_by_app
+    expr: |
+      resets(dora:change_incident:by_app[7d])
+      + dora:change_incident:by_app
+      - (dora:change_incident:by_app offset 7d or 0 * dora:change_incident:by_app)
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:incident_ratio7d_by_app
+    expr: |
+      dora:change_incidents:increase7d_by_app
+      / on (name)
+      (sum by (name) (dora:argocd_syncs:increase7d{phase="Succeeded"}) > 0)
+  # Unit: ratio, 0 to 1.
+  - record: dora:change_failure_rate:incident_ratio7d
+    expr: |
+      sum(dora:change_incidents:increase7d_by_app)
+      /
+      (sum(dora:argocd_syncs:increase7d{phase="Succeeded"}) > 0)
+  # Unit: hours.
+  - record: dora:fdrt_hours:avg7d_by_app
+    expr: |
+      avg_over_time(dora:change_incident_recovery_seconds:by_app[7d]) / 3600
+  # Unit: hours.
+  - record: dora:fdrt_hours:avg7d
+    expr: |
+      sum(sum_over_time(dora:change_incident_recovery_seconds:by_app[7d]))
+      / sum(count_over_time(dora:change_incident_recovery_seconds:by_app[7d]))
+      / 3600
+  # Unit: ratio, 0 to 1.
+  - record: dora:availability:ratio7d_by_service
+    expr: |
+      max by (service) (
+        label_replace(
+          (
+            sum by (exported_service) (increase(nginx_ingress_controller_requests{exported_namespace="prod", exported_service!="", status!~"5.."}[7d]))
+            or 0 * sum by (exported_service) (increase(nginx_ingress_controller_requests{exported_namespace="prod", exported_service!=""}[7d]))
+          )
+          /
+          (sum by (exported_service) (increase(nginx_ingress_controller_requests{exported_namespace="prod", exported_service!=""}[7d])) > 0),
+          "service", "$1", "exported_service", "(.+)"
+        )
+      )
+  # Unit: share of the 7-day error budget left at the 99.5% SLO.
+  - record: dora:availability:error_budget_remaining7d_by_service
+    expr: |
+      1 - (1 - dora:availability:ratio7d_by_service) / (1 - 0.995)

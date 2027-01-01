@@ -301,6 +301,81 @@ tests:
           - labels: '{name="ext-prod"}'
             value: 0
 
+  # Before the window: ten slow runs, a two-hour lead time, every failed request and a one-hour incident.
+  # Inside it: three fast runs, a one-hour lead time, only good requests, and a deploy with a 20-minute incident.
+  - name: the 7-day run time, lead time, incident and availability rules ignore what is older
+    interval: 1h
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="600.0"}'
+        values: '0x99 3x110'
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="7200.0"}'
+        values: '10x99 13x110'
+      - series: 'tekton_pipelines_controller_pipelinerun_duration_seconds_bucket{status="success",pipeline="svc-pipeline",le="+Inf"}'
+        values: '10x99 13x110'
+      - series: 'cdevents_change_lead_time_seconds{service="ext",deployment_environment_name="production"}'
+        values: '_x10 7200 _x149 3600'
+      - series: 'nginx_ingress_controller_requests{exported_namespace="prod",service="ingress-nginx-controller-metrics",exported_service="svc",status="200"}'
+        values: '0+100x210'
+      - series: 'nginx_ingress_controller_requests{exported_namespace="prod",service="ingress-nginx-controller-metrics",exported_service="svc",status="503"}'
+        values: '0+100x20 2000x190'
+      - series: 'argocd_app_sync_total{name="svc",phase="Succeeded"}'
+        values: '1x99 2x110'
+      - series: 'dora:change_incident:by_app{name="svc"}'
+        values: '0x10 1 0x148 1 0x40'
+      - series: 'dora:change_incident_recovery_seconds:by_app{name="svc"}'
+        values: '_x10 3600 _x149 1200'
+    promql_expr_test:
+      - expr: round(dora:lead_time_hours:p50_7d, 0.01)
+        eval_time: 200h
+        exp_samples:
+          - labels: '{}'
+            value: 0.08
+      - expr: round(dora:lead_time_hours:p50_7d_by_app, 0.01)
+        eval_time: 200h
+        exp_samples:
+          - labels: '{name="svc",pipeline="svc-pipeline"}'
+            value: 0.08
+      - expr: dora:event_lead_time_hours:p50_7d_by_service
+        eval_time: 200h
+        exp_samples:
+          - labels: 'dora:event_lead_time_hours:p50_7d_by_service{exported_service="ext"}'
+            value: 1
+      - expr: dora:availability:ratio7d_by_service
+        eval_time: 200h
+        exp_samples:
+          - labels: 'dora:availability:ratio7d_by_service{service="svc"}'
+            value: 1
+      - expr: dora:availability:error_budget_remaining7d_by_service
+        eval_time: 200h
+        exp_samples:
+          - labels: 'dora:availability:error_budget_remaining7d_by_service{service="svc"}'
+            value: 1
+      - expr: dora:change_incidents:increase7d_by_app
+        eval_time: 200h
+        exp_samples:
+          - labels: 'dora:change_incidents:increase7d_by_app{name="svc"}'
+            value: 1
+      - expr: round(dora:change_failure_rate:incident_ratio7d_by_app, 0.1)
+        eval_time: 200h
+        exp_samples:
+          - labels: '{name="svc"}'
+            value: 1
+      - expr: round(dora:change_failure_rate:incident_ratio7d, 0.1)
+        eval_time: 200h
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: dora:fdrt_hours:avg7d_by_app
+        eval_time: 200h
+        exp_samples:
+          - labels: 'dora:fdrt_hours:avg7d_by_app{name="svc"}'
+            value: 0.3333333333333333
+      - expr: dora:fdrt_hours:avg7d
+        eval_time: 200h
+        exp_samples:
+          - labels: 'dora:fdrt_hours:avg7d'
+            value: 0.3333333333333333
+
   # A first-ever failed sync counts too.
   - name: change failure rate includes the first failed sync
     interval: 1h
