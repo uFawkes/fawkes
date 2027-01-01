@@ -2,8 +2,8 @@
 
 import inspect
 
-from app.database import get_db
-from app.main import app
+from app.vsm.database import get_db
+from app.vsm.main import app
 from fastapi.routing import APIRoute
 
 

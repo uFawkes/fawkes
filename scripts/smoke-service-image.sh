@@ -5,7 +5,7 @@
 #          Docker HEALTHCHECK, and for database services a write and a read
 #          against a real Postgres.
 # Usage: scripts/smoke-service-image.sh <service> <image>
-#        <service> is the directory under services/, e.g. vsm or space-metrics
+#        <service> is the directory under services/, e.g. insights or space-metrics
 # =============================================================================
 set -euo pipefail
 
@@ -87,12 +87,12 @@ case "$service" in
     extra_env=(-e "SPACE_METRICS_TOKEN=$token") # the write routes require it
     requests=('POST|/api/v1/surveys/pulse/submit|{"flow_state_days":3,"valuable_work_percentage":60,"cognitive_load":3}|200' 'GET|/api/v1/metrics/space||200' 'GET|/metrics||200')
     ;;
-  vsm)
+  fawkes-devex-service)
     database=vsm
-    prepare="alembic upgrade head"
-    health="/api/v1/health"
+    prepare="alembic -c app/vsm/alembic.ini upgrade head"
+    health="/vsm/api/v1/health"
     expect_db=1
-    requests=('POST|/api/v1/work-items|{"title":"smoke","type":"feature"}|201' 'GET|/api/v1/stages||200')
+    requests=('POST|/vsm/api/v1/work-items|{"title":"smoke","type":"feature"}|201' 'GET|/vsm/api/v1/stages||200')
     ;;
   *) ;; # no database: health endpoint and HEALTHCHECK only
 esac

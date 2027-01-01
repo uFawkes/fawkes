@@ -30,6 +30,19 @@ Every service has one Backstage page that links to its repo, pipeline, board, im
 | 5 | VSM page in Backstage reading the VSM API (code and unit tests only). Two PRs: the `services/vsm` contract first, then the page | L | Claude Sonnet (Duet) | 3 |
 | 6 | Cluster sub-issue: deploy VSM and the page to AKS, non-maintainer walkthrough and screenshot | L | Claude Code Sonnet (Cluster, staging) | 4, 5 |
 
+### Build slices for tasks 5 and 6 (1 Jan 2027)
+
+One PR each. "Ask first" rows are opened as drafts and wait for the owner's yes.
+
+| # | Slice | Check | Depends on |
+|---|---|---|---|
+| 5a | VSM moves into `services/fawkes-devex-service/app/vsm/` with its migrations, mounted at `/vsm` (owner decision D2). `services/vsm/` keeps its docs, stage config and widget for a clean-up PR | `tests/vsm/test_mounted.py` failed first; the 37 moved tests pass with only import lines changed; `scripts/smoke-service-image.sh fawkes-devex-service` passes on real PostgreSQL | none |
+| 5b | Collector, readers and rules: GitHub issues and pull requests, Tekton PipelineRuns and Argo CD sync history become one dated path through the six stages per change. No database | Unit tests, then a read-only run against `fawkes-dev-aks` compared with a hand count | none |
+| 5c | Collector, writer: stores those paths in the VSM database, safe to repeat; cycle time starts at the first commit, so it differs from lead time | Unit tests; a repeat run adds nothing | 5a, 5b |
+| 5d | Tools card and value stream page in `uFawkes/fawkes-backstage` | Jest from a fixture, then the browser tests on the built image | none |
+| 5e | Deploy to AKS: the DevEx service, the collector's CronJob and its read-only RBAC, the Argo CD `Application`, and the portal's route to the VSM API. **Ask first** | `kubectl kustomize`, `kubeconform`, then the live page | 5a, 5c, 5d, an image release |
+| 5f | Typed links in the golden-path templates and reference services, so services Fawkes did create show five categories too. **Ask first** (catalog descriptors) | Unit test over the rendered skeletons | none |
+
 ## Acceptance criteria
 
 1. Spec merged, owner-approved, with the plugin table from task 1. Test: docs build plus owner approval on the PR.
@@ -57,4 +70,5 @@ Duet part: docs build, the template unit test and the Jest test, all dry runs. C
 - 23 Dec 2026: the owner answered the spec's three questions in Slack: links only for 0.7, build the Tools card and VSM page in #3463's image, keep six VSM stages. Recorded in [`spec.md`](spec.md); the build waits for #3463.
 - 29 Dec 2026: the owner agreed to start tasks 4 and 5 on #3463's image without waiting for #3463 to close (Slack, question 4). Task 4: `templates/register-existing-repo/catalog-info.yaml` and `docs/how-to/register-an-existing-repo.md`, checked by `tests/unit/test_register_existing_repo.py` (spec AC 2). The steps are unverified until task 6 runs them on the cluster.
 - 30 Dec 2026: the owner chose to extend the VSM API before building the page (Slack, question 5). The first task 5 PR changes `services/vsm`: the spec's six default stages, a `component` on work items, and `/api/v1/metrics?component=` returning lead time and average hours per stage. Checked by `services/vsm/tests/unit/test_value_stream_contract.py`. Stage names in `config/stages.yaml` and the Focalboard column map still use the older names.
+- 1 Jan 2027: slice 5b in two PRs, the stage rules and then the readers (over 400 lines together), in `services/fawkes-devex-service/app/vsm/collector/`. A change enters a stage when that stage's event happens. Without a linked issue its path starts at Commit, with no invented work-item time. Changes deployed before Argo CD's kept history are left out, because their dates are unknown. Run with the readers against `fawkes-dev-aks`, read-only, it found 13 changes in four services; three dates checked by hand in git and Argo CD match. Nothing stores or schedules it yet.
 - 1 Jan 2027: the owner approved slice 5e (deploy) and slice 5f (typed links). Slice 5e, first PR: `platform/apps/devex-service/` holds the VSM API, the collector's CronJob and its read-only roles, checked by `tests/unit/test_devex_service_deploy.py` and `kubeconform`. Argo CD doesn't read it until the last 5e PR registers it, and its image tag is `unbuilt` until the build workflow's first run.
