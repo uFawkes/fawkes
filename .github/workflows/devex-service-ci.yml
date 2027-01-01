@@ -1,0 +1,38 @@
+name: DevEx Service CI/CD
+
+# Calls the shared golden path: lint and test, build, scan, SBOM, sign, and the GitOps PR that sets the image tag.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/fawkes-devex-service/**"
+      - "services/common/**"
+      - ".github/workflows/devex-service-ci.yml"
+      - ".github/workflows/reusable-python-service-golden-path.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/fawkes-devex-service/**"
+      - "services/common/**"
+      - ".github/workflows/devex-service-ci.yml"
+      - ".github/workflows/reusable-python-service-golden-path.yml"
+
+jobs:
+  golden-path:
+    uses: ./.github/workflows/reusable-python-service-golden-path.yml
+    secrets:
+      ghcr-push-token: ${{ secrets.GHCR_PUSH_2PARUFF_TOKEN }}
+      gitops-app-private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      security-events: write
+      pull-requests: write # GitOps update PR (main-protection forbids direct push)
+    with:
+      service-name: fawkes-devex-service
+      image-name: fawkes-devex-service
+      manifest-dir: platform/apps/devex-service
+      # The Dockerfile copies services/common as well (ADR-039)
+      build-context: services
