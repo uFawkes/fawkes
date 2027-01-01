@@ -1,14 +1,19 @@
 # Build from services/ so the image can copy common/ (ADR-039):
 #   docker build -f services/fawkes-devex-service/Dockerfile services/
-FROM python:3.13.14-slim AS builder
+FROM python:3.13.18-alpine3.25 AS builder
 
 WORKDIR /app
 COPY fawkes-devex-service/requirements.txt .
 RUN pip install --no-cache-dir --user -r requirements.txt
 
-FROM python:3.13.14-slim
+FROM python:3.13.18-alpine3.25
 
-RUN useradd --create-home --uid 10001 appuser
+# Alpine, because the publish scan fails on the fixable findings Debian's packages carry.
+# upgrade: the base image lags the Alpine package index. Nothing needs pip at runtime, and the scan reports
+# the packages it bundles.
+RUN apk upgrade --no-cache \
+    && pip uninstall -y pip \
+    && adduser -D -u 10001 appuser
 
 WORKDIR /app
 COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
