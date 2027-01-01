@@ -1,0 +1,74 @@
+# Copyright (c) 2025  Philip Ruff
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+# OR OTHER DEALINGS IN THE SOFTWARE.
+
+# What the VSM collector may read: pipeline runs, and the sync history of each service's two Applications by name.
+# No watch, no write, no other Application.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vsm-collector
+  namespace: fawkes
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vsm-collector-read-pipelineruns
+  namespace: fawkes
+rules:
+  - apiGroups: [tekton.dev]
+    resources: [pipelineruns]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vsm-collector-read-pipelineruns
+  namespace: fawkes
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: vsm-collector-read-pipelineruns}
+subjects:
+  - {kind: ServiceAccount, name: vsm-collector, namespace: fawkes}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vsm-collector-read-applications
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    resourceNames:
+      - python-fawkes-path-staging
+      - python-fawkes-path-prod
+      - java-fawkes-path-staging
+      - java-fawkes-path-prod
+      - nodejs-fawkes-path-staging
+      - nodejs-fawkes-path-prod
+      - invoices-fawkes-path-staging
+      - invoices-fawkes-path-prod
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vsm-collector-read-applications
+  namespace: argocd
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: vsm-collector-read-applications}
+subjects:
+  - {kind: ServiceAccount, name: vsm-collector, namespace: fawkes}
