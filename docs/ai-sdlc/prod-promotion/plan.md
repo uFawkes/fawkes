@@ -34,6 +34,7 @@ Still open, read from `main` and GitHub: the promote step in `platform/apps/tekt
 | 4 | Golden-path templates scaffold both environments and the CODEOWNERS file. Python built: the gitops skeleton's `.github/CODEOWNERS` gives `/overlays/prod/` to `@<owner>/approvers`; `publish-gitops` sets `requireCodeOwnerReviews: true`, `requiredApprovingReviewCount: 0` and push access for the team (`tests/unit/test_python_template_creates_gitops_repo.py`). Java and Node.js follow | M | Claude Code Sonnet | 1, 2 |
 | 5 | Live walk-through: a developer's prod PR is blocked, then an approver merges it | S | Claude Code Sonnet (Cluster, staging) with owner | 1, 2 |
 | 6 | The staging bump records its GitHub Deployment as `staging`, not `production` (#4037; owner, 2026-12-31) | S | Claude Code | 1 |
+| 7 | Both promote steps write where the tag stands to the `promotion-state` result (superseded, staging-pending, staging, production-pr-open, production, no-production-overlay), also a Pipeline result; report only, no step changes behaviour (#4038, option a; owner, 2027-01-01). Built: `tests/unit/test_promotion_state_result.py`. Still to do: link a PipelineRun that shows it, and quote it in the AC-BETA-01 evidence | S | Claude Code | 6 |
 
 ## Acceptance criteria
 
@@ -47,6 +48,7 @@ Still open, read from `main` and GitHub: the promote step in `platform/apps/tekt
 
 Unit and promtool tests offline; criteria 2 to 5 on `fawkes-dev-aks` and GitHub, evidence on #3053. Task 6: a unit test runs the step and reads the
 recorded payloads; then one PipelineRun creates a `staging` deployment, linked on #4037.
+Task 7: a unit test per exit path runs the step and reads the result file; then one PipelineRun's `promotion-state` is linked on #4038.
 
 ## Factory spec block
 

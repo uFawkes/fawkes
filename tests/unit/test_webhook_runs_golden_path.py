@@ -170,6 +170,7 @@ def test_only_the_tip_of_main_is_promoted(tmp_path: Path, tag: str, tip: str, ex
     )
     # Stubs: reaching `git checkout -b` means "would promote".
     script = script.replace("/tmp/gitops", str(tmp_path / "gitops"))
+    script = script.replace("$(results.promotion-state.path)", str(tmp_path / "promotion-state"))
     ref = f"{tip}\trefs/heads/main" if tip else ""
     git = f"""case "$1" in
 ls-remote) echo "{ref}" ;;

@@ -78,7 +78,7 @@ class Fixture:
             'if [ "$1 $2" = "pr merge" ]; then\n'
             f'  git -C "{tmp}/gitops-work" fetch -q origin "$3" && git -C "{tmp}/gitops-work" push -q origin FETCH_HEAD:main\n'
             "fi\n"
-            'if [ "$1 $2" = "pr list" ]; then exit 0; fi\n'
+            'if [ "$1 $2" = "pr list" ]; then echo "${OPEN_PR:-}"; exit 0; fi\n'
             f'if [ "$1" = "api" ]; then jq -c . >> "{self.api_log}"; echo 1; fi\n'
         )
         (bin_dir / "gh").write_text(stub)
@@ -105,6 +105,7 @@ class Fixture:
         for key, value in values.items():
             script = script.replace(f"$({key})", value)
         script = script.replace("WORK=/tmp/gitops", f"WORK={self.tmp}/clone-{step}")
+        script = script.replace("$(results.promotion-state.path)", str(self.state_file(step)))
         env = {
             **os.environ,
             "PATH": f"{self.bin}:{os.environ['PATH']}",
@@ -118,6 +119,14 @@ class Fixture:
             "GIT_COMMITTER_EMAIL": "t@t",
         }
         return subprocess.run(["sh", "-c", script], env=env, check=False, capture_output=True, text=True, cwd=self.tmp)
+
+    def state_file(self, step: str) -> Path:
+        return self.tmp / f"promotion-state-{step}"
+
+    def state(self, step: str) -> str | None:
+        """What the step wrote to the promotion-state result, or None if it wrote nothing (#4038)."""
+        f = self.state_file(step)
+        return f.read_text() if f.exists() else None
 
     def main_file(self, path: str) -> str:
         return _git(self.tmp, "--git-dir", str(self.gitops), "show", f"main:{path}")
