@@ -42,7 +42,7 @@ same minute keep the longer. A sender must send one event per deploy, not a coun
 
 ## 1.0 design: an OTLP ingress for adopters' CI (option 1)
 
-Not built yet. For the owner to review before task 4.
+The owner approved building this on 31 Dec 2026.
 
 - **Receiver.** A second OTLP receiver, `otlp/external`, HTTP only, on its own port (4319), with the collector's
   `bearertokenauth` extension. The existing `otlp` receiver stays unauthenticated and cluster-internal, so nothing
@@ -52,12 +52,14 @@ Not built yet. For the owner to review before task 4.
   only CDEvents series, not any metric name.
 - **Token.** `store-secrets.sh` generates `monitoring/otel-ingest-token` in each cluster's OpenBao, External Secrets
   syncs it, and the collector reads it from a mounted file. Adopters keep it as a CI secret. Rotating means a new
-  value in OpenBao and a collector restart.
+  value in OpenBao: the collector rereads the file, no restart needed (checked with the 0.165.0 image, 31 Dec 2026).
+  On a cluster that already runs, `scripts/store-secrets.sh` must run once to create the token.
 - **Ingress.** `otlp.platform.ufawkes.dev` on AKS, path `/v1/metrics` only, TLS from cert-manager, and an
   ingress-nginx rate limit. k3s-lan waits for its local-CA issuer (#2629).
+- **Missing token.** The collector still starts, answers 401 on 4319, and reads the token once it appears.
 - **Counters per pod.** The collector runs as a DaemonSet, so a deploy reaches whichever pod the Service picks. Each
-  pod keeps its own counter, labelled by its `host_name` (resourcedetection, `override: false`). Senders must not set
-  `host.name`, and the rules sum over `host_name`. The alternative is a one-replica gateway collector for external
+  pod keeps its own counter, and this pipeline sets `host.name` to the pod's node, whatever the sender put there. The
+  rules sum over `host_name`. The alternative is a one-replica gateway collector for external
   ingest, which keeps one counter but adds an Application. Recommendation: the DaemonSet first.
 - **Sender.** One `curl` per deploy: an OTLP/HTTP JSON body with a monotonic sum, delta temporality, value 1,
   attributes `service`, `environment` and `outcome`.
@@ -70,6 +72,7 @@ Not built yet. For the owner to review before task 4.
 - Tasks 2 and 3: the series moves in k3s-lan's Prometheus after two workflow runs. Then the spike's promtool test runs
   in CI beside the other DORA rule tests.
 - Task 3a: `tests/unit/test_send_deploy_event.py` fails if an event uses an attribute name the collector overwrites.
+- Task 3b: `tests/prometheus/dora_rules_test.yml`, and `tests/unit/test_dora_rules_and_dashboards.py` keeps the live copy equal.
 - Task 4: a request without the token gets 401, a non-`cdevents.*` metric with the token never reaches Prometheus,
   and a deploy event with it does.
 
@@ -85,3 +88,9 @@ Not built yet. For the owner to review before task 4.
 - 31 Dec 2026: the first LAN run ([53022710432](https://github.com/uFawkes/fawkes/actions/runs/53022710432)) failed:
   `environment="test"` arrived as `development`. Task 3a fixes the sender. Sent twice to k3s-lan with it, first
   commits 3 and 5 hours old: the label stayed `test`, the count was 2 and the median lead time 4.0 hours.
+- 31 Dec 2026: the owner approved tasks 3b and 4. Task 3b: three rules (`dora:event_deploys:count30d`,
+  `dora:deploys:count30d`, `dora:event_lead_time_hours:p50_30d_by_service`) and four existing ones that now read the
+  combined count. The promtool cases cover a first deploy, two collector pods, a counter restart, staging, a failed
+  deploy and an app Argo CD already counts.
+- 31 Dec 2026: task 3c. The Service list reads `dora:deploys:count30d`, and the four lead time panels add
+  `dora:event_lead_time_hours:p50_30d_by_service`. The frequency and failure rate panels needed no new query.
