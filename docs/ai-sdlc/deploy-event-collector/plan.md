@@ -91,6 +91,10 @@ first, then batch 2.
 Each unit test is seen failing before its change. k3s-lan gets the same Applications. Its ingress has no trusted
 certificate today (#2629), so the public checks run on AKS only.
 
+## Progress
+
+- 1 Jan 2027, batch 1: the Application, with 16 unit tests seen failing first. The checks on AKS follow its merge.
+
 ## Not included
 
 - A NetworkPolicy that lets the new pod reach only Prometheus. It would limit what a compromised pod could do, but
