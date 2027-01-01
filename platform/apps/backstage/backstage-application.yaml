@@ -291,16 +291,16 @@ spec:
                   name: backstage-live-jira
                   key: token
                   optional: true
-            - name: JENKINS_USERNAME
+            - name: CI_SERVER_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: backstage-live-jenkins
+                  name: backstage-live-ci
                   key: username
                   optional: true
-            - name: JENKINS_API_TOKEN
+            - name: CI_SERVER_API_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: backstage-live-jenkins
+                  name: backstage-live-ci
                   key: apiKey
                   optional: true
             - name: DATADOG_API_KEY

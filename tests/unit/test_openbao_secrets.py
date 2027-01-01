@@ -35,7 +35,7 @@ BY_HAND = {
     # 0.8 live status tokens (#3178)
     ("fawkes", "backstage-live-gitlab"),
     ("fawkes", "backstage-live-jira"),
-    ("fawkes", "backstage-live-jenkins"),
+    ("fawkes", "backstage-live-ci"),
     ("fawkes", "backstage-live-datadog"),
     ("fawkes", "backstage-live-pagerduty"),
 }

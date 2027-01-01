@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOKENS = {
     "backstage-live-gitlab": {"GITLAB_TOKEN": "token"},
     "backstage-live-jira": {"JIRA_TOKEN": "token"},
-    "backstage-live-jenkins": {"JENKINS_USERNAME": "username", "JENKINS_API_TOKEN": "apiKey"},
+    "backstage-live-ci": {"CI_SERVER_USERNAME": "username", "CI_SERVER_API_TOKEN": "apiKey"},
     "backstage-live-datadog": {"DATADOG_API_KEY": "apiKey", "DATADOG_APP_KEY": "appKey"},
     "backstage-live-pagerduty": {"PAGERDUTY_CLIENT_ID": "clientId", "PAGERDUTY_CLIENT_SECRET": "clientSecret"},
 }

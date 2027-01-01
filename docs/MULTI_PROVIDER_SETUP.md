@@ -55,7 +55,7 @@ The credentials in this document are not committed. On each cluster:
    # Each is optional; a tool without one shows "not configured".
    #   ./scripts/put-secret.sh fawkes backstage-live-gitlab token=-      # GitLab, scope read_api
    #   ./scripts/put-secret.sh fawkes backstage-live-jira token=-        # 'Basic <base64 email:API token>'
-   #   ./scripts/put-secret.sh fawkes backstage-live-jenkins username=<user> apiKey=-   # Overall/Read, Job/Read
+   #   ./scripts/put-secret.sh fawkes backstage-live-ci username=<user> apiKey=-   # Jenkins: Overall/Read, Job/Read
    #   ./scripts/put-secret.sh fawkes backstage-live-datadog apiKey=<api-key> appKey=-  # read scopes
    #   ./scripts/put-secret.sh fawkes backstage-live-pagerduty clientId=<id> clientSecret=-  # *.read scopes
    ```

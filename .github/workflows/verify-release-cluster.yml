@@ -60,6 +60,11 @@ env:
   EXPECTED_MISSING_SECRETS: >-
     argocd/argocd-github-oauth
     fawkes/backstage-github-credentials
+    fawkes/backstage-live-ci
+    fawkes/backstage-live-datadog
+    fawkes/backstage-live-gitlab
+    fawkes/backstage-live-jira
+    fawkes/backstage-live-pagerduty
     fawkes/backstage-plane-token
     fawkes/backstage-scaffolder-token
     fawkes/cosign-signing-key
