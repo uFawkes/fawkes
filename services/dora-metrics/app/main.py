@@ -35,6 +35,7 @@ from fastapi import FastAPI, Response
 
 from . import service_lead_time
 from .collectors import get_collector
+from .lead_time import LEAD_TIME_SERVICES
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +55,9 @@ class Snapshot:
 # Replaced whole by _refresh, never mutated, so a scrape reads one consistent snapshot.
 _snapshot: Snapshot | None = None
 _refresh_failures = 0
-# The golden-path service's lead time (#3671) refreshes apart: its failure must not stop the repo's numbers.
-_service_lead_time: service_lead_time.Measured | None = None
-_service_lead_time_failures = 0
+# Each golden-path service's lead time (#3671) refreshes apart: one failure must not stop the other numbers.
+_service_lead_times: dict[str, service_lead_time.Measured] = {}
+_service_lead_time_failures: dict[str, int] = {}
 
 
 def _compute_metrics() -> tuple[float, float | None]:
@@ -92,20 +93,24 @@ def _refresh() -> None:
     _snapshot = Snapshot(deployment_frequency, lead_time_hours, time.time())
 
 
-def _refresh_service_lead_time() -> None:
-    """Blocking. Keeps the last good value when it fails."""
-    global _service_lead_time, _service_lead_time_failures
-    try:
-        _service_lead_time = service_lead_time.measure()
-    except Exception:
-        _service_lead_time_failures += 1
-        logger.exception("lead time refresh for %s failed", service_lead_time.SERVICE)
+def _refresh_service_lead_times() -> None:
+    """Blocking. Keeps a service's last good value when its read fails."""
+    global _service_lead_times, _service_lead_time_failures
+    for service in LEAD_TIME_SERVICES:
+        try:
+            measured = service_lead_time.measure(service)
+        except Exception:
+            failures = _service_lead_time_failures.get(service, 0) + 1
+            _service_lead_time_failures = {**_service_lead_time_failures, service: failures}
+            logger.exception("lead time refresh for %s failed", service)
+            continue
+        _service_lead_times = {**_service_lead_times, service: measured}
 
 
 async def _refresh_forever() -> None:
     while True:
         await asyncio.to_thread(_refresh)  # off the event loop, so /health and /metrics keep answering
-        await asyncio.to_thread(_refresh_service_lead_time)
+        await asyncio.to_thread(_refresh_service_lead_times)
         await asyncio.sleep(CACHE_TTL_SECONDS)
 
 
@@ -150,5 +155,7 @@ async def metrics() -> Response:
                 "# TYPE fawkes_repo_lead_time_hours gauge",
                 f"fawkes_repo_lead_time_hours{labels} {snapshot.lead_time_hours}",
             ]
-    lines += service_lead_time.render(service_lead_time.SERVICE, _service_lead_time, _service_lead_time_failures)
+    lines += service_lead_time.render(
+        {service: _service_lead_times.get(service) for service in LEAD_TIME_SERVICES}, _service_lead_time_failures
+    )
     return Response(content="\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
