@@ -80,7 +80,10 @@ def test_backstage_and_dex_read_one_client_secret() -> None:
     # Argo CD resolves $<secret>:<key> in dex.config only from Secrets labelled part-of argocd.
     assert dex["spec"]["target"]["template"]["metadata"]["labels"] == {"app.kubernetes.io/part-of": "argocd"}
     assert backstage["spec"]["data"] == [
-        {"secretKey": "clientSecret", "remoteRef": {"key": "argocd/argocd-backstage-dex", "property": "clientSecret"}}
+        {
+            "secretKey": "clientSecret",  # pragma: allowlist secret
+            "remoteRef": {"key": "argocd/argocd-backstage-dex", "property": "clientSecret"},
+        }
     ]
 
 

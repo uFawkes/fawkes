@@ -126,11 +126,48 @@ groups:
       )
       or dora:argocd_syncs_all:increase30d
 
+  # Deploys by a CI/CD tool Fawkes doesn't run (#3179): CDEvents service.deployed, sent as OTLP. Prometheus gets
+  # one sample per deploy, so count the samples: increase() needs a steady series. Production only, named and
+  # phased like the service's production Argo CD app.
+  - record: dora:event_deploys:count30d
+    expr: |
+      label_replace(
+        label_replace(
+          label_replace(
+            sum by (service, outcome) (
+              count_over_time(cdevents_service_deployed_total{deployment_environment_name="production", outcome=~"success|failure"}[30d])
+            ),
+            "name", "$1-prod", "service", "(.+)"
+          ),
+          "phase", "Succeeded", "outcome", "success"
+        ),
+        "phase", "Failed", "outcome", "failure"
+      )
+
+  # Every deploy the frequency and failure rate rules count: Argo CD syncs, plus events for apps it doesn't run.
+  - record: dora:deploys:count30d
+    expr: |
+      sum by (name, phase) (dora:argocd_syncs:increase30d)
+      or sum by (name, phase) (dora:event_deploys:count30d unless on (name) dora:argocd_syncs:increase30d)
+
+  # Unit: hours. Median time from a change's first commit to its production deploy, from the same events. The
+  # subquery pools every collector pod's samples: each lands in exactly one 1-minute step.
+  - record: dora:event_lead_time_hours:p50_30d_by_service
+    expr: |
+      max by (exported_service) (
+        label_replace(
+          quantile_over_time(0.5,
+            (max by (service) (last_over_time(cdevents_change_lead_time_seconds{deployment_environment_name="production"}[1m])))[30d:1m]
+          ) / 3600,
+          "exported_service", "$1", "service", "(.+)"
+        )
+      )
+
   # Unit: per day (uFawkesObs's rule of this name is a per-week sum).
-  # Deployment Frequency: successful ArgoCD syncs per day, 30d window.
+  # Deployment Frequency: successful ArgoCD syncs and deploy events per day, 30d window.
   - record: dora:deployment_frequency:rate30d
     expr: |
-      sum(dora:argocd_syncs:increase30d{phase="Succeeded"}) / 30
+      sum(dora:deploys:count30d{phase="Succeeded"}) / 30
 
   # Unit: hours.
   # Lead Time for Changes: median Tekton PipelineRun duration.
@@ -176,12 +213,12 @@ groups:
       histogram_quantile(0.5, sum by (le) (dora:pipelinerun_duration_bucket:increase30d)) / 3600
 
   # Unit: ratio, 0 to 1.
-  # Change Failure Rate: failed syncs / total syncs, 30d window.
+  # Change Failure Rate: failed / all syncs and deploy events, 30d window.
   - record: dora:change_failure_rate:ratio30d
     expr: |
-      (sum(dora:argocd_syncs:increase30d{phase="Failed"}) or 0 * sum(dora:argocd_syncs:increase30d))
+      (sum(dora:deploys:count30d{phase="Failed"}) or 0 * sum(dora:deploys:count30d))
       /
-      (sum(dora:argocd_syncs:increase30d) > 0)
+      (sum(dora:deploys:count30d) > 0)
 
   # Unit: hours.
   # NOT recovery time (that is dora:fdrt_hours:*, below): the average age of
@@ -212,14 +249,14 @@ groups:
   # Unit: per day.
   - record: dora:deployment_frequency:rate30d_by_app
     expr: |
-      sum by (name) (dora:argocd_syncs:increase30d{phase="Succeeded"}) / 30
+      sum by (name) (dora:deploys:count30d{phase="Succeeded"}) / 30
 
   # Unit: ratio, 0 to 1.
   - record: dora:change_failure_rate:ratio30d_by_app
     expr: |
-      (sum by (name) (dora:argocd_syncs:increase30d{phase="Failed"}) or 0 * sum by (name) (dora:argocd_syncs:increase30d))
+      (sum by (name) (dora:deploys:count30d{phase="Failed"}) or 0 * sum by (name) (dora:deploys:count30d))
       /
-      (sum by (name) (dora:argocd_syncs:increase30d) > 0)
+      (sum by (name) (dora:deploys:count30d) > 0)
 
   # Change Failure Rate from incidents (#1805 criterion 4), next to the failed-sync rate above.
   # An incident is an ArgoCDAppDegraded alert that fires. It is a change failure when the app

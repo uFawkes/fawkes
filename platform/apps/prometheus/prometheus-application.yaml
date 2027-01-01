@@ -201,9 +201,40 @@ spec:
                     0
                   )
                   or dora:argocd_syncs_all:increase30d
+              # Deploy events from other CI/CD tools (#3179): one sample per deploy, so counted, not increased.
+              - record: "dora:event_deploys:count30d"
+                expr: |
+                  label_replace(
+                    label_replace(
+                      label_replace(
+                        sum by (service, outcome) (
+                          count_over_time(cdevents_service_deployed_total{deployment_environment_name="production", outcome=~"success|failure"}[30d])
+                        ),
+                        "name", "$1-prod", "service", "(.+)"
+                      ),
+                      "phase", "Succeeded", "outcome", "success"
+                    ),
+                    "phase", "Failed", "outcome", "failure"
+                  )
+              # Argo CD syncs, plus events for apps it doesn't run.
+              - record: "dora:deploys:count30d"
+                expr: |
+                  sum by (name, phase) (dora:argocd_syncs:increase30d)
+                  or sum by (name, phase) (dora:event_deploys:count30d unless on (name) dora:argocd_syncs:increase30d)
+              # Unit: hours. First commit to production deploy, from the same events.
+              - record: "dora:event_lead_time_hours:p50_30d_by_service"
+                expr: |
+                  max by (exported_service) (
+                    label_replace(
+                      quantile_over_time(0.5,
+                        (max by (service) (last_over_time(cdevents_change_lead_time_seconds{deployment_environment_name="production"}[1m])))[30d:1m]
+                      ) / 3600,
+                      "exported_service", "$1", "service", "(.+)"
+                    )
+                  )
               - record: "dora:deployment_frequency:rate30d"
                 expr: |
-                  sum(dora:argocd_syncs:increase30d{phase="Succeeded"}) / 30
+                  sum(dora:deploys:count30d{phase="Succeeded"}) / 30
               # Run durations per pipeline and bucket in 30 days, canary runs removed (#3057): Tekton's
               # histogram has no per-run label, so the canary reports fawkes_canary_pipelinerun_duration_seconds_bucket.
               - record: "dora:pipelinerun_duration_bucket_all:increase30d"
@@ -239,9 +270,9 @@ spec:
                   histogram_quantile(0.5, sum by (le) (dora:pipelinerun_duration_bucket:increase30d)) / 3600
               - record: "dora:change_failure_rate:ratio30d"
                 expr: |
-                  (sum(dora:argocd_syncs:increase30d{phase="Failed"}) or 0 * sum(dora:argocd_syncs:increase30d))
+                  (sum(dora:deploys:count30d{phase="Failed"}) or 0 * sum(dora:deploys:count30d))
                   /
-                  (sum(dora:argocd_syncs:increase30d) > 0)
+                  (sum(dora:deploys:count30d) > 0)
               - record: "dora:outage_age_hours:current"
                 expr: |
                   (
@@ -254,12 +285,12 @@ spec:
                 expr: max by (repo) (fawkes_repo_lead_time_hours{repo="uFawkes/fawkes"})
               - record: "dora:deployment_frequency:rate30d_by_app"
                 expr: |
-                  sum by (name) (dora:argocd_syncs:increase30d{phase="Succeeded"}) / 30
+                  sum by (name) (dora:deploys:count30d{phase="Succeeded"}) / 30
               - record: "dora:change_failure_rate:ratio30d_by_app"
                 expr: |
-                  (sum by (name) (dora:argocd_syncs:increase30d{phase="Failed"}) or 0 * sum by (name) (dora:argocd_syncs:increase30d))
+                  (sum by (name) (dora:deploys:count30d{phase="Failed"}) or 0 * sum by (name) (dora:deploys:count30d))
                   /
-                  (sum by (name) (dora:argocd_syncs:increase30d) > 0)
+                  (sum by (name) (dora:deploys:count30d) > 0)
               # Change Failure Rate from incidents (#1805): see rules/dora.yml for the definition.
               - record: "dora:change_incident:by_app"
                 expr: |
