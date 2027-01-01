@@ -681,3 +681,49 @@ tests:
       - expr: dora:change_failure_rate:ratio30d
         eval_time: 60m
         exp_samples: [{labels: 'dora:change_failure_rate:ratio30d', value: 0}]
+
+  # The 7-day rules read 12 days back: 7 for the window, 5 more to tell a new series from an old one (#3932).
+  - name: short history alerts until Prometheus holds all 12 days
+    interval: 1h
+    input_series:
+      - series: 'prometheus_tsdb_lowest_timestamp_seconds{job="prometheus-prometheus",pod="prometheus-0"}'
+        values: '0x312'
+    alert_rule_test:
+      - eval_time: 11d
+        alertname: DoraHistoryTooShort
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              source: dora-window
+            exp_annotations:
+              summary: "Prometheus holds 11 days of history; the 7-day DORA values need 12"
+              description: >-
+                Until it does, the 7-day DORA values can count old deploys as new or cover less than 7 days. After a new
+                or replaced Prometheus volume this clears by itself within 12 days. Otherwise the volume is too small for
+                the data: lower the ingest or raise retentionSize in platform/apps/prometheus/prometheus-application.yaml.
+      - eval_time: 12d1h
+        alertname: DoraHistoryTooShort
+        exp_alerts: []
+
+  # A full disk makes Prometheus drop old blocks, so the oldest sample moves forward.
+  - name: history cut short by the size limit alerts again
+    interval: 1h
+    input_series:
+      - series: 'prometheus_tsdb_lowest_timestamp_seconds{job="prometheus-prometheus",pod="prometheus-0"}'
+        values: '0x335 864000x24'
+    alert_rule_test:
+      - eval_time: 13d
+        alertname: DoraHistoryTooShort
+        exp_alerts: []
+      - eval_time: 15d
+        alertname: DoraHistoryTooShort
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              source: dora-window
+            exp_annotations:
+              summary: "Prometheus holds 5 days of history; the 7-day DORA values need 12"
+              description: >-
+                Until it does, the 7-day DORA values can count old deploys as new or cover less than 7 days. After a new
+                or replaced Prometheus volume this clears by itself within 12 days. Otherwise the volume is too small for
+                the data: lower the ingest or raise retentionSize in platform/apps/prometheus/prometheus-application.yaml.

@@ -86,6 +86,19 @@ groups:
       source: dora-mttr
     annotations:
       summary: "ArgoCD app {{ $labels.name }} is Degraded or Missing"
+  # The 7-day rules read 7 days plus 5 more, so they need 12 days of samples (#3932).
+  - alert: DoraHistoryTooShort
+    expr: (time() - min(prometheus_tsdb_lowest_timestamp_seconds)) / 86400 < 12
+    for: 1h
+    labels:
+      severity: info
+      source: dora-window
+    annotations:
+      summary: 'Prometheus holds {{ printf "%.0f" $value }} days of history; the 7-day DORA values need 12'
+      description: >-
+        Until it does, the 7-day DORA values can count old deploys as new or cover less than 7 days. After a new
+        or replaced Prometheus volume this clears by itself within 12 days. Otherwise the volume is too small for
+        the data: lower the ingest or raise retentionSize in platform/apps/prometheus/prometheus-application.yaml.
 
 - name: dora-metrics
   # Each pass reads 30 to 35 days of samples; every 30s saturated Prometheus's disk (2026-12-22).

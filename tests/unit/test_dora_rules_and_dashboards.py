@@ -48,6 +48,7 @@ EXTERNAL_SERIES = {
     "fawkes_repo_lead_time_hours",  # services/dora-metrics/app/main.py
     "nginx_ingress_controller_requests",  # ingress-nginx controller, for availability (#3031)
     "fawkes_service_change_lead_time_hours",  # services/dora-metrics/app/service_lead_time.py
+    "prometheus_tsdb_lowest_timestamp_seconds",  # Prometheus itself, its oldest sample (#3932)
 }
 
 # The chart provisions these implicitly (kube-prometheus-stack sidecar); not verifiable from manifests.
