@@ -21,6 +21,11 @@ PIPELINES = {
         ["memory_limiter", "k8sattributes", "resourcedetection", "transform", "deltatocumulative", "batch"],
         ["prometheusremotewrite"],
     ),
+    "metrics/cdevents": (
+        ["otlp/external"],
+        ["memory_limiter", "filter/cdevents", "resource/external", "deltatocumulative", "batch"],
+        ["prometheusremotewrite"],
+    ),
     "logs": (
         ["filelog", "otlp"],
         ["memory_limiter", "attributes/logs", "k8sattributes", "resourcedetection", "transform/logs", "batch/logs"],
@@ -68,8 +73,8 @@ def test_pipeline_wiring(name: str, wiring: tuple[list[str], list[str], list[str
     assert (pipeline["receivers"], pipeline["processors"], pipeline["exporters"]) == (receivers, processors, exporters)
 
 
-def test_only_the_three_pipelines_exist() -> None:
-    assert set(config()["service"]["pipelines"]) == {"metrics", "logs", "traces"}
+def test_only_these_pipelines_exist() -> None:
+    assert set(config()["service"]["pipelines"]) == set(PIPELINES)
 
 
 def test_every_component_a_pipeline_names_is_defined() -> None:
@@ -200,3 +205,61 @@ def test_pod_scrape_leaves_service_monitored_namespaces_alone() -> None:
 
     assert is_dropped("staging") and is_dropped("prod") and is_dropped("fawkes")
     assert not is_dropped("monitoring"), "a pod elsewhere with no ServiceMonitor must still be collected"
+
+
+# The public deploy-event endpoint (#3179, task 4): other teams' CI/CD tools reach it from the internet.
+def external_receiver() -> dict:
+    return config()["receivers"]["otlp/external"]["protocols"]
+
+
+def test_the_public_receiver_is_http_only_and_needs_the_token() -> None:
+    assert set(external_receiver()) == {"http"}
+    http = external_receiver()["http"]
+    assert http["auth"] == {"authenticator": "bearertokenauth/external"}
+    assert http["max_request_body_size"] <= 64 * 1024
+    assert "bearertokenauth/external" in config()["service"]["extensions"]
+    assert "token" not in config()["extensions"]["bearertokenauth/external"], "the token must come from the file"
+
+
+def test_a_missing_token_never_stops_the_collector() -> None:
+    """It runs on every node. Without the file it must start, answer 401, and read the token when it appears."""
+    auth = config()["extensions"]["bearertokenauth/external"]
+    assert auth["retry_on_failure"]["enabled"] is True and not auth.get("wait_for_token_file")
+    (volume,) = [v for v in values()["extraVolumes"] if v["name"] == "ingest-token"]
+    assert volume["secret"] == {"secretName": "otel-ingest-token", "optional": True}
+    (mount,) = [m for m in values()["extraVolumeMounts"] if m["name"] == "ingest-token"]
+    assert mount["readOnly"] is True and "subPath" not in mount  # a subPath mount never sees a rotated token
+    assert auth["filename"] == f"{mount['mountPath']}/token"
+
+
+def test_the_public_endpoint_accepts_only_deploy_event_metrics() -> None:
+    drop = config()["processors"]["filter/cdevents"]
+    assert drop["error_mode"] == "propagate"  # an error must not let a metric through
+    (rule,) = drop["metrics"]["metric"]
+    match = re.fullmatch(r'not IsMatch\(name, "(.+)"\)', rule)
+    assert match, rule
+    allowed = re.compile(match.group(1).replace("\\\\", "\\"))
+    assert allowed.search("cdevents.service.deployed") and allowed.search("cdevents.change.lead_time")
+    for other in ("up", "argocd_app_sync_total", "x.cdevents.service.deployed", "cdevents.service.deployed.x"):
+        assert not allowed.search(other), other
+
+
+def test_a_public_sender_cannot_choose_the_host_label() -> None:
+    (action,) = config()["processors"]["resource/external"]["attributes"]
+    assert action == {"key": "host.name", "value": "${env:K8S_NODE_NAME}", "action": "upsert"}
+
+
+def test_the_ingress_exposes_only_the_public_receiver() -> None:
+    port = values()["ports"]["otlp-external"]
+    assert port["servicePort"] == int(external_receiver()["http"]["endpoint"].rsplit(":", 1)[1])
+    assert "hostPort" not in port
+    ingress = values()["ingress"]
+    assert ingress["enabled"] is True and not ingress.get("additionalIngresses")
+    (host,) = ingress["hosts"]
+    assert host["paths"] == [{"path": "/v1/metrics", "pathType": "Exact", "port": port["servicePort"]}]
+    (tls,) = ingress["tls"]
+    assert tls["hosts"] == [host["host"]]
+    notes = {k.removeprefix("nginx.ingress.kubernetes.io/"): v for k, v in ingress["annotations"].items()}
+    assert notes["ssl-redirect"] == "true"
+    assert int(notes["limit-rpm"]) <= 60 and int(notes["limit-connections"]) <= 5
+    assert notes["proxy-body-size"] == "64k"
