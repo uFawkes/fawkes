@@ -135,6 +135,11 @@ spec:
     - name: image-tag
       description: The immutable short-SHA tag the image was published under
       value: $(tasks.fetch-source.results.short-sha)
+    - name: promotion-state
+      description: >-
+        Where the tag stands on its way to production (#4038): superseded, staging-pending, staging,
+        production-pr-open, production or no-production-overlay. Report only; no step reads it.
+      value: $(tasks.gitops-promote.results.promotion-state)
   tasks:
     # ------------------------------------------------------------------
     # 1. Clone
@@ -941,6 +946,10 @@ spec:
             type: string
           - name: new-tag
             type: string
+        # Each step writes where the tag stands when it stops; the second step's write is the final state.
+        results:
+          - name: promotion-state
+            type: string
         steps:
           - name: open-promotion-pr
             image: docker.io/alpine/git:v2.56.1
@@ -954,6 +963,7 @@ spec:
               #!/bin/sh
               set -eu
               apk add --no-cache github-cli jq >/dev/null
+              state() { printf '%s' "$1" > "$(results.promotion-state.path)"; }
 
               WORK=/tmp/gitops
               rm -rf "$WORK"
@@ -969,7 +979,7 @@ spec:
               [ -n "$TIP" ] || { echo "cannot read the tip of main" >&2; exit 1; }
               case "$TIP" in
                 "$(params.new-tag)"*) ;;
-                *) echo "$(params.new-tag) is not the tip of main - not promoting"; exit 0 ;;
+                *) echo "$(params.new-tag) is not the tip of main - not promoting"; state superseded; exit 0 ;;
               esac
 
               BRANCH="promote/$(params.new-tag)"
@@ -985,6 +995,7 @@ spec:
 
               if git diff --quiet; then
                 echo "image tag already at $(params.new-tag) - nothing to promote"
+                state staging
                 exit 0
               fi
 
@@ -996,7 +1007,9 @@ spec:
                 --base main \
                 --title "chore: promote image to $(params.new-tag)" \
                 --body "Automated promotion from the Tekton golden-path pipeline."
+              state staging-pending
               gh pr merge "$BRANCH" --repo "$(params.gitops-repo)" --squash
+              state staging
 
               # Record a GitHub Deployment against the APPLICATION repo (not
               # the GitOps repo) now that the promotion actually landed. This
@@ -1031,13 +1044,14 @@ spec:
               #!/bin/sh
               set -eu
               apk add --no-cache github-cli >/dev/null
+              state() { printf '%s' "$1" > "$(results.promotion-state.path)"; }
 
               # Same replay guard as the staging step: never propose an older tag.
               TIP=$(git ls-remote "$(params.repo-url)" refs/heads/main)
               [ -n "$TIP" ] || { echo "cannot read the tip of main" >&2; exit 1; }
               case "$TIP" in
                 "$(params.new-tag)"*) ;;
-                *) echo "$(params.new-tag) is not the tip of main - no production PR"; exit 0 ;;
+                *) echo "$(params.new-tag) is not the tip of main - no production PR"; state superseded; exit 0 ;;
               esac
 
               WORK=/tmp/gitops-prod
@@ -1054,12 +1068,14 @@ spec:
               [ -f base/deployment.yaml ] && MANIFEST=base/deployment.yaml
               if ! grep -q "image: $(params.image-name):$(params.new-tag)" "$MANIFEST"; then
                 echo "staging is not at $(params.new-tag) - no production PR"
+                state staging-pending
                 exit 0
               fi
 
               PROD=overlays/prod/kustomization.yaml
               if [ ! -f "$PROD" ]; then
                 echo "$(params.gitops-repo) has no $PROD - no production PR"
+                state no-production-overlay
                 exit 0
               fi
 
@@ -1068,6 +1084,7 @@ spec:
                 --json number --jq '.[].number')
               if [ -n "$OPEN" ]; then
                 echo "production PR #$OPEN already open for $(params.new-tag)"
+                state production-pr-open
                 exit 0
               fi
               git checkout -b "$BRANCH"
@@ -1085,6 +1102,7 @@ spec:
 
               if git diff --quiet; then
                 echo "$PROD already pins $(params.new-tag) - no production PR"
+                state production
                 exit 0
               fi
 
@@ -1096,3 +1114,4 @@ spec:
                 --base main \
                 --title "chore: promote $(params.new-tag) to production" \
                 --body "Image \`$(params.image-name):$(params.new-tag)\` runs in staging. Merging this PR deploys it to production. Needs an approver (CODEOWNERS on overlays/prod/). Opened by the Tekton golden-path pipeline; it never merges this PR."
+              state production-pr-open
