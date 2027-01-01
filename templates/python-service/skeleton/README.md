@@ -22,7 +22,7 @@ uvicorn app.main:app --reload --port ${{ values.port }}
 # Run tests
 pytest tests/ -v
 
-# Lint (the same checks the pipeline runs)
+# Lint (the same checks platform/apps/tekton/golden-path-pipeline.yaml runs)
 ruff check app/ tests/
 ruff format --check app/ tests/
 ```

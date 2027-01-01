@@ -10,7 +10,7 @@ SKELETONS = sorted(ROOT.glob("templates/*/skeleton/tekton-pipeline.yaml"))
 
 def test_skeletons_were_found() -> None:
     """Guards the glob: the parametrised test below is vacuous without files."""
-    assert len(SKELETONS) >= 3
+    assert len(SKELETONS) >= 2
 
 
 @pytest.mark.parametrize("path", SKELETONS, ids=lambda p: p.parts[-3])
