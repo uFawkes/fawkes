@@ -97,9 +97,14 @@ certificate today (#2629), so the public checks run on AKS only.
   this plan had missed. The owner approved applying `platform-applicationset.yaml` to fawkes-dev-aks. There the pod
   runs as user 10001 with no role and no API token. No token and a wrong token got 401, an unrelated metric never
   reached Prometheus, and one `test` event counted once. k3s-lan has not had the file applied.
-- 1 Jan 2027, batch 2: the switch. It edits only Applications already listed, so it needs no manual apply on AKS.
+- 1 Jan 2027, batch 2 (#4069): the switch. It edits only Applications already listed, so it needs no manual apply on AKS.
   k3s-lan loses its ingress for this address until the file is applied there. That ingress never had a trusted
   certificate, and the LAN check uses a port-forward.
+  On fawkes-dev-aks the address was down for about 20 seconds, and the new certificate was valid as soon as it was
+  back. Through the public address, no token and a wrong token got 401, a body over 64 KB got 413, an unrelated metric
+  never reached Prometheus, and one `test` event counted once.
+- 1 Jan 2027, batch 3: the node collector loses the endpoint's receiver, pipeline, port and token. Its tests list the
+  ports and receivers it may have, and fail on an ingress. Every node's collector restarts, one at a time.
 
 ## Not included
 
