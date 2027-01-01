@@ -9,13 +9,13 @@
 #   CANARY_GITHUB_TOKEN  may push to CANARY_REPO (contents: write). Used for the push only.
 #   GH_TOKEN             what the planes read GitHub with
 #   CANARY_REPO          default uFawkes/python-fawkes-path
-#   CANARY_TIMEOUT       seconds for all four planes together (default 900)
+#   CANARY_TIMEOUT       seconds for all four planes together (default 990: the workflow step stops at 1020)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${CANARY_REPO:-uFawkes/python-fawkes-path}"
 SERVICE="${REPO##*/}"
-TIMEOUT="${CANARY_TIMEOUT:-900}"
+TIMEOUT="${CANARY_TIMEOUT:-990}"
 INTERVAL="${CANARY_INTERVAL:-30}"
 PLANE_DIR="${CANARY_PLANE_DIR:-${SCRIPT_DIR}}"
 SENDER="${CANARY_SENDER:-${SCRIPT_DIR}/send-canary-metrics.py}"
