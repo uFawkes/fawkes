@@ -74,6 +74,9 @@ reviewed.
 values with a direct count over the same window on `fawkes-dev-aks` (read-only) and link the result on #3932.
 Criterion 3 links the scheduled runs. Criterion 2 links a dashboard screenshot.
 
+Follow-up to task 3 (#4078): a unit test holds the deployment frequency colours to per-day limits, and the lead time
+panels to naming every service measured.
+
 ## Rollback
 
 Tasks 1 to 4 and 6: revert the PR. The old rules still run, so nothing is lost. After task 5 a revert restores the

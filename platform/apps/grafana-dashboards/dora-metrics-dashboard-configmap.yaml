@@ -93,7 +93,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Successful Argo CD syncs per day, averaged over 7 days, in every environment. That is more than production deployments, so the bands below flatter it. Services deployed by other CI/CD tools count through their production deploy events (#3179).\n\n**DORA 2026 Performance Bands:**\n- Elite: On-demand (multiple per day)\n- High: <= 1/week\n- Medium: <= 1/month\n- Low: < 1/month",
+          "description": "Successful Argo CD syncs per day, averaged over 7 days, in every environment. That is more than production deployments, so the bands below flatter it. Services deployed by other CI/CD tools count through their production deploy events (#3179).\n\nPerformance bands: Elite (>=30 a month), High (>=4 a month), Medium (>=1 a month), Low (<1 a month).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -109,15 +109,15 @@ data:
                   },
                   {
                     "color": "orange",
-                    "value": 1
+                    "value": 0.0333
                   },
                   {
                     "color": "yellow",
-                    "value": 4
+                    "value": 0.1333
                   },
                   {
                     "color": "green",
-                    "value": 30
+                    "value": 1
                   }
                 ]
               },
@@ -167,7 +167,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path and invoices-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -639,15 +639,15 @@ data:
                   },
                   {
                     "color": "orange",
-                    "value": 1
+                    "value": 0.0333
                   },
                   {
                     "color": "yellow",
-                    "value": 4
+                    "value": 0.1333
                   },
                   {
                     "color": "green",
-                    "value": 30
+                    "value": 1
                   }
                 ]
               },
@@ -697,7 +697,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path and invoices-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1216,15 +1216,15 @@ data:
                   },
                   {
                     "color": "orange",
-                    "value": 1
+                    "value": 0.0333
                   },
                   {
                     "color": "yellow",
-                    "value": 4
+                    "value": 0.1333
                   },
                   {
                     "color": "green",
-                    "value": 30
+                    "value": 1
                   }
                 ]
               },
@@ -1274,7 +1274,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path and invoices-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1979,7 +1979,7 @@ data:
           "id": 75,
           "type": "timeseries",
           "title": "Change Lead Time by service (hours), 30d",
-          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
+          "description": "Median hours from a change's first commit to its production sync, over changes deployed in the last 30 days. Measured for python-fawkes-path and invoices-fawkes-path, and, over 7 days, for services whose own CI/CD tool sends deploy events (#3179). With few deploys the median moves a lot.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

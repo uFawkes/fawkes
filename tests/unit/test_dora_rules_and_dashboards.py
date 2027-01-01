@@ -557,6 +557,38 @@ def test_each_panel_title_states_the_window_of_its_value() -> None:
     assert not wrong, wrong
 
 
+def test_deployment_frequency_bands_are_per_day_and_agree() -> None:
+    """The value is per day, so its limits are too: 30, 4 and 1 a month are 1, 4/30 and 1/30 a day (#4078)."""
+    panels = [
+        p
+        for p in _panels(_dora_dashboard()["panels"])
+        if p["type"] in {"stat", "timeseries"}
+        and [t.get("expr") for t in p.get("targets", [])] == ["dora:deployment_frequency:rate7d"]
+    ]
+    assert len(panels) == 3
+    for panel in panels:
+        steps = panel["fieldConfig"]["defaults"]["thresholds"]["steps"]
+        assert [s["color"] for s in steps] == ["red", "orange", "yellow", "green"], panel["title"]
+        assert steps[0]["value"] is None
+        assert [s["value"] for s in steps[1:]] == pytest.approx([1 / 30, 4 / 30, 1], abs=1e-4), panel["title"]
+    bands = "Elite (>=30 a month), High (>=4 a month), Medium (>=1 a month), Low (<1 a month)"
+    for panel in panels:
+        if panel["type"] == "stat":
+            assert bands in panel["description"], panel["title"]
+
+
+def test_lead_time_panels_name_every_measured_service() -> None:
+    source = (ROOT / "services/dora-metrics/app/lead_time.py").read_text()
+    services = re.search(r"^LEAD_TIME_SERVICES = \((.*)\)$", source, re.MULTILINE)
+    assert services
+    measured = re.findall(r'"([\w-]+)"', services[1])
+    assert len(measured) > 1
+    panels = [p for p in _panels(_dora_dashboard()["panels"]) if LEAD_TIME_SERIES in json.dumps(p.get("targets", []))]
+    assert panels
+    missing = [(p["title"], s) for p in panels for s in measured if s not in p["description"]]
+    assert not missing, missing
+
+
 def test_dora_dashboard_has_no_duplicate_panels_or_wrong_frequency_unit() -> None:
     for name, dash in _dashboards(ROOT):
         ids = [p["id"] for p in _panels(dash["panels"])]
