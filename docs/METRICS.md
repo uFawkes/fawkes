@@ -190,10 +190,10 @@ compare them with DORA's published figures. They show direction, not a level to 
 
 | DORA metric | What Fawkes shows today | Same thing? | Source |
 | --- | --- | --- | --- |
-| Change lead time | Median time from a pull request's first commit to its production sync | Yes, for `python-fawkes-path` only. Pipeline run time (`dora:lead_time_hours:p50_30d`) is shown separately | `fawkes_service_change_lead_time_hours` |
-| Deployment frequency | Successful Argo CD syncs per day | Partly. It counts every environment | `dora:deployment_frequency:rate30d` |
+| Change lead time | Median time from a pull request's first commit to its production sync | Yes, for `python-fawkes-path`, and for services whose own CI/CD tool sends deploy events. Pipeline run time (`dora:lead_time_hours:p50_30d`) is shown separately | `fawkes_service_change_lead_time_hours`, `dora:event_lead_time_hours:p50_30d_by_service` |
+| Deployment frequency | Successful Argo CD syncs per day, plus production deploy events from other CI/CD tools | Partly. For Argo CD it counts every environment | `dora:deployment_frequency:rate30d` |
 | Failed deployment recovery time | How long outages open now have lasted | No. Past recoveries aren't recorded | `dora:outage_age_hours:current` |
-| Change fail rate | Failed syncs over all syncs; a second rate counts incidents soon after a sync | Partly. It counts every environment | `dora:change_failure_rate:ratio30d` |
+| Change fail rate | Failed syncs and deploy events over all of them; a second rate counts incidents soon after an Argo CD sync | Partly. For Argo CD it counts every environment | `dora:change_failure_rate:ratio30d` |
 | Deployment rework rate | Extra syncs per app | No. DORA counts unplanned deployments made because of a production incident | `dora:rework_rate:ratio` |
 
 The rework rate in sections 1 to 4 is about pull requests in this repository
