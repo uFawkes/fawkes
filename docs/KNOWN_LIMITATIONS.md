@@ -30,8 +30,8 @@ Terraform state is a workspace on the machine that ran `ignite.sh`.
 - Argo CD's state on a non-AKS cluster can be lost with that machine and has no shared lock.
 - Azure state is remote and locked; no action is needed there.
 
-**Tracking:** GAP-7 and #1569 — configure the AWS S3 + DynamoDB backend. #4036 — one table of
-roots, their state and who applies them.
+**Tracking:** GAP-7 and #1569 — configure the AWS S3 + DynamoDB backend. #4036 —
+`infra/roots.json` lists every root, its state and who applies it.
 
 ---
 
