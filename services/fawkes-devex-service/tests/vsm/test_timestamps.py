@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from app.models import Base
+from app.vsm.models import Base
 from sqlalchemy import DateTime
 
 AWARE = datetime(2026, 1, 1, 12, 0, tzinfo=timezone(timedelta(hours=2)))

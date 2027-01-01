@@ -3,8 +3,8 @@
 from unittest.mock import MagicMock
 
 import pytest
-from app.database import get_db
-from app.main import app
+from app.vsm.database import get_db
+from app.vsm.main import app
 from fastapi.testclient import TestClient
 
 

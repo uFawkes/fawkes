@@ -1,6 +1,6 @@
 """Unit tests for stage metadata API."""
 
-from app.models import Stage, StageCategory, StageType
+from app.vsm.models import Stage, StageCategory, StageType
 
 
 def test_stage_category_enum_values():
@@ -32,7 +32,7 @@ def test_stage_model_has_new_fields():
 
 def test_stage_response_schema():
     """Test StageResponse schema includes new fields."""
-    from app.schemas import StageResponse
+    from app.vsm.schemas import StageResponse
 
     # Create a response with new fields
     stage_data = {
@@ -58,7 +58,7 @@ def test_stage_response_schema():
 
 def test_stage_response_schema_with_null_fields():
     """Test StageResponse schema allows null for optional fields."""
-    from app.schemas import StageResponse
+    from app.vsm.schemas import StageResponse
 
     # Create a response with null optional fields
     stage_data = {
@@ -82,7 +82,7 @@ def test_stage_response_schema_with_null_fields():
 
 def test_stage_response_with_all_categories():
     """Test StageResponse with all category types."""
-    from app.schemas import StageResponse
+    from app.vsm.schemas import StageResponse
 
     # Wait stage
     wait_stage = StageResponse(

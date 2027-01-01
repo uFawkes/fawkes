@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 import pytest
-from app.main import app
+from app.vsm.main import app
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -44,7 +44,7 @@ def test_focalboard_webhook_endpoint_exists():
 
 def test_webhook_error_does_not_leak_exception(monkeypatch):
     """Webhook error responses must not expose raw exception text."""
-    from integrations import focalboard
+    from app.vsm import focalboard
 
     async def boom(card, db):
         raise RuntimeError("INTERNAL_SECRET_DETAIL_12345")
@@ -91,7 +91,7 @@ def test_focalboard_stage_mapping_endpoint():
 def test_focalboard_column_stage_mapping():
     """Test column to stage mapping logic."""
     try:
-        from integrations.focalboard import FocalboardColumnStageMapping
+        from app.vsm.focalboard import FocalboardColumnStageMapping
 
         # Test known mappings
         assert FocalboardColumnStageMapping.get_stage("backlog") == "Backlog"

@@ -48,7 +48,7 @@ def get_db() -> Generator[Session, None, None]:
 
 def init_db():
     """Initialize database with default stages if needed."""
-    from app.models import Base, Stage, StageType
+    from app.vsm.models import Base, Stage, StageType
 
     # Create all tables
     Base.metadata.create_all(bind=engine)

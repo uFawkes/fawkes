@@ -1,6 +1,6 @@
 """The migrations create enums with the lowercase values; the model must use the same."""
 
-from app.models import Base
+from app.vsm.models import Base
 from sqlalchemy import Enum
 
 
