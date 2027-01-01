@@ -125,6 +125,8 @@ spec:
                 - path: "platform/apps/loki/loki-application.yaml"
                 - path: "platform/apps/tempo/tempo-application.yaml"
                 - path: "platform/apps/opentelemetry/otel-collector-application.yaml"
+                # Deploy events from outside the cluster, apart from the root collector above (#4064).
+                - path: "platform/apps/opentelemetry/deploy-event-collector-application.yaml"
                 - path: "platform/apps/ingress-nginx/ingress-nginx-application.yaml"
                 - path: "platform/apps/cert-manager/cert-manager-application.yaml"
                 - path: "platform/apps/argo-rollouts/argo-rollouts-application.yaml"
