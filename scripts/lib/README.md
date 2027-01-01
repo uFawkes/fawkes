@@ -18,6 +18,7 @@ scripts/lib/
 ├── cluster.sh          # Cluster provisioning orchestration
 ├── argocd.sh          # ArgoCD deployment and management
 ├── summary.sh         # Access summary generation
+├── steps.sh           # The ordered table of ignite steps, and run_phase
 └── providers/
     ├── local.sh       # Local cluster (minikube, docker-desktop)
     ├── aws.sh         # AWS EKS provisioning
@@ -37,6 +38,7 @@ Core utilities used across all modules:
 - `state_is_done()` - Check if step is completed
 - `state_mark_done()` - Mark step as completed
 - `run_step()` - Execute step with resume support
+- `state_clear_provider()` - Forget every recorded run on a provider (after a destroy)
 - `cleanup_resources()` - Clean up ArgoCD and Fawkes resources
 
 ### flags.sh
@@ -235,9 +237,20 @@ To add a new cloud provider (e.g., DigitalOcean):
    listed there, and `tests/unit/test_provider_table.py` checks the row against `infra/`, the schema and `prereqs.sh`
 6. Add tests in `tests/unit/test_ignite_modules.sh`
 
-## State Management
+## Steps and State
 
-The state file (`.ignite-state.json`) tracks completed steps to enable resume:
+`steps.sh` holds the whole run as one table, `IGNITE_STEPS`: each row is a step's name, its
+phase (`cluster` or `apps`), what a dry run does with it (`plan` or `skip`) and the command it
+runs. `ignite.sh` runs the `cluster` phase, then the `apps` phase; `--only-cluster` stops after
+the first and `--only-apps` starts at the second. To add, remove or reorder a step, change the
+table, not `ignite.sh`.
+
+- `--resume` skips only the done steps before the first step that runs. Once a step runs, every
+  later step runs too, because what it left on an earlier cluster may be gone.
+- `destroy` is not a recorded step, so `--resume` never skips it. A destroy that succeeds forgets
+  every recorded run on that provider.
+
+The state file (`.ignite-state.json`) records the steps that finished:
 
 ```json
 {
