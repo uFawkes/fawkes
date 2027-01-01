@@ -309,10 +309,9 @@ def test_per_app_rules_are_live_grouped_by_app_and_shown() -> None:
 
 
 def test_golden_path_pipelines_follow_the_name_the_lead_time_rule_reads() -> None:
-    skeletons = list((ROOT / "templates").glob("*/skeleton/tekton-pipeline.yaml"))
-    assert skeletons
-    for file in skeletons:
-        assert "kind: Pipeline\nmetadata:\n  name: ${{ values.name }}-pipeline\n" in file.read_text(), file
+    # Scaffolded services run the shared pipeline, not a copy of their own (#4048).
+    docs = yaml.safe_load_all((ROOT / "platform/apps/tekton/golden-path-pipeline.yaml").read_text())
+    assert [d["metadata"]["name"] for d in docs if d and d["kind"] == "Pipeline"] == ["python-fawkes-path-pipeline"]
 
 
 # --- red paths on fixtures --------------------------------------------------

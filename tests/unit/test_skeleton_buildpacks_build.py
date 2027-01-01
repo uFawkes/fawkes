@@ -1,7 +1,7 @@
 """Scaffolded services build with Cloud Native Buildpacks, like the golden paths (#3220).
 
-The skeletons' own pipelines call the `buildpacks-build` Task instead of running kaniko on
-a Dockerfile, so the skeletons carry no Dockerfile. A Buildpacks image keeps the app and
+Scaffolded services run the shared pipeline (#4048), whose `buildpacks-build` Task needs no
+Dockerfile, so the skeletons carry none. A Buildpacks image keeps the app and
 its runtime under /workspace and /layers, owned by the builder's CNB user and group 1001,
 so the skeleton Deployments run as that user.
 """
@@ -26,10 +26,9 @@ def skeleton(name: str) -> Path:
 
 
 def build_task(name: str) -> dict:
-    # An unquoted ${{ values.x }} is a YAML mapping, so swap each placeholder for a plain word.
-    text = re.sub(r"\$\{\{\s*values\.(\w+)[^}]*\}\}", r"TPL_\1", (skeleton(name) / "tekton-pipeline.yaml").read_text())
+    text = (ROOT / "platform/apps/tekton/golden-path-pipeline.yaml").read_text()
     pipeline = next(d for d in yaml.safe_load_all(text) if d and d.get("kind") == "Pipeline")
-    return next(t for t in pipeline["spec"]["tasks"] if t["name"] == "build-and-push")
+    return next(t for t in pipeline["spec"]["tasks"] if t["name"] == "build-with-buildpacks")
 
 
 def pod_security(name: str) -> tuple[dict, list[dict]]:
@@ -41,11 +40,7 @@ def pod_security(name: str) -> tuple[dict, list[dict]]:
     return spec["securityContext"], [c.get("securityContext", {}) for c in spec["containers"]]
 
 
-# The skeletons that still carry a pipeline copy; the others use the shared pipeline (#4048).
-PIPELINE_COPIES = ["java-service", "nodejs-service"]
-
-
-@pytest.mark.parametrize("name", PIPELINE_COPIES)
+@pytest.mark.parametrize("name", sorted(LANGUAGES))
 def test_skeleton_builds_with_the_buildpacks_task(name: str) -> None:
     build = build_task(name)
     assert build["taskRef"] == {"name": "buildpacks-build"}
@@ -61,8 +56,6 @@ def test_skeleton_builds_with_the_buildpacks_task(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(LANGUAGES))
 def test_skeleton_has_no_dockerfile_or_kaniko(name: str) -> None:
     assert not (skeleton(name) / "Dockerfile").exists()
-    if name in PIPELINE_COPIES:
-        assert "kaniko" not in (skeleton(name) / "tekton-pipeline.yaml").read_text().lower()
 
 
 @pytest.mark.parametrize("name", sorted(LANGUAGES))

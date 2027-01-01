@@ -146,7 +146,6 @@ The Tekton golden-path pipeline runs on every commit to `main`:
 │   ├── deployment.yaml
 │   ├── service.yaml
 │   └── ingress.yaml
-├── tekton-pipeline.yaml
 ├── package.json
 ├── jest.config.js
 └── catalog-info.yaml
