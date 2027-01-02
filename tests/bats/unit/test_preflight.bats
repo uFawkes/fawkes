@@ -17,7 +17,7 @@ ctx=$(sed -nE 's/.*--context ([^ ]+).*/\1/p' <<< "$args")
 case "$args" in
   "config get-contexts -o name") printf '%b\n' "${CONTEXTS:-fawkes-dev-aks\nk3s-lan}"; exit 0 ;;
 esac
-[[ " ${UNREACHABLE:-} " == *" $ctx "* ]] && { echo "Unable to connect to the server: i/o timeout" >&2; exit 1; }
+[[ " ${UNREACHABLE:-} " == *" $ctx "* ]] && { echo "${API_ERROR:-Unable to connect to the server: i/o timeout}" >&2; exit 1; }
 case "$args" in
   *"get --raw /readyz"*) echo ok ;;
   *"get nodes --no-headers"*) printf '%b\n' "${NODES:-n1 Ready <none> 10d v1.31.1}" ;;
@@ -96,6 +96,23 @@ STUB
   [ "$status" -eq 1 ]
   [[ "$output" == *"FAIL"*"k3s-lan"*"did not answer"* ]]
   ! grep -q "get nodes" "$LOG"
+}
+
+@test "a refused connection says so, not that the API was slow, and prints no address (#4133)" {
+  UNREACHABLE="k3s-lan" API_ERROR="The connection to the server 10.0.0.5:6443 was refused - did you specify the right host or port?" \
+    run "$SCRIPT" --cluster lan
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"FAIL"*"k3s-lan"*"refused the connection"* ]]
+  [[ "$output" == *"fix: start the LAN nodes"* ]]
+  [[ "$output" != *"within"* && "$output" != *"10.0.0.5"* ]]
+}
+
+@test "a rejected login: the fix is the kubeconfig, not starting the nodes (#4133)" {
+  UNREACHABLE="k3s-lan" API_ERROR="error: You must be logged in to the server (Unauthorized)" run "$SCRIPT" --cluster lan
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"FAIL"*"k3s-lan"*"rejected the login"* ]]
+  [[ "$output" == *"fix: add the k3s kubeconfig"* ]]
+  [[ "$output" != *"start the LAN nodes"* ]]
 }
 
 @test "an unsynced generated secret: the fix runs store-secrets.sh on that cluster" {

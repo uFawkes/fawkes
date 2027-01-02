@@ -4,6 +4,9 @@
 # A node tainted fawkes.io/intermittent may be off; a node without it may not.
 set -euo pipefail
 
+# shellcheck source=scripts/lib/api-error.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/api-error.sh"
+
 CTX="${LAN_CONTEXT:-k3s-lan}"
 TIMEOUT="${LAN_CHECK_TIMEOUT:-10}"
 TAINT="fawkes.io/intermittent"
@@ -16,8 +19,8 @@ fail() {
 }
 k() { kubectl --context "$CTX" --request-timeout="${TIMEOUT}s" "$@"; }
 
-if ! k get --raw /readyz > /dev/null 2>&1; then
-  echo "unreachable  $CTX: the API did not answer within ${TIMEOUT}s"
+if ! api_error=$(k get --raw /readyz 2>&1 > /dev/null); then
+  echo "unreachable  $CTX: $(api_error_reason "$api_error" "$TIMEOUT")"
   echo "$CTX: unreachable"
   exit 2
 fi
@@ -26,7 +29,7 @@ nodes=$(k get nodes --no-headers 2> /dev/null) || nodes=""
 while read -r name state _; do
   [[ -n "$name" ]] || continue
   [[ "$state" == *NotReady* ]] || continue
-  if k get node "$name" -o jsonpath='{.spec.taints[*].key}' 2> /dev/null | grep -qxF "$TAINT"; then
+  if grep -qxF "$TAINT" <<< "$(k get node "$name" -o jsonpath='{.spec.taints[*].key}' 2> /dev/null)"; then
     warn "node $name is NotReady and tainted $TAINT: expected while it sleeps"
   else
     fail "node $name is NotReady: start it, or taint it $TAINT (scripts/homelab/join-colima-worker.sh INTERMITTENT=true)"

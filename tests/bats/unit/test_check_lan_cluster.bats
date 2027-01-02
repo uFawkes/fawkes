@@ -12,6 +12,7 @@ setup() {
   cat > "${BATS_TEST_TMPDIR}/bin/kubectl" << 'STUB'
 #!/usr/bin/env bash
 echo "kubectl $*" >> "$LOG"
+[[ -n "${KUBECTL_ERROR:-}" ]] && { echo "$KUBECTL_ERROR" >&2; exit 1; }
 [[ -n "${KUBECTL_TIMEOUT:-}" ]] && { echo "Unable to connect to the server: dial tcp 10.0.0.5:6443: i/o timeout" >&2; exit 1; }
 args="$*"
 case "$args" in
@@ -99,4 +100,33 @@ STUB
   [ "$status" -eq 2 ]
   [[ "$output" == *"unreachable"* ]]
   [[ "$output" != *"10.0.0.5"* ]]
+}
+
+@test "the API check's reason is the real one, and never holds an address (#4133)" {
+  # kubectl's own wording for each failure => what the check must say
+  while IFS='|' read -r error reason; do
+    KUBECTL_ERROR="$error" run "$SCRIPT"
+    echo "error: $error -> $output"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"$reason"* ]]
+    [[ "$output" != *"10.0.0.5"* && "$output" != *"api.example.test"* ]]
+  done << 'CASES'
+The connection to the server 10.0.0.5:6443 was refused - did you specify the right host or port?|refused the connection
+error: You must be logged in to the server (Unauthorized)|rejected the login
+Error from server (Forbidden): forbidden: User "ci" cannot get path "/readyz"|login is not allowed
+Unable to connect to the server: tls: failed to verify certificate: x509: certificate is valid for 10.0.0.5, not api.example.test|certificate
+Unable to connect to the server: dial tcp: lookup api.example.test: no such host|host name was not found
+Unable to connect to the server: dial tcp 10.0.0.5:6443: connect: host is down|no network route
+Unable to connect to the server: dial tcp 10.0.0.5:6443: connect: no route to host|no network route
+Unable to connect to the server: context deadline exceeded|did not answer within 10s
+error: context "k3s-lan" does not exist|not in the kubeconfig
+Error from server (InternalError): an error on the server ("[-]etcd failed: 10.0.0.5") has prevented the request from succeeding|answered with an error
+something new from 10.0.0.5|does not recognize
+CASES
+}
+
+@test "a refused connection does not claim a timeout (#4133)" {
+  KUBECTL_ERROR="The connection to the server 10.0.0.5:6443 was refused - did you specify the right host or port?" run "$SCRIPT"
+  [ "$status" -eq 2 ]
+  [[ "$output" != *"within"* ]]
 }
