@@ -44,8 +44,12 @@ A merged PR on its own is not evidence (`AGENTS.md` §9).
   scaffolds a service from a Fawkes template there, pushes to `main`, and the
   service is built, tested, scanned, signed, given an SBOM,
   synced to staging by ArgoCD, and promoted to production through a reviewed
-  pull request. No maintainer touches it. Evidence: the run, and the
-  developer's own account of it on the issue. The run is on the adopter's
+  pull request. No maintainer touches it, except to review and merge the
+  onboarding pull request (owner decision, 2027-01-02). Evidence: the run, and the
+  developer's own account of it on the issue. A run the owner does as
+  `fawkesdevuser`, which has developer permissions only, counts if the evidence
+  says the owner controls that account and the approver's (owner decision,
+  2027-01-02). The run is on the adopter's
   cluster. If the adopter slips, the same run by any non-maintainer on the
   Fawkes cluster counts.
 - **AC-BETA-02 Golden paths.** Python, Java and JavaScript each have a
