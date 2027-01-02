@@ -1,0 +1,14 @@
+{
+  "suite": "recovery-checks",
+  "environment": "staging",
+  "run_url": "https://github.com/uFawkes/fawkes/actions/runs/53243561943",
+  "started_at": "2027-01-02T03:49:35Z",
+  "finished_at": "2027-01-02T03:55:16Z",
+  "conclusion": "success",
+  "summary": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0
+  }
+}
