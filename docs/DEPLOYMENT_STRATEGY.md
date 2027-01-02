@@ -1,5 +1,21 @@
 # Deployment Strategy
 
+## Beta as built
+
+Beta runs on Azure AKS. Amazon EKS comes next. Python, Java and JavaScript (Node.js) are the golden paths that gate Beta. The proof for each
+claim is in the [evidence tracker](ai-sdlc/client-scale-delivery/evidence.md).
+
+1. A developer scaffolds a service in Backstage, which creates an application repo and a GitOps repo. A maintainer merges one onboarding pull request.
+2. Each merge to `main` runs the Tekton pipeline: lint, tests, scans, build, signing and SBOM. The pipeline then updates staging through the GitOps repo.
+3. Argo CD deploys to the `staging` namespace as a canary: half the traffic, an error-rate check and a smoke test, then all of it. A failed check aborts the rollout and keeps the old version.
+4. The pipeline opens a production pull request. Once an approver has reviewed it and it is merged, Argo CD deploys to the `prod` namespace.
+
+**Limits:** staging and production share one cluster. Until a service's first promotion, its production follows staging.
+
+An adopter installs a tagged release from their own repositories by following the [install runbook](runbooks/adopter-install-aks.md). Nobody has completed it from start to finish yet.
+
+The sections below also hold the history of how this was built. Where a dated note differs from this section, this section is right.
+
 ## Current Model
 
 The current deployment model uses **Tekton CI + ArgoCD GitOps** for all pipelines:
@@ -26,7 +42,7 @@ The current deployment model uses **Tekton CI + ArgoCD GitOps** for all pipeline
 
 `paruff/ufawkespipe`'s `reusable-rollback.yml` was checked as a possible shortcut for the "Automated rollback" gap below — it is **not applicable**: it's built for SSH-based deployment to a single host (`DEPLOY_HOST`/`DEPLOY_USER`/`DEPLOY_KEY` + a remote `git reset` and restart command), not a Kubernetes/ArgoCD GitOps model. The real rollback mechanism here is git-revert + ArgoCD `selfHeal`, described above.
 
-There is no progressive delivery or canary analysis deployed for services yet — the Argo Rollouts controller is installed (see Progressive Delivery Decision below) but no service-level `Rollout` or `AnalysisTemplate` manifests exist. Deployments are all-or-nothing on `main` push, and rollback (where it exists at all) is an unverified manual `git revert`.
+Each golden-path service has its own `Rollout` and `AnalysisTemplate` in its GitOps repo, created from `templates/<language>-service/gitops-skeleton/base/`. Fawkes's own services still deploy as plain Deployments. Rolling those back means reverting the Git commit.
 
 ## Progressive Delivery Decision: Canary over Blue/Green
 
@@ -53,10 +69,8 @@ more complex rollback logic. This was accepted because the infrastructure is now
 (Argo Rollouts controller deployed via `platform/apps/argo-rollouts/argo-rollouts-application.yaml`)
 and the operational benefits outweigh the setup cost.
 
-> **Status**: The Argo Rollouts controller is installed and synced on the cluster. No
-> service-level `Rollout` or `AnalysisTemplate` manifests have been created yet — these
-> are tracked in the Phase 2 issues in this list. The concrete manifest shapes will be
-> documented in Phase 3 below once they exist for real.
+> **Status**: built for the golden-path services. The manifests are in
+> `templates/<language>-service/gitops-skeleton/base/` (`deployment.yaml` and `analysis.yaml`).
 
 ## Target Progressive Delivery Model
 
@@ -84,7 +98,7 @@ The target model follows a canary → staging → production progression with au
 - Rollback is automatic if smoke tests fail at any canary step
 - Metrics (error budget, latency SLOs) are evaluated before promotion
 - Implementation: per-service `Rollout` manifests replace `Deployment` resources; `AnalysisTemplate` resources query Prometheus for golden-signal checks at each canary step
-- **Pending**: no service-level `Rollout` or `AnalysisTemplate` manifests exist yet — tracked in the Phase 2 issues in this epic (#1805). This section will be updated with cross-links to the actual manifest files once they are implemented.
+- **As built**: one 50% step with an error-rate check and a smoke test, then 100%. The 10% step is not built.
 
 #### Phase 4: Production Gate
 
@@ -138,11 +152,11 @@ in step 1.
 | Capability | Current | Target |
 |---|---|---|
 | CI guard on main | ✅ (Phase 1, `code-quality.yml` via reusable workflow) | ✅ (Phase 1) |
-| Versioned artifacts | Partial | ✅ |
+| Versioned artifacts | ✅ for golden paths: one signed image with an SBOM per commit | ✅ |
 | GitOps separate repo | ✅ for python-fawkes-path (`paruff/python-fawkes-path-gitops`, proven live 2026-09-07); in-tree only for dora-metrics/smart-alerting | ✅ (separate repo) |
 | Canary deployments | ✅ **Live-verified 2026-09-17** on `fawkes-dev-aks` via `ignite.sh`: forced two new `python-fawkes-path` Rollout revisions (pod-template annotation change); both correctly paused at `setWeight: 50` (step 1/3), started a Background `AnalysisRun` against the `python-fawkes-path-canary-success` template, and — because the `error-rate` Prometheus query returned no data (see gap below) — both were automatically `RolloutAborted` by Argo Rollouts (`consecutiveErrors (5) > consecutiveErrorLimit (4)`), scaling the canary ReplicaSet back to 0 and restoring the stable revision to full replica count with zero manual intervention. The gate-and-rollback mechanism itself is proven; the "canary succeeds with real passing metrics" happy path is not yet demonstrated (blocked on the gap below). | ✅ |
 | Automated rollback | ✅ **Live-verified 2026-09-17** (analysis-triggered path, `fawkes-dev-aks`) in addition to the `selfHeal` path verified 2026-09-05 below — see Canary deployments row. A full `git revert` + PR merge cycle is still not tested. | ✅ |
-| Post-deployment verification | ❌ | ✅ |
+| Post-deployment verification | Partial: a smoke test and an error-rate check during each golden-path rollout | ✅ |
 | Deployment events | ❌ | ✅ |
 | Native DORA metrics (PromQL) | ✅ (2026-09-13) | ✅ |
 | 2 monoliths (vs 17 services) | ❌ Scaffolded; no service migrated | ✅ |

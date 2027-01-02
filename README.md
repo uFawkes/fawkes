@@ -2,7 +2,7 @@
 
 > **🎓 Learn platform engineering while building a delivery platform**
 
-> **Status**: Alpha — shipped 2026-12-08 on `fawkes-dev-aks` ([#1808](https://github.com/paruff/fawkes/issues/1808), [verification run](https://github.com/paruff/fawkes/actions/runs/48161210740)). Beta and Production are **not built**. See [What Alpha covers](#what-alpha-covers) and [Known Limitations](docs/KNOWN_LIMITATIONS.md).
+> **Status**: Beta, in progress, on Azure Kubernetes Service (AKS). Five of its seven criteria are [passed with linked evidence](docs/ai-sdlc/client-scale-delivery/evidence.md). Still open: installing from a release by following the runbook, and these docs. Production is **not built**. See [What runs today](#what-runs-today) and [Known Limitations](docs/KNOWN_LIMITATIONS.md).
 
 > **Scope**: Fawkes is the core IDP (platform orchestration). It is **not** the Dojo curriculum (now at [uFawkesDojo](https://github.com/paruff/uFawkesDojo)) and **not** a CI SaaS — composable stacks ([uFawkesObs / Pipe / DevX](#ufawkes-stack-ecosystem)) cover observability, delivery, and developer experience.
 
@@ -41,7 +41,29 @@
 
 ---
 
-## What Alpha covers
+## What runs today
+
+### Beta
+
+Beta runs on AKS first. Amazon EKS comes next and is not part of Beta.
+
+- **Self-serve delivery.** A developer signs in to Backstage with GitHub, scaffolds a service, and takes it to
+  production through a reviewed pull request. A maintainer merges one onboarding pull request. The
+  [recorded run](https://github.com/uFawkes/fawkes/issues/2355#issuecomment-8304935023) was done by the project owner from
+  an account with developer permissions only, not by a newcomer.
+- **Three golden paths gate Beta:** Python, Java and JavaScript (Node.js). A
+  [nightly run](https://github.com/uFawkes/fawkes/actions/workflows/golden-path-verification.yml) checks all three.
+- **GitHub sign-in** for Argo CD, Grafana and Backstage. Only approvers can release to production.
+- **DORA metrics for each service:** deployment frequency, lead time, change failure rate and recovery time.
+- **Signed images only.** The cluster refuses an unsigned golden-path image in staging and production.
+- **Install from a tagged release.** CI [built a cluster from `v0.4.10`](https://github.com/uFawkes/fawkes/actions/runs/53161604034),
+  checked it and destroyed it. Nobody has yet followed the [install runbook](docs/runbooks/adopter-install-aks.md)
+  from start to finish.
+
+**Good to know:** staging and production share one cluster, in separate namespaces. Until a service's first promotion,
+its production follows staging.
+
+### Alpha
 
 Alpha is one thing: an example service goes from a commit to staging in a single
 run, and two of its DORA metrics can be read. It was verified on `fawkes-dev-aks`
@@ -61,11 +83,8 @@ eight planes, 52 checks, none failing. The evidence is on
 
 **Not yet built:**
 
-- **Beta:** a live developer portal, single sign-on and RBAC, more than one
-  language path, a cluster built from tagged releases, a non-maintainer shipping
-  to production ([Beta plan](docs/ai-sdlc/client-scale-delivery/plan.md)).
-- **Production:** remote Terraform state, TLS on public endpoints, high
-  availability, multi-cloud, support.
+- **Production:** a separate production cluster, high availability, multi-cloud, support
+  ([release roadmap](docs/ai-sdlc/release-roadmap/plan.md)).
 
 The rest of this page describes where Fawkes is heading, not only what runs today.
 
@@ -85,11 +104,11 @@ The goal is everything teams need: infrastructure, CI/CD, collaboration, project
 
 ### 📊 DORA-Driven by Design
 
-DORA metrics are a design goal. The Alpha release targets two of them, deployment frequency and lead time, queryable in Grafana with native PromQL.
+Fawkes computes DORA metrics for each service with native PromQL and shows them in Grafana.
 
 ### 🤝 Unified Experience
 
-The goal is one platform, one login, one interface. Single sign-on is not built yet.
+The goal is one platform, one login, one interface. Today Argo CD, Grafana and Backstage all use GitHub sign-in.
 
 ---
 
@@ -123,7 +142,7 @@ The design covers more than infrastructure. Components below are at varying matu
 
 ### Observability & Insights
 
-- **DORA Metrics** - Native PromQL rules for all five keys; Alpha verifies deployment frequency and lead time
+- **DORA Metrics** - Native PromQL rules for all five keys, four of them verified for each service
 - **Metrics & Dashboards** - Prometheus and Grafana
 - **Distributed Tracing** - Tempo with OpenTelemetry
 - **Log Aggregation** - Loki with OpenTelemetry Collector
@@ -154,15 +173,15 @@ The design covers more than infrastructure. Components below are at varying matu
 ## 📊 DORA Metrics: Built-In, Not Bolt-On
 
 Fawkes computes DORA's **Five Key Metrics** natively in PromQL, with no DevLake.
-Alpha verifies the first two; the rest have rules that are proxies and are not yet
-verified against a real service.
+The first four were [verified on a real service on AKS](https://github.com/uFawkes/fawkes/issues/3671#issuecomment-8293094699),
+over 7 days.
 
 | Metric                      | What Fawkes measures today                  | Status            |
 | --------------------------- | ------------------------------------------- | ----------------- |
-| **Deployment Frequency**    | Argo CD syncs                               | Alpha scope       |
-| **Lead Time for Changes**   | Tekton pipeline duration (proxy)            | Alpha scope       |
-| **Change Failure Rate**     | Failed Argo CD syncs                        | Not yet verified  |
-| **Time to Restore Service** | Time an app stays degraded                  | Not yet verified  |
+| **Deployment Frequency**    | Argo CD syncs                               | Verified          |
+| **Lead Time for Changes**   | First commit to production deploy            | Verified          |
+| **Change Failure Rate**     | Failed Argo CD syncs                        | Verified          |
+| **Time to Restore Service** | Time an app stays degraded                  | Verified          |
 | **Rework Rate**             | Extra syncs per app (proxy)                 | Not yet verified  |
 
 Each metric is defined by a recording rule in [`platform/apps/prometheus/rules/dora.yml`](platform/apps/prometheus/rules/dora.yml).
@@ -174,6 +193,11 @@ Each metric is defined by a recording rule in [`platform/apps/prometheus/rules/d
 ---
 
 ## 🎯 Who Is Fawkes For?
+
+### Adopters
+
+Run Fawkes on your own AKS cluster so your developers can ship their services themselves. You install a tagged release
+from your own repositories; you don't fork Fawkes. Start with the [install runbook](docs/runbooks/adopter-install-aks.md).
 
 ### Platform Engineering Teams
 
@@ -205,7 +229,8 @@ Not sure where to begin? Choose the path that fits your goal:
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------- |
 | **[0 — Learn via Docker Stacks](docs/getting-started.md#path-0--learn-via-docker-stacks)** | Learn by doing: one composable stack + Dojo belt, no cluster | ~10 min   |
 | **[A — Evaluate Locally](docs/getting-started.md#path-a--evaluate-locally)**             | Try Fawkes on your laptop with k3d — no cloud account needed | ~20 min   |
-| **[B — Deploy to Cloud](docs/getting-started.md#path-b--deploy-to-cloud-aws-eks)**       | Evaluate on AWS EKS (not production-ready)                     | 2–4 hours |
+| **[Install on Azure AKS](docs/runbooks/adopter-install-aks.md)**                         | Install a tagged release on your own cluster (draft runbook)  | ~90 min   |
+| **[B — Deploy to Cloud](docs/getting-started.md#path-b--deploy-to-cloud-aws-eks)**       | AWS EKS, for evaluation: not part of Beta | 2–4 hours |
 | **[C — Enterprise Multi-Cloud](docs/getting-started.md#path-c--enterprise-multi-cloud)** | Multi-cloud, SSO, RBAC, compliance (not built yet)                           | 1–2 days  |
 
 **Fastest start (Path A):**
@@ -372,7 +397,7 @@ Comprehensive documentation for all aspects of Fawkes:
 
 ## 🌟 Key Features
 
-> Design goals. For what runs today, see [What Alpha covers](#what-alpha-covers).
+> Design goals. For what runs today, see [What runs today](#what-runs-today).
 
 ### For Platform Teams
 
@@ -431,9 +456,9 @@ Community is forming. Join the conversation in [GitHub Discussions](https://gith
 
 ## 🗺️ Roadmap
 
-### Current Release: [v0.4.0](https://github.com/uFawkes/fawkes/releases/tag/v0.4.0) (December 2026, pre-release)
+### Current release: 0.4 (pre-release)
 
-**Golden paths you can trust:** Python, Java and JavaScript services go from commit to staging on verified paths. See the [release notes](docs/releases/v0.4.0.md), including the known limits.
+**Golden paths you can trust:** Python, Java and JavaScript services go from commit to staging on verified paths. See the [0.4.0 release notes](docs/releases/v0.4.0.md), including the known limits, and the [newest 0.4 release](https://github.com/uFawkes/fawkes/releases).
 
 - ✅ Core architecture and governance
 - ✅ Dojo curriculum spun out to [uFawkesDojo](https://github.com/paruff/uFawkesDojo)
@@ -445,7 +470,7 @@ Community is forming. Join the conversation in [GitHub Discussions](https://gith
 - ✅ GitOps workflows with ArgoCD
 - ✅ Observability stack (Prometheus, Grafana, OpenTelemetry)
 - ✅ Tekton golden-path pipeline + CI direction set ([uFawkesPipe](https://github.com/paruff/ufawkespipe))
-- 🚧 Backstage developer portal (Beta)
+- ✅ Backstage developer portal with GitHub sign-in, on AKS
 - 🚧 Mattermost collaboration platform
 - ✅ Extensions — AI (Weaviate, RAG service) and Data Platform (DataHub) available as opt-in add-ons
 
