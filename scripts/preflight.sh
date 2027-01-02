@@ -99,7 +99,7 @@ secret_fix() { # <context> <namespace> <name>
 }
 
 check_cluster() { # <aks|lan> <context>
-  local name="$1" ctx="$2" reach_fix ctx_fix argo_fix
+  local name="$1" ctx="$2" reach_fix ctx_fix argo_fix api_error reason
   k() { kubectl --context "$ctx" --request-timeout="${TIMEOUT}s" "$@"; }
   if [[ "$name" == aks ]]; then
     ctx_fix="az aks get-credentials -g fawkes-dev-rg -n fawkes-dev-aks --context $ctx"
@@ -116,8 +116,13 @@ check_cluster() { # <aks|lan> <context>
     fail "context" "$ctx is not in your kubeconfig" "$ctx_fix"
     return
   fi
-  if ! k get --raw /readyz > /dev/null 2>&1; then
-    fail "api" "$ctx did not answer within ${TIMEOUT}s; its other checks were skipped" "$reach_fix"
+  if ! api_error=$(k get --raw /readyz 2>&1 > /dev/null); then
+    # shellcheck source=scripts/lib/api-error.sh
+    source "$ROOT/scripts/lib/api-error.sh"
+    reason=$(api_error_reason "$api_error" "$TIMEOUT")
+    # Starting nodes does not fix a login or a certificate; a fresh kubeconfig does.
+    [[ "$reason" == *login* || "$reason" == *certificate* ]] && reach_fix="$ctx_fix"
+    fail "api" "$ctx: $reason; its other checks were skipped" "$reach_fix"
     return
   fi
   pass "api" "$ctx answers"

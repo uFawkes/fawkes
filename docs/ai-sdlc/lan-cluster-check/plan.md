@@ -33,3 +33,17 @@ pre-commit run shellcheck --files scripts/check-lan-cluster.sh
 - `make -n check-lan-cluster` prints the call the workflow makes. shellcheck and shfmt pass.
 - The bats file stubs `kubectl`, so no cluster was reached. The intermittent taint is the one
   `join-colima-worker.sh` sets with `INTERMITTENT=true`, so the stop rule did not fire.
+
+### Say why the API check failed (#4133)
+
+The check printed "did not answer within 10s" for every failure, including a connection refused in 0.07 seconds.
+`scripts/lib/api-error.sh` now turns kubectl's error into a fixed phrase, for this script and `scripts/preflight.sh`.
+kubectl's own text is never printed, because it can hold the API address. Exit codes don't change.
+
+```bash
+bats tests/bats/unit/test_check_lan_cluster.bats tests/bats/unit/test_preflight.bats
+```
+
+- Red first: two new tests in each file fail on the old "did not answer within 10s" wording.
+- After the change: both files pass. The cases cover a refusal, a rejected login, a forbidden login, a bad certificate,
+  an unknown host, no route, a timeout, a missing context, a server error and an unknown error.
