@@ -30,10 +30,6 @@ terraform {
       source  = "Azure/azapi"
       version = "2.14.0"
     }
-    http = {
-      source  = "hashicorp/http"
-      version = "3.6.3"
-    }
     time = {
       source  = "hashicorp/time"
       version = "0.14.2"

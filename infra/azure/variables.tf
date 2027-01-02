@@ -337,3 +337,33 @@ variable "backup_alert_email" {
     error_message = "backup_alert_email must be a real address that someone reads."
   }
 }
+
+variable "allowed_ips" {
+  description = "Public IPv4 addresses allowed to reach the API server, the Key Vault and the backup storage account. Bare addresses, without /32. ignite.sh fills in yours when unset."
+  type        = list(string)
+  # Kept out of plan output: the repo is public and CI logs are readable by anyone.
+  sensitive = true
+
+  validation {
+    # An empty list would open the API server to the whole internet.
+    condition     = length(var.allowed_ips) > 0 && alltrue([for ip in var.allowed_ips : can(regex("^\\d+\\.\\d+\\.\\d+\\.\\d+$", ip))])
+    error_message = "allowed_ips needs at least one address, each a bare IPv4 address such as 203.0.113.7."
+  }
+}
+
+variable "cluster_admin_group_id" {
+  description = "Object ID of the Entra group that gets cluster admin. ignite.sh uses your own user's ID when unset."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.cluster_admin_group_id))
+    error_message = "cluster_admin_group_id must be an object ID, not a name."
+  }
+}
+
+variable "write_kubeconfig" {
+  description = "Write the cluster's kubeconfig to .kube/config in this folder. ignite.sh turns it on."
+  type        = bool
+  default     = false
+}

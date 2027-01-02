@@ -61,6 +61,12 @@ spot_node_pool_max_count = 3
 # Required: a mailbox someone reads, for backup failure alerts
 backup_alert_email = "you@your-domain.tld"
 
+# Required: public IPv4 addresses that may reach the cluster API, backup storage and Key Vaults (include your own)
+allowed_ips = ["203.0.113.10"]
+
+# Required: object ID of the Entra ID group that administers the cluster (be a member before you apply)
+cluster_admin_group_id = "00000000-0000-0000-0000-000000000000"
+
 # Log Analytics for monitoring
 log_analytics_sku  = "PerGB2018"
 log_retention_days = 30

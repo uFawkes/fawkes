@@ -35,9 +35,19 @@ The infrastructure is designed with the following principles:
 ### 1. Configure Variables
 
 `fawkes-dev.auto.tfvars` holds the live dev cluster's values (fawkes-dev-aks in westeurope) and Terraform loads it
-by itself, so a plain `terraform plan` here targets that cluster. It holds no secrets. `backup_alert_email` is still
-required: export `TF_VAR_backup_alert_email` or put it in an untracked `terraform.tfvars`. Values in the auto file win
+by itself, so a plain `terraform plan` here targets that cluster. It holds no secrets. Values in the auto file win
 over `terraform.tfvars`, so to build a different cluster, delete or edit `fawkes-dev.auto.tfvars` first.
+
+Three inputs have no default. Export them, or put them in an untracked `terraform.tfvars`:
+
+- `TF_VAR_backup_alert_email`: a mailbox someone reads.
+- `TF_VAR_allowed_ips`: the public IPv4 addresses that may reach the Kubernetes API, the backup storage and the Key
+  Vaults, as a list: `'["203.0.113.10"]'`. An address you leave out loses access at the next apply, so include your own.
+- `TF_VAR_cluster_admin_group_id`: the object ID of the Entra ID group whose members administer the cluster. Check
+  that you are a member before you apply, or you lose access to the cluster.
+
+`scripts/ignite.sh` fills in the last two when they are unset, from your current address and your signed-in user.
+`make azure-plan` and `make azure-destroy` run Terraform directly, so they need all three.
 
 Copy the example configuration and customize it:
 

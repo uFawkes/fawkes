@@ -109,6 +109,18 @@ def test_infra_azure_plan_gets_its_required_alert_email_from_a_secret() -> None:
     assert env["TF_VAR_backup_alert_email"] == "${{ secrets.BACKUP_ALERT_EMAIL }}"
 
 
+@pytest.mark.parametrize(
+    ("variable", "secret"),
+    [("TF_VAR_allowed_ips", "AKS_ALLOWED_IPS"), ("TF_VAR_cluster_admin_group_id", "AKS_ADMIN_GROUP_ID")],
+)
+def test_infra_azure_plan_gets_its_admin_and_addresses_from_secrets(variable: str, secret: str) -> None:
+    """Required inputs (#4036). The caller must pass them on, or the plan sees an empty string."""
+    env = _step("terraform-plan", "Generate Terraform plans", _plan_jobs())["env"]
+    assert env[variable] == f"${{{{ secrets.{secret} }}}}"
+    assert _jobs()["terraform-plan"]["secrets"][secret] == f"${{{{ secrets.{secret} }}}}"
+    assert f"      {secret}:\n        required: false" in _plan_text()
+
+
 def test_the_apply_step_does_not_need_the_alert_email() -> None:
     """It applies the saved plan, which already carries the value; keep the secret out of the apply step."""
     env = _step("terraform-apply", "Apply Terraform plans").get("env") or {}

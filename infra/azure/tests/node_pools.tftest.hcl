@@ -15,14 +15,11 @@ mock_provider "azurerm" {
 mock_provider "local" {}
 mock_provider "azapi" {}
 mock_provider "random" {}
-mock_provider "http" {
-  mock_data "http" {
-    defaults = { response_body = "203.0.113.7" }
-  }
-}
 
 variables {
-  backup_alert_email = "alerts@fawkes.dev"
+  backup_alert_email     = "alerts@fawkes.dev"
+  allowed_ips            = ["203.0.113.7"]
+  cluster_admin_group_id = "00000000-0000-0000-0000-0000000000aa"
   # fawkes-dev.auto.tfvars drops the old user pool (#3495); most runs below check the pools as built
   # by default, so they ask for it. Runs that test the drop set it to false.
   legacy_user_pool_enabled = true

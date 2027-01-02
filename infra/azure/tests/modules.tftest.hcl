@@ -14,14 +14,11 @@ mock_provider "azurerm" {
 mock_provider "local" {}
 mock_provider "azapi" {}
 mock_provider "random" {}
-mock_provider "http" {
-  mock_data "http" {
-    defaults = { response_body = "203.0.113.7" }
-  }
-}
 
 variables {
-  backup_alert_email = "alerts@fawkes.dev"
+  backup_alert_email     = "alerts@fawkes.dev"
+  allowed_ips            = ["203.0.113.7"]
+  cluster_admin_group_id = "00000000-0000-0000-0000-0000000000aa"
 }
 
 run "resource_group_and_network_come_from_the_modules" {
