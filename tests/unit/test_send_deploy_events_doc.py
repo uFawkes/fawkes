@@ -24,8 +24,8 @@ sde = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sde)
 
 
-@pytest.fixture
-def collector() -> Iterator[tuple[str, list[tuple[str, str, dict]]]]:
+def _serve(answers: list[int], delay: float = 0) -> tuple[HTTPServer, list[tuple[str, str, dict]]]:
+    """A fake collector that answers each POST with the next status in answers (the last one repeats)."""
     received: list[tuple[str, str, dict]] = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -35,17 +35,33 @@ def collector() -> Iterator[tuple[str, list[tuple[str, str, dict]]]]:
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             received.append((self.path, self.headers["Authorization"], body))
-            self.send_response(200 if self.headers["Authorization"] == "Bearer good" else 401)
+            time.sleep(delay)
+            status = answers[min(len(received), len(answers)) - 1]
+            if status == 200 and self.headers["Authorization"] != "Bearer good":
+                status = 401
+            self.send_response(status)
             self.end_headers()
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, received
+
+
+@pytest.fixture
+def collector() -> Iterator[tuple[str, list[tuple[str, str, dict]]]]:
+    server, received = _serve([200])
     yield f"http://127.0.0.1:{server.server_port}", received
     server.shutdown()
 
 
 def run_the_guide(url: str, token: str, outcome: str = "success") -> int:
+    return _run(url, token, outcome).returncode
+
+
+def _run(url: str, token: str, outcome: str = "success") -> subprocess.CompletedProcess[bytes]:
     (script,) = re.findall(r"```bash\n(.*?)```", DOC.read_text(), re.DOTALL)
+    # The guide waits between tries and allows 10 seconds per try; the tests don't wait.
+    script = re.sub(r"sleep \$\(\(.*?\)\)", "true", script).replace("--max-time 10", "--max-time 1")
     env = {
         "PATH": "/usr/bin:/bin:/usr/local/bin",
         "FAWKES_EVENTS_URL": url,
@@ -54,7 +70,7 @@ def run_the_guide(url: str, token: str, outcome: str = "success") -> int:
         "OUTCOME": outcome,
         "FIRST_COMMIT_AT": str(int(time.time()) - 7200),
     }
-    return subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False).returncode
+    return subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False)
 
 
 def _shape(body: dict) -> dict:
@@ -82,3 +98,60 @@ def test_the_guide_sends_the_event_the_rules_read(collector, outcome: str) -> No
 
 def test_a_rejected_event_fails_the_step(collector) -> None:
     assert run_the_guide(collector[0], "wrong") != 0
+
+
+# Retries (#4064, owner's answer of 2 January 2027): retry only when the event surely didn't arrive, because the rules
+# count samples and a retry that lands on another collector pod would count one deploy twice.
+
+
+def test_a_503_is_retried_with_the_same_event() -> None:
+    server, received = _serve([503, 503, 200])
+    try:
+        assert _run(f"http://127.0.0.1:{server.server_port}", "good").returncode == 0
+    finally:
+        server.shutdown()
+    assert len(received) == 3
+    assert received[0][2] == received[1][2] == received[2][2]
+
+
+def test_a_503_every_time_gives_up_after_three_tries() -> None:
+    server, received = _serve([503])
+    try:
+        assert _run(f"http://127.0.0.1:{server.server_port}", "good").returncode != 0
+    finally:
+        server.shutdown()
+    assert len(received) == 3
+
+
+@pytest.mark.parametrize("status", [400, 401, 500, 502, 504])
+def test_other_errors_are_not_retried(status: int) -> None:
+    server, received = _serve([status])
+    try:
+        assert _run(f"http://127.0.0.1:{server.server_port}", "good").returncode != 0
+    finally:
+        server.shutdown()
+    assert len(received) == 1
+
+
+def test_a_timeout_is_not_retried() -> None:
+    server, received = _serve([200], delay=2)
+    try:
+        assert _run(f"http://127.0.0.1:{server.server_port}", "good").returncode != 0
+    finally:
+        server.shutdown()
+    assert len(received) == 1
+
+
+def test_a_refused_connection_is_retried_then_fails() -> None:
+    server, _ = _serve([200])
+    port = server.server_port
+    server.shutdown()
+    server.server_close()
+    result = _run(f"http://127.0.0.1:{port}", "good")
+    assert result.returncode != 0
+    assert result.stderr.decode().count("trying again") == 2
+
+
+def test_the_guide_says_why_it_does_not_retry_everything() -> None:
+    text = DOC.read_text()
+    assert "twice" in text and "timeout" in text.lower()

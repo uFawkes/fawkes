@@ -52,7 +52,7 @@ The chart renders five objects, and none is a ClusterRole. Turning off only the 
 | D2 | May it edit the node collector's Application and the platform ApplicationSet? | Yes: batches 1 to 3 need it | Proposed |
 | D3 | One replica or two? | One. The rules count samples per node name, so two would also count correctly, but a few events a day don't need it | Proposed |
 | D4 | Is a short outage at the switch acceptable? | Yes, a few minutes, at a time with no deploys. Avoiding it needs a second hostname or hand-made changes on the cluster | Proposed |
-| D5 | Should senders retry? | Yes, as batch 4. A resent event counts once, and a retry covers a pod restart. This goes beyond #4064's list | Proposed |
+| D5 | Should senders retry? | Only when the event surely didn't arrive: curl exit 6 or 7, or HTTP 503, up to 3 tries; never after a timeout, 500, 502 or 504. A resent event counts once only on the same pod: on another pod it is a new `host_name` series and `count_over_time` counts it again | Owner, 2 January 2027 (Slack, 4064 q1, option 1) |
 
 Merging this plan accepts D2 to D5.
 
@@ -65,7 +65,7 @@ One PR each, tests first. Each also updates this table.
 | 1 | The new collector, **without an ingress**, listed in the ApplicationSet. Nothing public changes. Then the checks below run on AKS through a port-forward | `platform/apps/opentelemetry/deploy-event-collector-application.yaml`, `platform/bootstrap/platform-applicationset.yaml`, `tests/unit/test_deploy_event_collector.py`, `platform/apps/opentelemetry/README.md` | This plan |
 | 2 | **The switch.** The ingress is turned off on the DaemonSet and on for the new collector, and nothing else changes | both Applications, `tests/unit/test_otel_collector_config.py`, `tests/unit/test_deploy_event_collector.py` | 1 checked on AKS |
 | 3 | The DaemonSet loses `otlp/external`, `metrics/cdevents`, their processors, the token check, port 4319 and the token volume. A test fails if it gets an ingress again | the DaemonSet's Application, `tests/unit/test_otel_collector_config.py` | 2 checked on AKS |
-| 4 | `curl --retry` in the adopter guide, and in uFawkes.dev's `send-deploy-event.sh` as its own PR | `docs/how-to/observability/send-deploy-events.md`, `tests/unit/test_send_deploy_events_doc.py` | 2 |
+| 4 | Retry only when the event surely didn't arrive (D5) in the adopter guide, and the same in uFawkes.dev's `send-deploy-event.sh` as its own PR | `docs/how-to/observability/send-deploy-events.md`, `tests/unit/test_send_deploy_events_doc.py` | 2 |
 
 **How the switch goes.** The ApplicationSet updates both Applications from the same commit. Argo CD deletes the old
 ingress within seconds, because no pod changes. Creating the new one may be rejected until then; Argo CD retries five
