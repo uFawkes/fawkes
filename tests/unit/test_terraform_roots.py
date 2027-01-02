@@ -256,3 +256,13 @@ def test_azure_lock_file_lists_only_providers_the_root_needs() -> None:
     declared = {source.lower() for source in re.findall(r'source\s*=\s*"([^"]+)"', (azure / "versions.tf").read_text())}
     from_the_aks_module = {"hashicorp/random"}
     assert locked - declared - from_the_aks_module == set()
+
+
+@pytest.mark.parametrize("caller", ["terraform-pr-plan.yml", "terraform-apply.yml"])
+def test_every_caller_passes_the_plan_workflow_its_azure_inputs(caller: str) -> None:
+    """A called workflow sees only the secrets its caller names; a missing one arrives empty (#4036)."""
+    jobs = yaml.safe_load((ROOT / ".github" / "workflows" / caller).read_text())["jobs"]
+    passed = [set(job["secrets"]) for job in jobs.values() if str(job.get("uses", "")).endswith("/terraform-plan.yml")]
+    assert passed, f"{caller} no longer calls terraform-plan.yml"
+    for names in passed:
+        assert {"BACKUP_ALERT_EMAIL", "AKS_ALLOWED_IPS", "AKS_ADMIN_GROUP_ID"} <= names
