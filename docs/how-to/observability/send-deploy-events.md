@@ -35,10 +35,7 @@ set -euo pipefail
 now=$(date +%s)
 target='{"key":"service","value":{"stringValue":"'"$SERVICE"'"}},
   {"key":"deployment.environment.name","value":{"stringValue":"production"}}'
-curl --fail --silent --show-error --max-time 10 \
-  -H "Authorization: Bearer $FAWKES_EVENTS_TOKEN" \
-  -H 'Content-Type: application/json' \
-  --data @- "$FAWKES_EVENTS_URL/v1/metrics" << JSON
+body=$(cat << JSON
 {"resourceMetrics": [{"scopeMetrics": [{"metrics": [
   {"name": "cdevents.service.deployed", "sum": {
     "aggregationTemporality": 1, "isMonotonic": true, "dataPoints": [{
@@ -49,10 +46,32 @@ curl --fail --silent --show-error --max-time 10 \
     "attributes": [$target]}]}}
 ]}]}]}
 JSON
+)
+for attempt in 1 2 3; do
+  rc=0
+  status=$(curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' \
+    -H "Authorization: Bearer $FAWKES_EVENTS_TOKEN" \
+    -H 'Content-Type: application/json' \
+    --data "$body" "$FAWKES_EVENTS_URL/v1/metrics") || rc=$?
+  case "$rc:$status" in
+    0:2??) exit 0 ;;
+    6:* | 7:* | 0:503) ;;
+    *) echo "Fawkes did not take the event (curl exit $rc, HTTP $status)" >&2; exit 1 ;;
+  esac
+  [ "$attempt" = 3 ] && break
+  echo "Fawkes did not receive the event (curl exit $rc, HTTP $status); trying again" >&2
+  sleep $((attempt * 5))
+done
+echo "Fawkes did not receive the event after 3 tries" >&2
+exit 1
 ```
 
 The step fails if Fawkes rejects the event. If a missing metric shouldn't fail your deploy, let your CI/CD tool ignore
 this step's result.
+
+The step tries again, up to 3 times, only when the event surely didn't reach Fawkes: the address couldn't be found or
+reached (curl exit 6 or 7), or Fawkes answered 503. It doesn't try again after a timeout, a 500, a 502 or a 504,
+because Fawkes may already have counted the event, and a second copy would count the deploy twice.
 
 ## Check that it worked
 
