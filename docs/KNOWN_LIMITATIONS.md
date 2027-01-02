@@ -409,15 +409,16 @@ Pattern analysis first ruled out a node-wide network problem: only `argocd-repo-
 
 ---
 
-## KL-22 — Azure Backups Are Configured but Protect Nothing
+## KL-22 — Only Postgres and OpenBao Are Backed Up
 
-**Description:** `infra/azure/backup.tf` creates a Recovery Services vault, a Data Protection vault, two policies and a failure alert, but no `azurerm_data_protection_backup_instance_*` or protected item, so nothing is enrolled.
+**Description:** The shared Postgres cluster (`platform/apps/postgresql-backups/`) and OpenBao are backed up every night to the platform backup storage account, and a restore of each was read back (#3486). Nothing else is. The Recovery Services vault, the Data Protection vault and their policies in `infra/terraform/modules/azure/backup/` hold no items.
 
 **Impact:**
-- No restore point exists for any volume or database
-- The failure alert can never fire, because no backup job runs
+- No restore point exists for any other volume: metrics, logs, traces and dashboards edited by hand are lost with their disk
+- The Azure backup failure alert can never fire, because it watches a vault with no backup jobs. A failed OpenBao backup raised `KubeJobFailed` on 25 December 2026; no alert for a failed Postgres backup has been seen
+- A cluster installed from a release has no backups until its owner creates a store and turns `postgresBackups` on (`docs/runbooks/adopter-install-aks.md`, step 5)
 
-**Tracking:** Real enrolment (for example AKS Backup) needs a design; until then treat all cluster data as unrecoverable.
+**Tracking:** #2467: remove the unused vaults, policies and alert, or enrol data in them; test an alert for a failed Postgres backup.
 
 ---
 

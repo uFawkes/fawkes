@@ -337,8 +337,9 @@ A major-version upgrade is **one-way**: an 18 data directory cannot be opened by
 so a failed upgrade cannot be rolled back in place. Before the Application syncs an
 18 image onto a cluster still on 17, take a logical backup.
 
-Backups to object storage are **not configured yet** (#2467, KL-22), so the dump below
-is the only recovery path. Take it before the sync, not after:
+The nightly backup to object storage (`platform/apps/postgresql-backups/`) is a physical
+backup of 17, so it restores only into 17, and a cluster with `postgresBackups: "false"` has
+none. Take the dump below as well, before the sync, not after:
 
 ```bash
 # Run inside the pod; the redirect writes the file to your machine, not the cluster

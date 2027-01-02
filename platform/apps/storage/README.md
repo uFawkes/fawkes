@@ -114,9 +114,10 @@ spec:
 
 ## Backup Configuration
 
-**Nothing is backed up yet.** `infra/azure/backup.tf` creates the vaults, policies
-and a failure alert, but enrols no disk or workload, so no restore point is ever
-made. The `backup=enabled` StorageClass tag does not protect a volume by itself.
+**No volume is backed up.** The shared Postgres database and OpenBao have their own nightly
+backups, which save their data and not the disk. The Azure vaults and policies in
+`infra/terraform/modules/azure/backup/` hold no items, and the `backup=enabled` StorageClass
+tag does not protect a volume by itself.
 See KL-22 in [KNOWN_LIMITATIONS](../../../docs/KNOWN_LIMITATIONS.md).
 
 ## Volume Expansion
