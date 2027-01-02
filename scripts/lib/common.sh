@@ -102,6 +102,15 @@ state_clear_provider() {
   jq --arg p "$1" '.runs |= with_entries(select((.key | split(":")[1]) != $p))' "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
 }
 
+# Forget every recorded run. Cleanup names no provider or cluster, only the kubectl context, so it
+# cannot tell which run was on that cluster (#4035). A missing state file stays missing.
+state_clear_all() {
+  [[ -f "${STATE_FILE:-}" ]] || return 0
+  local tmp
+  tmp=$(mktemp -t ignite-state-XXXX.json)
+  jq '.runs = {}' "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
+}
+
 # --resume skips only the done steps before the first step that runs. Once a step has run, what
 # the later steps left behind may be gone (a cluster made again has no Argo CD), so they run too.
 STEP_HAS_RUN="${STEP_HAS_RUN:-0}"
@@ -140,6 +149,8 @@ confirm_and_cleanup() {
   read -r -p "Type the context name to continue: " typed || true
   [[ "$typed" == "$context" ]] || error_exit "Context name not confirmed; nothing deleted"
   cleanup_resources
+  # Argo CD and the fawkes namespace are gone, so a later --resume must not skip their steps.
+  state_clear_all
 }
 
 # Cleanup resources

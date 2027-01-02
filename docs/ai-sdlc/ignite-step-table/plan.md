@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 0 | This plan, KL-01 corrected | `docs/` |
 | 1 | The table, the resume rule and the destroy handling, tests first (nine bats tests, all seen under real bats) | `scripts/lib/steps.sh` (new), `scripts/lib/common.sh`, `scripts/ignite.sh`, `scripts/lib/README.md`, `tests/bats/unit/test_ignite_steps.bats` (new), `tests/unit/test_openbao_secrets.py` |
+| 2 | #4035: a successful cleanup forgets every recorded run, so `--resume` runs the apps steps again; a dry run or an unconfirmed cleanup forgets nothing (three bats tests, the first seen failing first) | `scripts/lib/common.sh`, `scripts/lib/README.md`, `tests/bats/unit/test_ignite_steps.bats` |
 
 ## Verification Strategy
 
