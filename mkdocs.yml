@@ -171,6 +171,7 @@ nav:
       - Overview: runbooks/index.md
       - Install on AKS from a release: runbooks/adopter-install-aks.md
       - A fresh cluster that does not converge: runbooks/bootstrap-failures.md
+      - The k3s-lan control plane VM: runbooks/k3s-lan-control-plane.md
     - VSM:
       - Overview: vsm/index.md
   # Maintainer Resources

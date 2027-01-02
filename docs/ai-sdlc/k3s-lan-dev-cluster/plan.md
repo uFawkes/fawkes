@@ -11,6 +11,14 @@ it would start a separate cluster. The join token travels over stdin into a root
 `fawkes.io/intermittent` taint is opt-in (`INTERMITTENT=true`) for machines that power down. A login item restarts the
 profile after a reboot.
 
+## The control plane VM starts at boot
+
+Issue: [#4132](https://github.com/uFawkes/fawkes/issues/4132). Lima's own boot mode (`limactl autostart enable
+--condition=boot`, Lima 2.2 and later) replaces the start at login, so a logout on `mmm4` cannot stop the VM. The issue
+proposed hand-written LaunchDaemons for the VM and for `socket_vmnet`. They aren't needed: Lima installs the first and
+starts the second itself. Lima goes to 2.3.2 first, for the 60-second stop timeout. Steps, limits and recovery:
+[the runbook](../../runbooks/k3s-lan-control-plane.md).
+
 ## Verification Strategy
 
 - `tests/bats/unit/test_join_colima_worker.bats`: written first and red (script missing), green now. Covers the
@@ -26,3 +34,6 @@ profile after a reboot.
   `tests/unit/test_ingress_controller_apparmor.py`, written first and red; `helm template` (chart 4.15.1)
   renders the same context as the hand-patched pods that work. On k3s-lan, after sync, both controller
   pods are Ready, nginx reloads without `Permission denied`, and `ingress-nginx` reads Healthy.
+- The control plane VM survives a logout: step 6 of [the runbook](../../runbooks/k3s-lan-control-plane.md), run by the
+  owner on `mmm4`. After a logout, a new login and a restart with nobody logged in, all three nodes read `Ready` and
+  `openbao-0` is 1/1. Results go on #4132.

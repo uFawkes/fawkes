@@ -21,6 +21,7 @@ Runbooks provide step-by-step operational procedures for common platform tasks, 
 ### Resilience
 
 - [Chaos Testing](chaos-testing.md) - Run, abort and clean up Chaos Mesh experiments
+- [The k3s-lan control plane VM](k3s-lan-control-plane.md) - Start, stop and recover the VM on `mmm4` (#4132)
 
 ## Validation & Acceptance Testing
 
