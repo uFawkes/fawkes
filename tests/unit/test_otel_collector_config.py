@@ -56,6 +56,11 @@ def config() -> dict:
     return values()["config"]
 
 
+def enabled(section: dict) -> set[str]:
+    """The names a chart map leaves on: null removes a chart default."""
+    return {name for name, body in section.items() if body is not None}
+
+
 def test_runs_as_a_daemonset_in_the_monitoring_namespace() -> None:
     assert values()["mode"] == "daemonset"
     assert application()["spec"]["destination"]["namespace"] == "monitoring"
@@ -76,7 +81,7 @@ def test_every_component_a_pipeline_names_is_defined() -> None:
     """A typo in a pipeline would otherwise only show when the collector refuses to start."""
     for name, pipeline in config()["service"]["pipelines"].items():
         for kind in ("receivers", "processors", "exporters"):
-            missing = [c for c in pipeline[kind] if c not in config()[kind]]
+            missing = [c for c in pipeline[kind] if c not in enabled(config()[kind])]
             assert not missing, f"{name} pipeline uses undefined {kind}: {missing}"
 
 
@@ -206,7 +211,7 @@ def test_the_node_collector_takes_nothing_from_outside_the_cluster() -> None:
     """It runs as root and reads every pod's logs; deploy-event-collector serves the public endpoint (#4064)."""
     assert not values().get("ingress", {}).get("enabled")
     assert {p["containerPort"] for p in values()["ports"].values() if p["enabled"]} == {4317, 4318, 8888, 13133, 55679}
-    assert set(config()["receivers"]) == {"otlp", "filelog", "prometheus", "kubeletstats", "hostmetrics"}
+    assert enabled(config()["receivers"]) == {"otlp", "filelog", "prometheus", "kubeletstats", "hostmetrics"}
     assert not [e for e in config()["extensions"] if e.startswith("bearertokenauth")]
     assert "otel-ingest-token" not in str(values()["extraVolumes"])
 
@@ -215,5 +220,42 @@ def test_it_defines_no_component_it_does_not_use() -> None:
     """A leftover receiver or processor is one line in a pipeline away from being live again."""
     pipelines = config()["service"]["pipelines"].values()
     for kind in ("receivers", "processors"):
-        unused = set(config()[kind]) - {name for p in pipelines for name in p[kind]}
+        unused = enabled(config()[kind]) - {name for p in pipelines for name in p[kind]}
         assert not unused, f"{kind}: {unused}"
+
+
+# The chart turns these on unless told not to (#4071). This file's values are merged over the chart's, so the test
+# can only see a default that the values name: each one must be named here, and off.
+CHART_JAEGER_ZIPKIN_PORTS = {"jaeger-compact": 6831, "jaeger-thrift": 14268, "jaeger-grpc": 14250, "zipkin": 9411}
+
+
+def test_the_chart_default_jaeger_and_zipkin_ports_are_off() -> None:
+    """Nothing in Fawkes sends Jaeger or Zipkin; the chart would still open each port on the pod, node and Service."""
+    ports = values()["ports"]
+    left_on = [name for name in CHART_JAEGER_ZIPKIN_PORTS if ports.get(name, {}).get("enabled") is not False]
+    assert not left_on, f"chart default ports not turned off: {left_on}"
+    open_ports = {p["containerPort"] for p in ports.values() if p["enabled"]}
+    assert not open_ports & set(CHART_JAEGER_ZIPKIN_PORTS.values())
+
+
+def test_the_chart_default_jaeger_and_zipkin_receivers_are_removed() -> None:
+    """Defined but in no pipeline, they don't run; set to null, they aren't there to be wired back in by mistake."""
+    receivers = config()["receivers"]
+    left_on = [name for name in ("jaeger", "zipkin") if name not in receivers or receivers[name] is not None]
+    assert not left_on, f"chart default receivers not set to null: {left_on}"
+    for name, pipeline in config()["service"]["pipelines"].items():
+        assert not {"jaeger", "zipkin"} & set(pipeline["receivers"]), name
+
+
+@pytest.mark.parametrize(("name", "port"), [("otlp", 4317), ("otlp-http", 4318)])
+def test_otlp_ports_are_on_the_service_but_not_claimed_on_the_node(name: str, port: int) -> None:
+    """Senders use the Service name (gRPC 4317: the golden path templates; HTTP 4318: the CDEvents check and the
+    golden path canary, through a port-forward to the Service). None sends to the node's address, so the chart's
+    default hostPort is removed."""
+    otlp = values()["ports"][name]
+    assert (otlp["enabled"], otlp["containerPort"], otlp["servicePort"]) == (True, port, port)
+    assert "hostPort" in otlp and otlp["hostPort"] is None, "null removes the chart's default hostPort"
+
+
+def test_no_port_is_claimed_on_the_node() -> None:
+    assert not [name for name, p in values()["ports"].items() if p.get("hostPort")]
