@@ -25,8 +25,6 @@ on:
       AKS_ADMIN_GROUP_ID:
         required: false
     outputs:
-      tfplan_path:
-        value: ${{ jobs.terraform-plan.outputs.tfplan_path }}
       changed_dirs:
         value: ${{ jobs.terraform-plan.outputs.changed_dirs }}
       roots:
@@ -51,7 +49,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
-      tfplan_path: ${{ steps.upload-plan.outputs.artifact-url }}
       changed_dirs: ${{ steps.find-dirs.outputs.dirs }}
       roots: ${{ steps.select-roots.outputs.roots }}
       aks_root: ${{ steps.select-roots.outputs.aks_root }}
@@ -74,6 +71,8 @@ jobs:
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: ${{ env.TF_VERSION }}
+          # The wrapper turns -detailed-exitcode's 2 into 0, so a plan with changes looked empty (#4036).
+          terraform_wrapper: false
 
       - name: Cache Terraform providers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -250,6 +249,9 @@ jobs:
           # And its cluster admins and allowed addresses, so the plan never uses the runner's own (#4036).
           TF_VAR_allowed_ips: ${{ secrets.AKS_ALLOWED_IPS }}
           TF_VAR_cluster_admin_group_id: ${{ secrets.AKS_ADMIN_GROUP_ID }}
+          # Read by scripts/check-terraform-plan.sh. Both are normally unset.
+          TF_ALLOW_DELETE: ${{ vars.TF_ALLOW_DELETE }}
+          AKS_ALLOW_ADD: ${{ vars.AKS_ALLOW_ADD }}
         run: |
           set -euo pipefail
           if [[ -z "${TF_STATE_BUCKET}${TF_STATE_STORAGE_ACCOUNT}" ]]; then
@@ -278,25 +280,43 @@ jobs:
             terraform plan -input=false -no-color -detailed-exitcode \
               -out="$GITHUB_WORKSPACE/tfplans/${key}.tfplan" || plan_exit=$?
             rm -f backend.hcl
-            popd >/dev/null
             if [[ $plan_exit -eq 1 ]]; then
               echo "::error::Terraform plan failed in $d"
               exit 1
-            elif [[ $plan_exit -eq 2 ]]; then
+            fi
+            # For the approver. Terraform hides sensitive values in this text, but not in the JSON below.
+            {
+              echo "## $d plan"
+              echo '```'
+              terraform show -no-color "$GITHUB_WORKSPACE/tfplans/${key}.tfplan"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            terraform show -json "$GITHUB_WORKSPACE/tfplans/${key}.tfplan" | "$GITHUB_WORKSPACE/scripts/check-terraform-plan.sh" "$d"
+            popd >/dev/null
+            if [[ $plan_exit -eq 2 ]]; then
               echo "::notice::Terraform plan has changes in $d"
               any_changes=true
             fi
           done
           echo "changes=$any_changes" >> "$GITHUB_OUTPUT"
 
-      - name: Upload plan artifacts
-        if: steps.gen-plans.outputs.changes == 'true'
-        id: upload-plan
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: terraform-plans
-          path: tfplans/
-          retention-days: 7
+      # Never a workflow artifact: a plan file holds state values in clear text, and this repo is public (#4036).
+      # The state account is private, and the apply job already signs in to it.
+      - name: Store plans for the apply job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gen-plans.outputs.changes == 'true'
+        shell: bash
+        env:
+          TF_STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TF_STATE_STORAGE_ACCOUNT" ]]; then
+            echo "::error::No private place for the plan files: TF_STATE_STORAGE_ACCOUNT is not set (#1569)"
+            exit 1
+          fi
+          az storage container create --name tfplans --account-name "$TF_STATE_STORAGE_ACCOUNT" --auth-mode login --only-show-errors --output none
+          az storage blob upload-batch --destination tfplans --destination-path "$RUN_ID" --source tfplans --overwrite \
+            --account-name "$TF_STATE_STORAGE_ACCOUNT" --auth-mode login --only-show-errors --output none
 
       - name: Show plan summary in PR
         if: github.event_name == 'pull_request' && steps.select-roots.outputs.roots != ''
@@ -319,7 +339,7 @@ jobs:
               const dir = file.replace('.tfplan', '').replace(/-/g, '/');
               comment += '| `' + dir + '` | Generated | `' + file + '` |\n';
             }
-            comment += '\n> Plans are uploaded as workflow artifacts. Download to inspect with `terraform show`.\n';
+            comment += '\n> Read each plan in the summary of this workflow run.\n';
             comment += '> **Do not merge until you have reviewed the plan.**\n';
 
             const { data: comments } = await github.rest.issues.listComments({

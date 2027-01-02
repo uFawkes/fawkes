@@ -122,17 +122,10 @@ def test_only_changes_that_feed_a_root_select_it(tmp_path: Path, changed: str, r
 
 
 @pytest.mark.skipif(not _bash_has_mapfile(), reason="needs bash 4+ (mapfile)")
-@pytest.mark.parametrize(
-    ("changed", "roots"),
-    [
-        ("infra/azure/main.tf", ""),
-        ("infra/terraform/modules/azure/aks/main.tf", ""),
-    ],
-    ids=["a-root", "a-real-module"],
-)
-def test_a_push_to_main_never_plans_infra_azure_for_apply(tmp_path: Path, changed: str, roots: str) -> None:
-    """infra/azure is applied by hand: a CI apply would take the admin role and allowed IP for the runner (#3306)."""
-    assert _select(tmp_path, changed, event="push").get("roots", "") == roots
+@pytest.mark.parametrize("changed", ["infra/azure/main.tf", "infra/terraform/modules/azure/aks/main.tf"])
+def test_a_push_to_main_plans_infra_azure_for_apply(tmp_path: Path, changed: str) -> None:
+    """CI applies it since #4036: its admin group and allowed addresses are inputs, not the runner's own."""
+    assert _select(tmp_path, changed, event="push").get("roots", "") == "infra/azure"
 
 
 @pytest.mark.skipif(not _bash_has_mapfile(), reason="needs bash 4+ (mapfile)")
