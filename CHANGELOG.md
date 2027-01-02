@@ -5,6 +5,29 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.12](https://github.com/uFawkes/fawkes/compare/v0.4.11...v0.4.12) (2027-01-02)
+
+
+### Added
+
+* **ci:** plan and apply infra/azure from CI ([#4141](https://github.com/uFawkes/fawkes/issues/4141)) ([18b52c1](https://github.com/uFawkes/fawkes/commit/18b52c1b6f8fd9060a00f311274e8b019b38bc14))
+* **infra:** take AKS admins and allowed IPs as inputs ([#4138](https://github.com/uFawkes/fawkes/issues/4138)) ([1f4305c](https://github.com/uFawkes/fawkes/commit/1f4305c2418e5edd55585b7f6c61c29fd0427c64))
+
+
+### Fixed
+
+* **ci:** say why the cluster API check failed ([#4133](https://github.com/uFawkes/fawkes/issues/4133)) ([#4134](https://github.com/uFawkes/fawkes/issues/4134)) ([dd617dc](https://github.com/uFawkes/fawkes/commit/dd617dccc73f0d01e49eb3eb599d204c80ca509b))
+
+
+### Docs
+
+* **backups:** say what is backed up and what is not ([#4140](https://github.com/uFawkes/fawkes/issues/4140)) ([12b1b21](https://github.com/uFawkes/fawkes/commit/12b1b21fac85f8137a15f1ab261e511c2eabd8de))
+* **observability:** retry a deploy event only when it didn't arrive ([#4130](https://github.com/uFawkes/fawkes/issues/4130)) ([fb60fac](https://github.com/uFawkes/fawkes/commit/fb60facb3c94d5c8854b1b3817dccc8b18948d74)), refs [#4064](https://github.com/uFawkes/fawkes/issues/4064)
+* **readme:** describe Beta as built so far ([#4137](https://github.com/uFawkes/fawkes/issues/4137)) ([e99af39](https://github.com/uFawkes/fawkes/commit/e99af3994ba23f91d39270e27455fd4bb12fa22e))
+* **runbooks:** list the apps bootstrap leaves out ([#4139](https://github.com/uFawkes/fawkes/issues/4139)) ([435154f](https://github.com/uFawkes/fawkes/commit/435154fcc3901d9ebbe9156ebc776d7d4bcb578a))
+* **runbooks:** make the AKS install runbook work as written ([#2353](https://github.com/uFawkes/fawkes/issues/2353)) ([#4106](https://github.com/uFawkes/fawkes/issues/4106)) ([0757b64](https://github.com/uFawkes/fawkes/commit/0757b64bd75fe627755d32489f0287d1012412c9))
+* **runbooks:** run the k3s-lan control plane VM as a boot service ([#4136](https://github.com/uFawkes/fawkes/issues/4136)) ([528b094](https://github.com/uFawkes/fawkes/commit/528b0946fc380acc3e304d29d44e122b95755a5c))
+
 ## [0.4.11](https://github.com/uFawkes/fawkes/compare/v0.4.10...v0.4.11) (2027-01-02)
 
 
