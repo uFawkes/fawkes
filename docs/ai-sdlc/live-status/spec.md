@@ -29,12 +29,12 @@
 | Datadog | see D2 | an API key and an application key scoped to reads |
 | PagerDuty | `@pagerduty/backstage-plugin` and `-backend` | a scoped OAuth app with `services.read`, `incidents.read`, `oncalls.read`, `escalation_policies.read`, `schedules.read`, `users.read`, `teams.read` |
 
-Each credential has its own OpenBao path and its own `ExternalSecret`, and reaches Backstage as an environment variable that `appConfig` references. None is written in `appConfig`.
+Each credential has its own OpenBao path and its own `ExternalSecret`, added once its token is stored, because the nightly AKS smoke run fails on any that has not synced (owner, 1 January 2027). They are named by category (`backstage-live-ci` for Jenkins, since the repo's retired-name guard keeps that name out of `platform/`; owner, Slack question 5). Each token reaches Backstage as an environment variable that `appConfig` references. None is written in `appConfig`.
 
 ## Decisions
 
 - **D1.** One plugin per tool, from the table above, at a pinned version. All five publish a new-frontend-system entry (`./alpha`); task 5 confirms each one loads.
-- **D2. Datadog (owner to decide, Slack question 3).** The maintained plugin only embeds public share URLs and reads no API, which fails criterion 1 and #2437. *Recommended:* a Backstage proxy route to Datadog's monitor search API with read-scoped keys, and a small monitors card of our own. *Alternative:* another plugin or another observability tool.
+- **D2. Datadog (owner chose the recommended option, Slack, 1 January 2027, question 3).** The maintained plugin only embeds public share URLs and reads no API, which fails criterion 1 and #2437. *Recommended:* a Backstage proxy route to Datadog's monitor search API with read-scoped keys, and a small monitors card of our own. *Alternative:* another plugin or another observability tool.
 - **D3.** PagerDuty uses scoped OAuth, PagerDuty's own recommendation, not a general REST key.
 - **D4.** Accounts are opened by the owner under a Fawkes address; tokens go straight into OpenBao and never through chat or an agent (owner, Slack question 2).
 
