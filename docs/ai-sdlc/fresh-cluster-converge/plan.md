@@ -11,7 +11,7 @@
 | Track | `cluster`, access `local-k3d` first, then `staging`-class (a throwaway AKS). Goal 1: proof is a fresh cluster that converges (Goal 1 listed `lan-cluster,staging`; `lan-cluster` is not fresh, so this plan uses `local-k3d` and escalates that change on #2412). |
 | Planned by | Claude Code, Opus 5.5, with read access to `fawkes-dev-aks`: decomposition, drafting, format check and approval recommendation |
 | ready-for-factory | **yes** for tasks 1 and 2 (re-baseline on a local cluster) |
-| ready-for-build | **no** for the AKS run: a throwaway AKS cluster costs money and needs the owner (D1) |
+| ready-for-build | AKS runs are approved one at a time by the owner; run 15 (`v0.4.10`, 1 January 2027) met criterion 1 |
 | Sign-off | @paruff: pending |
 
 ## Objective
