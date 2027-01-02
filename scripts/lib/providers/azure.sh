@@ -215,16 +215,25 @@ or, if nothing in it is needed, delete the resource group: az group delete -n $r
 
 # infra/azure takes the cluster admin and the allowed addresses as inputs (#4036). A new cluster still needs
 # no extra step: unset values come from whoever runs this. Set them to keep an existing cluster's values.
+# A dry run applies nothing, so it plans with a placeholder when a lookup fails (for example, no network).
 azure_fill_inputs() {
   local ip id
   if [[ -z "${TF_VAR_allowed_ips:-}" ]]; then
     ip=$(curl -fsS --max-time 10 https://ipv4.icanhazip.com) || ip=""
+    if [[ -z "$ip" && ${DRY_RUN:-0} -eq 1 ]]; then
+      echo "[DRY-RUN] No public IPv4 address found: planning with a placeholder for TF_VAR_allowed_ips"
+      ip="192.0.2.1"
+    fi
     [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] \
       || error_exit "Cannot find your public IPv4 address. Set TF_VAR_allowed_ips, for example '[\"203.0.113.7\"]'."
     export TF_VAR_allowed_ips="[\"$ip\"]"
   fi
   if [[ -z "${TF_VAR_cluster_admin_group_id:-}" ]]; then
     id=$(az ad signed-in-user show --query id -o tsv) || id=""
+    if [[ -z "$id" && ${DRY_RUN:-0} -eq 1 ]]; then
+      echo "[DRY-RUN] No Azure user found: planning with a placeholder for TF_VAR_cluster_admin_group_id"
+      id="00000000-0000-0000-0000-000000000000"
+    fi
     [[ -n "$id" ]] \
       || error_exit "Cannot find your Azure user. Set TF_VAR_cluster_admin_group_id to the object ID of the admin group."
     export TF_VAR_cluster_admin_group_id="$id"

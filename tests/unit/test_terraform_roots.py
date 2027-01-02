@@ -243,3 +243,16 @@ def test_ignite_applies_the_roots_the_table_gives_it() -> None:
     assert paths
     scripts = "\n".join(f.read_text() for f in (ROOT / "scripts" / "lib").rglob("*.sh"))
     assert [p for p in paths if p not in scripts] == []
+
+
+def test_azure_lock_file_lists_only_providers_the_root_needs() -> None:
+    """ignite.sh runs init with a read-only lock. A provider listed there but not needed fails every new cluster (#4036)."""
+    azure = ROOT / "infra" / "azure"
+    locked = set(
+        re.findall(
+            r'^provider "registry\.terraform\.io/([^"]+)"', (azure / ".terraform.lock.hcl").read_text(), re.MULTILINE
+        )
+    )
+    declared = {source.lower() for source in re.findall(r'source\s*=\s*"([^"]+)"', (azure / "versions.tf").read_text())}
+    from_the_aks_module = {"hashicorp/random"}
+    assert locked - declared - from_the_aks_module == set()

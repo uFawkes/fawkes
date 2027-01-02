@@ -273,3 +273,13 @@ fi'
   assert_failure
   assert_output --partial "TF_VAR_cluster_admin_group_id"
 }
+
+@test "inputs: a dry run without network plans with placeholders and says so" {
+  unset TF_VAR_allowed_ips TF_VAR_cluster_admin_group_id
+  mock curl 'exit 6'
+  mock az 'exit 1'
+  DRY_RUN=1 run azure_fill_inputs
+  assert_success
+  assert_output --partial "placeholder for TF_VAR_allowed_ips"
+  assert_output --partial "placeholder for TF_VAR_cluster_admin_group_id"
+}
