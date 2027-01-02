@@ -25,7 +25,7 @@ def test_backup_alert_email_must_be_given() -> None:
     assert "validation" in block
 
 
-def test_docs_say_nothing_is_backed_up() -> None:
+def test_docs_say_no_volume_is_backed_up() -> None:
     readme = (ROOT / "platform" / "apps" / "storage" / "README.md").read_text()
-    assert "Nothing is backed up" in readme
+    assert "No volume is backed up" in readme
     assert "Automatic backup for all tagged persistent volumes" not in readme
