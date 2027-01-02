@@ -149,7 +149,7 @@ repos:
   # Python Code Quality (ruff format + lint replaces black + flake8)
   # ============================================================================
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.8
+    rev: v0.17.7
     hooks:
       # Commit-stage hooks alert; they do not rewrite files. Run scripts/fix.sh to apply the fixes.
       - id: ruff
