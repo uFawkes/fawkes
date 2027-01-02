@@ -233,7 +233,8 @@
         "docker.io/library/python"
       ],
       "allowedVersions": "<3.14",
-      "groupName": "python image"
+      "groupName": "python image",
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Held below 3.10.0, which stops running the kyverno.io policies in platform/policies (inventory.md exception)",
@@ -243,7 +244,8 @@
       "matchDepNames": [
         "kyverno"
       ],
-      "allowedVersions": "<3.10.0"
+      "allowedVersions": "<3.10.0",
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "One PR for both spellings of the Node.js image",
@@ -255,7 +257,8 @@
         "library/node",
         "docker.io/library/node"
       ],
-      "groupName": "node image"
+      "groupName": "node image",
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "The Tekton image and the CI install move together (ADR-040 guard: tool:trivy)",
@@ -264,7 +267,8 @@
         "aquasec/trivy",
         "aquasecurity/trivy"
       ],
-      "groupName": "trivy"
+      "groupName": "trivy",
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Dependabot owns npm in /design-system; Renovate keeps its Dockerfiles",
@@ -274,14 +278,16 @@
       "matchFileNames": [
         "design-system/**"
       ],
-      "enabled": false
+      "enabled": false,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Built by this repository's pipeline; tags are commit SHAs",
       "matchPackageNames": [
         "ghcr.io/paruff/**"
       ],
-      "enabled": false
+      "enabled": false,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Not in a registry: Backstage template placeholders and images built locally",
@@ -291,7 +297,8 @@
         "rag-service",
         "otel-sample-app"
       ],
-      "enabled": false
+      "enabled": false,
+      "minimumReleaseAge": "7 days"
     }
   ]
 }
