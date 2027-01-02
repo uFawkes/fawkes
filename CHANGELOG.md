@@ -5,6 +5,62 @@ All notable changes to the Fawkes platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.11](https://github.com/uFawkes/fawkes/compare/v0.4.10...v0.4.11) (2027-01-02)
+
+
+### Added
+
+* **backstage:** read the 0.8 live status tokens from OpenBao ([#4084](https://github.com/uFawkes/fawkes/issues/4084)) ([09af6d9](https://github.com/uFawkes/fawkes/commit/09af6d9d0242c2c22ffe66c0e02e29a4011b59a3))
+* **backstage:** run the portal with the Tools card and value stream ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4098](https://github.com/uFawkes/fawkes/issues/4098)) ([badaa8c](https://github.com/uFawkes/fawkes/commit/badaa8c3c5c593ec4ea340f2f79b8a474815f8e6))
+* **catalog:** link each new service's tools from its portal page ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4089](https://github.com/uFawkes/fawkes/issues/4089)) ([fdc7068](https://github.com/uFawkes/fawkes/commit/fdc7068dea3d137f46cea47c987c0fe6f0c126da))
+* **devex:** add the DevEx service's manifests and collector role ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4088](https://github.com/uFawkes/fawkes/issues/4088)) ([5b88b42](https://github.com/uFawkes/fawkes/commit/5b88b427e10852438fade49708dabef2ae8d0d22))
+* **devex:** deploy the DevEx service and route the portal to it ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4092](https://github.com/uFawkes/fawkes/issues/4092)) ([7c2c371](https://github.com/uFawkes/fawkes/commit/7c2c37133a625b4a5ac81aba45d2a17c6caf7e38))
+* **dora:** alert when Prometheus history is too short ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4109](https://github.com/uFawkes/fawkes/issues/4109)) ([52fc728](https://github.com/uFawkes/fawkes/commit/52fc72850ae3631d5f5c0931c98b30618a3a4791))
+* **dora:** measure lead time for invoices-fawkes-path too ([#3671](https://github.com/uFawkes/fawkes/issues/3671)) ([#4080](https://github.com/uFawkes/fawkes/issues/4080)) ([efeecfc](https://github.com/uFawkes/fawkes/commit/efeecfcbc0dfc8e019e11b7a09198599504707f4))
+* **golden-paths:** onboard bookings-fawkes-path ([#4124](https://github.com/uFawkes/fawkes/issues/4124)) ([5058023](https://github.com/uFawkes/fawkes/commit/5058023d095ffd2d0908eabd88059f0e963839c8))
+* **golden-paths:** onboard payments-fawkes-path ([#4123](https://github.com/uFawkes/fawkes/issues/4123)) ([78b3c7b](https://github.com/uFawkes/fawkes/commit/78b3c7becdbcfe1c238e3a9a1f45e444d1d53c67))
+* **tekton:** report where a tag stands in promotion ([#4105](https://github.com/uFawkes/fawkes/issues/4105)) ([7d161d7](https://github.com/uFawkes/fawkes/commit/7d161d7dd74d851c4a3f803ee968681ab68e2b3a)), refs [#4038](https://github.com/uFawkes/fawkes/issues/4038)
+* **vsm:** date each change's way through the six stages ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4086](https://github.com/uFawkes/fawkes/issues/4086)) ([d10cd01](https://github.com/uFawkes/fawkes/commit/d10cd01ed6c521098caecf1f7f118dbfc81d357b))
+* **vsm:** read changes from GitHub, Tekton and Argo CD ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4090](https://github.com/uFawkes/fawkes/issues/4090)) ([0f2a75b](https://github.com/uFawkes/fawkes/commit/0f2a75b4b53dce4facbf67f5810cfbbff8e370cf))
+* **vsm:** store each change's way through the stages ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4093](https://github.com/uFawkes/fawkes/issues/4093)) ([6e03073](https://github.com/uFawkes/fawkes/commit/6e030735da592b3ad1abecb44868238239bbc30a))
+
+
+### Fixed
+
+* **ci:** put the ruff hook back on 0.17.7 ([#4117](https://github.com/uFawkes/fawkes/issues/4117)) ([568ecbc](https://github.com/uFawkes/fawkes/commit/568ecbc2fea778e151142e22e14bb4a914db4fd7))
+* **devex:** build on Alpine to clear 61 image findings ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4097](https://github.com/uFawkes/fawkes/issues/4097)) ([64c2d9d](https://github.com/uFawkes/fawkes/commit/64c2d9da7a69e0341ecf1a1b61493a21db45d632))
+* **dora:** pass the nightly check in a week without deploys ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4111](https://github.com/uFawkes/fawkes/issues/4111)) ([8014d88](https://github.com/uFawkes/fawkes/commit/8014d889de6f0d54c56222e0fc2f6c13a7905f2d))
+* **golden-paths:** remove payments and probe bookings ([#3229](https://github.com/uFawkes/fawkes/issues/3229)) ([#4125](https://github.com/uFawkes/fawkes/issues/4125)) ([9ea45b1](https://github.com/uFawkes/fawkes/commit/9ea45b185e47580e6d4ef3c169c8cd7822cf8e5e))
+* **grafana:** use per-day deployment frequency limits ([#4078](https://github.com/uFawkes/fawkes/issues/4078)) ([#4108](https://github.com/uFawkes/fawkes/issues/4108)) ([ca97be8](https://github.com/uFawkes/fawkes/commit/ca97be8e5ba6f93920b25da3dcd0f0f3172eed87))
+* **ignite:** forget recorded runs after a confirmed cleanup ([#4120](https://github.com/uFawkes/fawkes/issues/4120)) ([6b81b13](https://github.com/uFawkes/fawkes/commit/6b81b133a4568c6fd756898ac226d233524447ec)), refs [#4035](https://github.com/uFawkes/fawkes/issues/4035)
+* **status:** count only the newest plane report per service ([#4104](https://github.com/uFawkes/fawkes/issues/4104)) ([3069cba](https://github.com/uFawkes/fawkes/commit/3069cba7904b9b57eee1bf9beed847afdb75ca69)), refs [#4031](https://github.com/uFawkes/fawkes/issues/4031)
+
+
+### Docs
+
+* **evidence:** link the AC-BETA-05 dashboard screenshots ([#3229](https://github.com/uFawkes/fawkes/issues/3229)) ([#4113](https://github.com/uFawkes/fawkes/issues/4113)) ([9433504](https://github.com/uFawkes/fawkes/commit/9433504cbdce34639b0a48f5fdc9d4fe95757f4f))
+* **evidence:** mark AC-BETA-01 passed ([#3229](https://github.com/uFawkes/fawkes/issues/3229)) ([#4126](https://github.com/uFawkes/fawkes/issues/4126)) ([0fe68aa](https://github.com/uFawkes/fawkes/commit/0fe68aa8ceb879098f35339b20bdcf85812ae6c3))
+* **evidence:** mark AC-BETA-05 passed ([#3229](https://github.com/uFawkes/fawkes/issues/3229)) ([#4118](https://github.com/uFawkes/fawkes/issues/4118)) ([5d02423](https://github.com/uFawkes/fawkes/commit/5d02423777df4c76c6d2e89e955980cc4dbc5912))
+
+
+### Changed
+
+* **devex:** move the VSM service into the DevEx service ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4085](https://github.com/uFawkes/fawkes/issues/4085)) ([4f5d6f8](https://github.com/uFawkes/fawkes/commit/4f5d6f8fa07812f8f8d73fdcbf6ab22c37020ec7))
+
+
+### Chores
+
+* **catalog:** remove alanruff-pa ([#3463](https://github.com/uFawkes/fawkes/issues/3463)) ([#4119](https://github.com/uFawkes/fawkes/issues/4119)) ([c278d59](https://github.com/uFawkes/fawkes/commit/c278d599fe9596df22cfd6ea875b8c3aa94d5706))
+* **deps:** let Renovate cover only what Dependabot doesn't list ([#4122](https://github.com/uFawkes/fawkes/issues/4122)) ([a850c0f](https://github.com/uFawkes/fawkes/commit/a850c0fa40034125364ed2e3a85c05d8caf5baf7))
+* **dora-metrics:** update image tag to 5c68f1b ([#4095](https://github.com/uFawkes/fawkes/issues/4095)) ([61f5b5a](https://github.com/uFawkes/fawkes/commit/61f5b5acb334b4f2da74068b0587470c61d3486c))
+* **dora-metrics:** update image tag to efeecfc ([#4103](https://github.com/uFawkes/fawkes/issues/4103)) ([fb08c7d](https://github.com/uFawkes/fawkes/commit/fb08c7d50786e18712c3ec8069acdd940b3fb251))
+* **dora:** nightly check reads the 7-day rules ([#3932](https://github.com/uFawkes/fawkes/issues/3932)) ([#4107](https://github.com/uFawkes/fawkes/issues/4107)) ([cee04bd](https://github.com/uFawkes/fawkes/commit/cee04bda63c6d099b4fc4c5c3b64efda01f2c0ca))
+* **fawkes-devex-service:** update image tag to 64c2d9d ([#4099](https://github.com/uFawkes/fawkes/issues/4099)) ([3e2b63f](https://github.com/uFawkes/fawkes/commit/3e2b63fb0a73dde34942c5fef1eb5dd92715725e))
+* **otel:** turn off the node collector's unused Jaeger and Zipkin ports ([#4121](https://github.com/uFawkes/fawkes/issues/4121)) ([4a1dcae](https://github.com/uFawkes/fawkes/commit/4a1dcae5995df3ebbc876d20cb5cce96faaee7b7)), refs [#4071](https://github.com/uFawkes/fawkes/issues/4071)
+* **smart-alerting:** update image tag to 5c68f1b ([#4096](https://github.com/uFawkes/fawkes/issues/4096)) ([b88aa4e](https://github.com/uFawkes/fawkes/commit/b88aa4e474b8279d71851a8aa64e4a71d3fff867))
+* **space-metrics:** update image tag to 5c68f1b ([#4094](https://github.com/uFawkes/fawkes/issues/4094)) ([cf51f2e](https://github.com/uFawkes/fawkes/commit/cf51f2e0ccc2e8c096ee0b533cc2fc1be5a55709))
+* **vsm:** remove the old services/vsm folder ([#3177](https://github.com/uFawkes/fawkes/issues/3177)) ([#4102](https://github.com/uFawkes/fawkes/issues/4102)) ([8825485](https://github.com/uFawkes/fawkes/commit/8825485fe8447aec83eafa5c06d65246d13c66f3))
+
 ## [0.4.10](https://github.com/uFawkes/fawkes/compare/v0.4.9...v0.4.10) (2027-01-01)
 
 
