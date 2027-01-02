@@ -60,7 +60,7 @@ criteria. The rollout, rule and gate issues are small; none is over two days of 
   checks the probe sends HTTPS requests through the ingress controller to every golden path's prod host, and none to
   staging or a canary; red before the CronJob, green after. Live: the probe's Jobs complete on AKS,
   `nginx_ingress_controller_requests{exported_namespace="prod"}` has series, and both availability rules return values.
-  A service onboarded later must be added to `PROBE_HOSTS` by hand; the same test fails until it is (`invoices`, #4006).
+  A service onboarded later must be added to `PROBE_HOSTS` by hand; the same test fails until it is (`invoices`, #4006; `bookings`, #4124).
 - The other issues name their own evidence in their exit lines above.
 
 ## Progress
