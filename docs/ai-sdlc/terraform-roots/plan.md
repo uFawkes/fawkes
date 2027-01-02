@@ -55,7 +55,7 @@ One PR each, tests first.
 | 3 | `infra/azure` takes `allowed_ips` and `cluster_admin_group_id`. The IP lookup and caller identity go. The kubeconfig file becomes optional. `ignite.sh` fills in unset inputs | `infra/azure/main.tf`, `variables.tf`, `tests/`, `scripts/lib/providers/azure.sh`, its bats test, and both workflows, which pass the two secrets to the plan step | The secrets from 4; owner's yes for the workflow edits (given 2027-01-01) |
 | 4 | Owner setup, below | none | — |
 | 5 | CI plans and applies `infra/azure` on `main`. The table row changes and the two "applied by hand" skips go. A plan that deletes or replaces the cluster, a node pool or a vault fails before approval | both workflows, `infra/roots.json`, tests | 2, 3, 4; owner's yes |
-| 6 | First CI apply on `fawkes-dev-aks`, then update KL-01, the README and #3087 | docs | 5; owner approves the run |
+| 6 | First CI apply on `fawkes-dev-aks`, then update KL-01, the README and #3087, and remove the unused `http` provider from `versions.tf` and the lock file | docs, `infra/azure/versions.tf` | 5; owner approves the run |
 
 **Batch 3 must not lock anyone out.** The admin role assignment is replaced when its principal changes,
 so it uses `create_before_destroy`, and the owner confirms group membership before the first apply.
