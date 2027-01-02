@@ -109,12 +109,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-terraform-
 
-      - name: Download plan artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: terraform-plans
-          path: tfplans/
-
       - name: Configure AWS credentials (OIDC)
         if: ${{ vars.TF_STATE_BUCKET != '' }}
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
@@ -130,6 +124,23 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Stored by the plan job (terraform-plan.yml). This job starts only when a plan had changes.
+      - name: Fetch the stored plans
+        shell: bash
+        env:
+          TF_STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p tfplans fetched
+          az storage blob download-batch --source tfplans --pattern "$RUN_ID/*" --destination fetched \
+            --account-name "$TF_STATE_STORAGE_ACCOUNT" --auth-mode login --only-show-errors --output none
+          find fetched -name '*.tfplan' -exec mv {} tfplans/ \;
+          if [[ -z "$(ls -A tfplans)" ]]; then
+            echo "::error::The plan had changes, but no plan file is stored for run $RUN_ID"
+            exit 1
+          fi
 
       - name: Apply Terraform plans
         shell: bash
@@ -183,6 +194,14 @@ jobs:
             terraform apply -input=false -no-color "$plan"
             popd >/dev/null
           done
+
+      - name: Delete the applied plans
+        env:
+          TF_STATE_STORAGE_ACCOUNT: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          az storage blob delete-batch --source tfplans --pattern "$RUN_ID/*" \
+            --account-name "$TF_STATE_STORAGE_ACCOUNT" --auth-mode login --only-show-errors --output none
 
       - name: job-finish
         if: always()

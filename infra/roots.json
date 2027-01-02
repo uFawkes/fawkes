@@ -22,10 +22,10 @@
       "path": "infra/azure",
       "backend": "azurerm",
       "state_key": "azure/terraform.tfstate",
-      "plan": "pull-request",
-      "apply": "hand",
+      "plan": "hosted",
+      "apply": "ci-hosted",
       "watches": [],
-      "reason": "Takes the cluster admin and the allowed IP from whoever runs it, so a CI apply would hand the cluster to the runner."
+      "reason": "Calls only Azure's management API, so a hosted runner can apply it. The admin group and allowed addresses come from secrets."
     },
     {
       "path": "infra/azure-argocd",

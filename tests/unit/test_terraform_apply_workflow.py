@@ -292,14 +292,14 @@ def test_dependabot_is_only_skipped_on_pull_requests(tmp_path: Path) -> None:
     assert aks_root == "true"
 
 
-def test_infra_azure_is_never_planned_for_apply_on_main(tmp_path: Path) -> None:
-    """It takes the admin role and allowed IP from whoever runs it: a CI apply hands the cluster to the runner (#3306)."""
+def test_infra_azure_is_planned_for_apply_on_main(tmp_path: Path) -> None:
+    """Its admin group and allowed addresses are inputs since #4036, so the runner gets neither."""
     roots, _ = _select_roots(tmp_path, actor="paruff", event="push")
-    assert roots == ""
+    assert roots == "infra/azure"
 
 
-def test_the_apply_loop_skips_an_infra_azure_plan_too() -> None:
-    # test_terraform_roots.py runs this loop with an infra/azure plan and checks that nothing is applied.
+def test_the_apply_loop_skips_a_root_ci_does_not_apply() -> None:
+    # test_terraform_roots.py runs this loop with a plan for a root applied by hand and checks that nothing is applied.
     assert 'if [[ "$apply" != ci-hosted ]]; then' in _text()
 
 
@@ -323,3 +323,41 @@ def test_ci_reads_infra_azure_state_from_the_key_in_its_backend_tf(workflow: Pat
     rows = {row["path"]: row for row in json.loads((ROOT / "infra/roots.json").read_text())["roots"]}
     assert rows["infra/azure"]["state_key"] == key
     assert ".state_key" in workflow.read_text()  # test_terraform_roots.py runs the steps and checks the key they use
+
+
+# --- A plan file holds state values, and this repo is public (#4036, D7) ----------------------------------------------
+
+
+def test_the_hosted_plan_sees_the_detailed_exit_code() -> None:
+    """setup-terraform's wrapper turns exit code 2 into 0, so a plan with changes looked empty and was never applied."""
+    steps = _plan_jobs()["terraform-plan"]["steps"]
+    (setup,) = [s for s in steps if s.get("uses", "").startswith("hashicorp/setup-terraform@")]
+    assert setup["with"].get("terraform_wrapper") is False
+
+
+def test_hosted_plan_files_never_become_workflow_artifacts() -> None:
+    steps = _plan_jobs()["terraform-plan"]["steps"] + _jobs()["terraform-apply"]["steps"]
+    assert [s["name"] for s in steps if "artifact@" in s.get("uses", "")] == []
+
+
+def test_plan_files_travel_through_the_state_account_on_main_only() -> None:
+    store = _step("terraform-plan", "Store plans for the apply job", _plan_jobs())
+    assert "github.event_name == 'push'" in store["if"] and "refs/heads/main" in store["if"]
+    assert "outputs.changes == 'true'" in store["if"]
+    fetch = _step("terraform-apply", "Fetch the stored plans")
+    for step in (store, fetch):
+        assert "--auth-mode login" in step["run"]
+        assert step["env"]["RUN_ID"] == "${{ github.run_id }}"
+
+
+def test_an_apply_without_its_plan_files_fails(tmp_path: Path) -> None:
+    """The job runs only when the plan had changes, so finding no file is a fault and not an empty plan."""
+    (tmp_path / "bin").mkdir()
+    az = tmp_path / "bin" / "az"
+    az.write_text("#!/bin/bash\nexit 0\n")
+    az.chmod(0o755)
+    env = {"PATH": f"{tmp_path}/bin:/usr/bin:/bin", "RUN_ID": "1", "TF_STATE_STORAGE_ACCOUNT": "s"}
+    script = _step("terraform-apply", "Fetch the stored plans")["run"]
+    done = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
+    assert done.returncode == 1
+    assert "::error::" in done.stdout

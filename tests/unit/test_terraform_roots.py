@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TABLE = ROOT / "infra" / "roots.json"
 PLAN = ROOT / ".github/workflows/terraform-plan.yml"
 APPLY = ROOT / ".github/workflows/terraform-apply.yml"
+GUARD = ROOT / "scripts/check-terraform-plan.sh"
 FIELDS = {"path", "backend", "state_key", "plan", "apply", "watches", "reason"}
 PLANS = {"pull-request", "hosted", "self-hosted", "never"}
 APPLIES = {"ci-hosted", "ci-self-hosted", "ignite", "hand"}
@@ -66,11 +67,18 @@ def repo(tmp_path: Path) -> Path:
             f'terraform {{\n  backend "{backend}" {{}}\n}}\n' if backend else "# none\n"
         )
     (repo / "infra" / "roots.json").write_text(TABLE.read_text())
+    (repo / "scripts").mkdir()
+    if GUARD.exists():
+        (repo / "scripts" / GUARD.name).write_text(GUARD.read_text())
+        (repo / "scripts" / GUARD.name).chmod(0o755)
     stub = tmp_path / "bin" / "terraform"
     stub.parent.mkdir()
     stub.write_text(
         "#!/bin/bash\n"
+        'NO_CHANGES=\'{"format_version": "1.2"}\'\n'
         f'if [[ "$1" == init && -f backend.hcl ]]; then grep "^key" backend.hcl >> "{tmp_path}/keys"; fi\n'
+        'if [[ "$1" == plan && -n "${CHANGES:-}" ]]; then exit 2; fi\n'
+        'if [[ "$1" == show && "$*" == *-json* ]]; then cat "${PLAN_JSON:-/dev/stdin}" <<< "$NO_CHANGES"; fi\n'
         'if [[ "$1" == apply ]]; then\n'
         '  [[ -f "${!#}" ]] || { echo "no plan file at ${!#}" >&2; exit 1; }\n'
         f'  echo "${{PWD#{repo.resolve()}/}}" >> "{tmp_path}/applied"\n'
@@ -157,9 +165,10 @@ def test_ci_plans_a_changed_root_where_the_table_says(repo: Path, path: str) -> 
     assert on_push == expected.get(plan, (plan, plan))[1]
 
 
-def test_infra_azure_is_planned_on_a_pull_request(repo: Path) -> None:
-    assert _rows()["infra/azure"]["plan"] == "pull-request"
-    assert _planned(repo, "infra/azure", "pull_request") == "hosted"
+@pytest.mark.parametrize("event", ["pull_request", "push"])
+def test_infra_azure_is_planned_on_a_pull_request_and_on_main(repo: Path, event: str) -> None:
+    assert _rows()["infra/azure"]["plan"] == "hosted"
+    assert _planned(repo, "infra/azure", event) == "hosted"
 
 
 @pytest.mark.parametrize("path", ["infra/azure", "infra/azure-argocd", "infra/aws"])
@@ -197,17 +206,41 @@ def _apply(repo: Path, path: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_ci_does_not_apply_a_root_applied_by_hand(repo: Path) -> None:
-    assert _rows()["infra/azure"]["apply"] == "hand"
-    assert _apply(repo, "infra/azure").returncode == 0
+    assert _rows()["infra/aws/bootstrap"]["apply"] == "hand"
+    assert _apply(repo, "infra/aws/bootstrap").returncode == 0
     assert not (repo.parent / "applied").exists()
 
 
-def test_ci_applies_the_hosted_roots(repo: Path) -> None:
-    assert _rows()["infra/aws"]["apply"] == "ci-hosted"
-    done = _apply(repo, "infra/aws")
+@pytest.mark.parametrize("path", ["infra/azure", "infra/aws"])
+def test_ci_applies_the_hosted_roots(repo: Path, path: str) -> None:
+    assert _rows()[path]["apply"] == "ci-hosted"
+    done = _apply(repo, path)
     assert done.returncode == 0, done.stderr
-    assert (repo.parent / "applied").read_text().split() == ["infra/aws"]
-    assert (repo.parent / "keys").read_text().split('"')[1] == _rows()["infra/aws"]["state_key"]
+    assert (repo.parent / "applied").read_text().split() == [path]
+    assert (repo.parent / "keys").read_text().split('"')[1] == _rows()[path]["state_key"]
+
+
+def _generate(repo: Path, actions: list[str]) -> subprocess.CompletedProcess[str]:
+    change = {"actions": actions, "before": {}, "after": {}}
+    plan = {"address": "module.x.azurerm_key_vault.y", "type": "azurerm_key_vault", "change": change}
+    (repo.parent / "plan.json").write_text(json.dumps({"format_version": "1.2", "resource_changes": [plan]}))
+    env = {"TF_STATE_BUCKET": "", "TF_STATE_STORAGE_ACCOUNT": "s", "TF_STATE_RESOURCE_GROUP": "g"}
+    env |= {"TF_STATE_CONTAINER": "c", "TF_STATE_REGION": "", "TF_STATE_LOCK_TABLE": "", "CHANGES": "true"}
+    env |= {"PLAN_JSON": str(repo.parent / "plan.json"), "GITHUB_OUTPUT": str(repo.parent / "out")}
+    env |= {"GITHUB_WORKSPACE": str(repo)}
+    script = _step(PLAN, "terraform-plan", "Generate Terraform plans")
+    return _bash(script.replace("${{ steps.select-roots.outputs.roots }}", "infra/azure"), repo, env)
+
+
+def test_a_plan_with_changes_reaches_the_apply_job(repo: Path) -> None:
+    done = _generate(repo, ["update"])
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "changes=true" in (repo.parent / "out").read_text()
+
+
+def test_a_plan_that_deletes_a_vault_never_reaches_the_apply_job(repo: Path) -> None:
+    assert _generate(repo, ["delete"]).returncode == 1
+    assert not (repo.parent / "out").exists()
 
 
 def test_a_plan_file_for_an_unknown_root_fails_the_apply(repo: Path) -> None:

@@ -288,7 +288,7 @@ check_terraform() {
   out=$(terraform -chdir="$ROOT/infra/azure" plan -lock=false -input=false -detailed-exitcode -no-color 2>&1) || rc=$?
   case "$rc" in
     0) pass "terraform plan" "no changes" ;;
-    2) fail "terraform plan" "$(grep -m1 '^Plan:' <<< "$out" || echo 'changes')" "read it: terraform -chdir=infra/azure plan, then apply by hand" ;;
+    2) fail "terraform plan" "$(grep -m1 '^Plan:' <<< "$out" || echo 'changes')" "read it: terraform -chdir=infra/azure plan, then merge a change under infra/azure so CI applies it" ;;
     *) fail "terraform plan" "could not plan (exit $rc)" "terraform -chdir=infra/azure init, then run the plan to read the error" ;;
   esac
 }
