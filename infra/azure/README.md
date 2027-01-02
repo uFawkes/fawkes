@@ -11,6 +11,25 @@ The infrastructure is designed with the following principles:
 - **GitOps**: All configuration stored in Git, managed by Terraform
 - **Cloud Native**: Azure CNI networking with network policies
 
+## CI applies the live cluster
+
+**Do not run `terraform apply` here against `fawkes-dev-aks`.** CI applies this root (#4036):
+
+1. Open a pull request. CI plans the change and comments with the result.
+2. Merge it. `terraform-apply.yml` plans again on `main` and writes the plan to the run summary.
+   `scripts/check-terraform-plan.sh` stops the run if the plan would delete or replace the cluster, a node pool,
+   a vault, backup storage or their resource group, or create a second cluster.
+3. Read the plan in the run summary, then approve the `terraform-apply` environment. CI applies that exact plan.
+
+Three values come from repository secrets, not from Git: `BACKUP_ALERT_EMAIL`, `AKS_ALLOWED_IPS` and
+`AKS_ADMIN_GROUP_ID`. After you change one, a new plan needs a push to `main` that touches this directory.
+
+If you agree to lose a resource the guard protects, add its address to the repository variable `TF_ALLOW_DELETE`,
+and remove it afterwards.
+
+The steps below are for building **a different cluster** by hand. To only look at the live one, `terraform plan` is safe
+when you export the same three values (see [Configure Variables](#1-configure-variables)).
+
 ## Prerequisites
 
 1. **Azure CLI** installed and authenticated
@@ -299,27 +318,21 @@ Fawkes uses HashiCorp Vault instead of Azure Key Vault:
 1. Make changes to `.tf` files
 2. Format the code: `terraform fmt`
 3. Validate the configuration: `terraform validate`
-4. Review the plan: `terraform plan`
-5. Apply the changes: `terraform apply`
+4. Open a pull request and follow [CI applies the live cluster](#ci-applies-the-live-cluster)
 
 ### Upgrading Kubernetes Version
 
-Update the `kubernetes_version` variable in `terraform.tfvars`:
+Set the `kubernetes_version` variable in `fawkes-dev.auto.tfvars`:
 
 ```hcl
 kubernetes_version = "1.37.1"  # One minor at a time on a live cluster
 ```
 
-Then apply the change:
-
-```bash
-terraform plan
-terraform apply
-```
+Then open a pull request: [CI applies the live cluster](#ci-applies-the-live-cluster).
 
 ### Scaling Node Pools
 
-To adjust autoscaling limits, update `terraform.tfvars`:
+To adjust autoscaling limits, update `fawkes-dev.auto.tfvars`:
 
 ```hcl
 user_node_pool_min_count = 2
