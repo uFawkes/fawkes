@@ -85,8 +85,7 @@ module "backup" {
   resource_group_id   = module.resource_group.id
   staging_subnet_id   = module.network.subnet_id
 
-  # The AKS plan and apply run on the self-hosted runner on the LAN, so this is the LAN's address (#3486).
-  backup_allowed_ips = [chomp(data.http.my_ip.response_body)]
+  backup_allowed_ips = var.allowed_ips
 
   timezone           = var.backup_timezone
   daily_backup_time  = var.backup_time
@@ -96,8 +95,7 @@ module "backup" {
   alert_email        = var.backup_alert_email
   tags               = var.tags
 
-  # The AKS plan and apply run on the LAN's self-hosted runner, so this is the LAN's public address.
-  key_vault_allowed_ips = [chomp(data.http.my_ip.response_body)]
+  key_vault_allowed_ips = var.allowed_ips
 }
 
 moved {
@@ -196,6 +194,9 @@ locals {
     }
     tags = merge(var.tags, { nodepool = "sysv6" })
   }
+
+  # The API server takes ranges; storage and Key Vault take bare addresses.
+  api_server_allowed_ranges = [for ip in var.allowed_ips : "${ip}/32"]
 
   default_agent_pool = var.legacy_system_pool_enabled ? local.legacy_default_agent_pool : local.sysv6_pool
 
@@ -343,9 +344,8 @@ module "aks" {
     load_balancer_sku = "standard"
   }
 
-  # Allow access from your current IPv4 address
   api_server_access_profile = {
-    authorized_ip_ranges   = ["${chomp(data.http.my_ip.response_body)}/32"]
+    authorized_ip_ranges   = local.api_server_allowed_ranges
     enable_private_cluster = var.private_cluster_enabled
   }
 
@@ -398,7 +398,10 @@ moved {
 # convert-kubeconfig` step runs against it (that step already exists
 # downstream - this resource only needed to exist for it to have something
 # to convert).
+# Only ignite.sh asks for it: the file is missing from a fresh checkout, so a CI plan would never be empty.
 resource "local_file" "kubeconfig" {
+  count = var.write_kubeconfig ? 1 : 0
+
   content         = module.aks.kube_config
   filename        = "${path.root}/.kube/config"
   file_permission = "0600"
@@ -420,19 +423,16 @@ resource "local_file" "kubeconfig" {
 # NOTE: Azure Key Vault is NOT provisioned here.
 # Fawkes uses a self-hosted HashiCorp Vault instance for secret management.
 
-# Get your current public IP (IPv4 only for AKS)
-data "http" "my_ip" {
-  url = "https://ipv4.icanhazip.com" # Forces IPv4 response
-}
-
-# Get current Azure client configuration
-data "azurerm_client_config" "current" {}
-
-# Grant cluster admin role to the current user
+# Cluster admin goes to a named group, never to whoever runs Terraform (#4036). A change of principal
+# replaces the assignment, so the new one is made before the old one goes: nobody is locked out between.
 resource "azurerm_role_assignment" "aks_cluster_admin" {
   scope                = module.aks.resource_id
   role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
-  principal_id         = data.azurerm_client_config.current.object_id
+  principal_id         = var.cluster_admin_group_id
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Wait for role assignment propagation

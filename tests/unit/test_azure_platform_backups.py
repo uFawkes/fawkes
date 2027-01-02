@@ -57,10 +57,10 @@ def test_allowed_ips_are_a_required_input_with_bare_addresses() -> None:
     assert "validation" in block and "/3" in block
 
 
-def test_root_passes_the_runner_address_as_the_lan_ip() -> None:
-    """The AKS plan and apply run on the self-hosted runner on the LAN, so its public address is the LAN's."""
+def test_root_passes_the_allowed_addresses() -> None:
+    """An input, not the caller's own address: CI would hand the storage account to its runner (#4036)."""
     module = _block(ROOT_MAIN.read_text(), 'module "backup"')
-    assert re.search(r"backup_allowed_ips\s*=\s*\[chomp\(data\.http\.my_ip\.response_body\)\]", module)
+    assert re.search(r"backup_allowed_ips\s*=\s*var\.allowed_ips\n", module)
 
 
 def test_no_account_key_leaves_terraform() -> None:

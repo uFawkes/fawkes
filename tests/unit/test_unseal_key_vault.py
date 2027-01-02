@@ -41,9 +41,9 @@ def test_terraform_grants_no_one_the_secrets_and_writes_no_secret() -> None:
     assert "azurerm_key_vault_secret" not in tf
 
 
-def test_root_passes_the_lan_address() -> None:
+def test_root_passes_the_allowed_addresses() -> None:
     module = _block(ROOT_MAIN.read_text(), 'module "backup"')
-    assert re.search(r"key_vault_allowed_ips\s*=\s*\[chomp\(data\.http\.my_ip\.response_body\)\]", module)
+    assert re.search(r"key_vault_allowed_ips\s*=\s*var\.allowed_ips\n", module)
 
 
 def test_runbook_copies_and_restores_each_clusters_key() -> None:

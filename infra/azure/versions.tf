@@ -30,6 +30,9 @@ terraform {
       source  = "Azure/azapi"
       version = "2.14.0"
     }
+    # Unused since #4036, but fawkes-dev-aks state still refers to it. Remove it, here and from the lock
+    # file, after the first apply: ignite.sh runs init with a read-only lock, so the two must match.
+    # tflint-ignore: terraform_unused_required_providers
     http = {
       source  = "hashicorp/http"
       version = "3.6.3"

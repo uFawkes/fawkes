@@ -235,3 +235,51 @@ fi'
   run grep 'state rm' "${TEST_TEMP_DIR}/tf.log"
   assert_success
 }
+
+# infra/azure takes the cluster admin and the allowed addresses as inputs (#4036).
+@test "inputs: unset values are filled in from whoever runs ignite.sh" {
+  unset TF_VAR_allowed_ips TF_VAR_cluster_admin_group_id TF_VAR_write_kubeconfig
+  mock curl 'echo 203.0.113.7'
+  mock az 'case "$*" in "ad signed-in-user show"*) echo 00000000-0000-0000-0000-0000000000aa ;; *) exit 1 ;; esac'
+  azure_fill_inputs
+  [ "$TF_VAR_allowed_ips" = '["203.0.113.7"]' ]
+  [ "$TF_VAR_cluster_admin_group_id" = "00000000-0000-0000-0000-0000000000aa" ]
+  [ "${TF_VAR_write_kubeconfig:-}" = "true" ]
+}
+
+@test "inputs: values that are already set are kept" {
+  export TF_VAR_allowed_ips='["198.51.100.1"]' TF_VAR_cluster_admin_group_id="group-id"
+  mock curl 'exit 1'
+  mock az 'exit 1'
+  azure_fill_inputs
+  [ "$TF_VAR_allowed_ips" = '["198.51.100.1"]' ]
+  [ "$TF_VAR_cluster_admin_group_id" = "group-id" ]
+}
+
+@test "inputs: an address lookup that returns no IPv4 address stops" {
+  unset TF_VAR_allowed_ips TF_VAR_cluster_admin_group_id
+  mock curl 'echo "<html>"'
+  mock az 'echo 00000000-0000-0000-0000-0000000000aa'
+  run azure_fill_inputs
+  assert_failure
+  assert_output --partial "TF_VAR_allowed_ips"
+}
+
+@test "inputs: a failed identity lookup stops" {
+  unset TF_VAR_allowed_ips TF_VAR_cluster_admin_group_id
+  mock curl 'echo 203.0.113.7'
+  mock az 'exit 1'
+  run azure_fill_inputs
+  assert_failure
+  assert_output --partial "TF_VAR_cluster_admin_group_id"
+}
+
+@test "inputs: a dry run without network plans with placeholders and says so" {
+  unset TF_VAR_allowed_ips TF_VAR_cluster_admin_group_id
+  mock curl 'exit 6'
+  mock az 'exit 1'
+  DRY_RUN=1 run azure_fill_inputs
+  assert_success
+  assert_output --partial "placeholder for TF_VAR_allowed_ips"
+  assert_output --partial "placeholder for TF_VAR_cluster_admin_group_id"
+}
