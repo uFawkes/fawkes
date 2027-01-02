@@ -28,3 +28,7 @@ generated against the cluster; not read-only).
 - Static: 21 pass, 1 xfail. Mutating the Application (remote-write path, Tempo port, an undefined processor, metrics
   routed to the Tempo exporter) failed four of them; restored.
 - Live: 9 pass on `fawkes-dev-aks`. Pointing the namespace at `kube-system` failed 5; restored.
+- Chart defaults (#4071): the chart's Jaeger and Zipkin ports (6831, 14268, 14250, 9411) and receivers are off, and
+  4317 and 4318 stay on the Service without the node claim (`hostPort`), because every sender uses the Service name.
+  The new tests failed on `main` (4 of them) and pass with the values change. Chart 0.182.0 wasn't reachable to
+  render here; check `helm template` and, after sync on `fawkes-dev-aks`, the pods' and Service's ports.

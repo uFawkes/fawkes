@@ -171,6 +171,11 @@ spec:
         # ============================================================
         config:
           receivers:
+            # null removes a chart default. Nothing in Fawkes sends Jaeger or Zipkin, and no pipeline here uses
+            # them (#4071).
+            jaeger: null
+            zipkin: null
+
             # OTLP receiver for applications sending metrics and logs via OpenTelemetry SDK
             otlp:
               protocols:
@@ -653,18 +658,32 @@ spec:
 
         # ============================================================
         # Ports Configuration
+        # The chart opens the OTLP, Jaeger and Zipkin ports unless told not to, and in daemonset mode claims
+        # each on the node (hostPort). Senders reach OTLP through the Service name, never the node's address:
+        # gRPC 4317 from the golden path templates, HTTP 4318 from the CDEvents check and the golden path canary
+        # (a port-forward to the Service). So both stay on the Service, and null removes the node claim (#4071).
         # ============================================================
         ports:
           otlp:
             enabled: true
             containerPort: 4317
             servicePort: 4317
+            hostPort: null
             protocol: TCP
           otlp-http:
             enabled: true
             containerPort: 4318
             servicePort: 4318
+            hostPort: null
             protocol: TCP
+          jaeger-compact:
+            enabled: false
+          jaeger-thrift:
+            enabled: false
+          jaeger-grpc:
+            enabled: false
+          zipkin:
+            enabled: false
           metrics:
             enabled: true
             containerPort: 8888
