@@ -158,6 +158,23 @@ kubectl -n argocd get applications
 
 **Check:** every application reaches `Synced` and `Healthy`. Some take 10 to 20 minutes. Applications that wait for a secret you have not put in yet (step 5b) stay `Degraded`; record which. Record any other that does not, after checking [a fresh cluster that does not converge](bootstrap-failures.md).
 
+### Applications the bootstrap leaves out
+
+These are in `platform/apps/` but are not installed, on purpose. Do not count them as missing. A test keeps this list complete.
+
+| Application file | Why it is left out |
+| --- | --- |
+| `platform/apps/cert-manager/cluster-issuers-application.yaml` | Needs your email address and DNS domain in the issuer files first: see `platform/apps/cert-manager/README.md`. |
+| `platform/apps/chaos-mesh/chaos-mesh-application.yaml` | An add-on that runs a privileged pod on every node. Install it by hand when you want it: see [chaos testing](chaos-testing.md). |
+| `platform/apps/chaos-mesh/chaos-mesh-experiments-application.yaml` | Needs Chaos Mesh, above. |
+| `platform/apps/kyverno/kyverno-policies-application.yaml` | Would reject workloads that break a policy. The bootstrap installs `kyverno-policies-audit`, which only reports them. |
+| `platform/apps/sealed-secrets/sealed-secrets-application.yaml` | Secrets come from OpenBao through External Secrets instead (ADR-037). |
+| `platform/apps/sonarqube-application.yaml` | The golden-path pipeline scans with SonarCloud, so a self-hosted server is not needed. |
+
+### Size and cost after the install
+
+A release check installed `v0.4.10` on 1 January 2027 and reached 35 applications on four `Standard_D4ads_v6` nodes: one system and three user nodes, the smallest size this runbook allows. Four of those nodes cost about **$22 a day in East US 2** and **$26 a day in West Europe** (pay-as-you-go list price, January 2027). Disks, the load balancer and network traffic are extra, and each node the autoscaler adds costs a quarter as much again. Tear the cluster down when you finish testing.
+
 ## Tear down
 
 Destroy in reverse order, `argocd` then `aks`, with `terraform plan -destroy -out=...` and read it first. Do not delete the state storage until both are destroyed.
