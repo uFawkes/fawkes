@@ -65,6 +65,7 @@ jobs:
           case "$*" in
             "account show --query id -o tsv" | "account show --query tenantId -o tsv") echo 00000000-0000-0000-0000-000000000000 ;;
             "account show") echo '{}' ;;
+            "ad signed-in-user show --query id -o tsv") echo 00000000-0000-0000-0000-0000000000aa ;;
             "storage blob "*) ;;
             "group exists "*) echo false ;;
             *) echo "stub az: unexpected call: $*" >&2; exit 1 ;;
