@@ -39,6 +39,7 @@ Core utilities used across all modules:
 - `state_mark_done()` - Mark step as completed
 - `run_step()` - Execute step with resume support
 - `state_clear_provider()` - Forget every recorded run on a provider (after a destroy)
+- `state_clear_all()` - Forget every recorded run (after a cleanup)
 - `cleanup_resources()` - Clean up ArgoCD and Fawkes resources
 
 ### flags.sh
@@ -249,6 +250,8 @@ table, not `ignite.sh`.
   later step runs too, because what it left on an earlier cluster may be gone.
 - `destroy` is not a recorded step, so `--resume` never skips it. A destroy that succeeds forgets
   every recorded run on that provider.
+- A `cleanup` that succeeds forgets every recorded run, because it knows only the kubectl context,
+  not which run was on it. `cleanup --dry-run`, and a cleanup whose context name was not typed, forget nothing.
 
 The state file (`.ignite-state.json`) records the steps that finished:
 

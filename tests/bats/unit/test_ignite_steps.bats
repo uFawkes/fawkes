@@ -159,3 +159,46 @@ esac"
   run jq -c '.runs | keys' "${TEST_TEMP_DIR}/.ignite-state.json"
   assert_output --partial "dev:aws:c1::"
 }
+
+# Every step done, on the current context (aks) and on a run started with --cluster-name.
+all_steps_done() {
+  jq -n '{runs: {"dev:azure:aks::": {steps: ([
+      "check_prereqs", "provision_cluster", "validate_cluster", "bootstrap_secrets",
+      "maybe_cleanup_argocd_cluster_resources", "deploy_argocd", "ensure_argocd_workloads",
+      "wait_for_argocd_endpoints", "seed_applications", "store_secrets"]
+    | map({key: ., value: {status: "done"}}) | from_entries)},
+    "dev:azure:c2::": {steps: {provision_cluster: {status: "done"}}}}}' \
+    > "${TEST_TEMP_DIR}/.ignite-state.json"
+}
+
+@test "cleanup: a confirmed cleanup forgets every run, so --resume runs the apps steps" {
+  copy_scripts
+  all_steps_done
+  run bash "${TEST_TEMP_DIR}/scripts/ignite.sh" cleanup <<< "aks"
+  assert_success
+  run bash "${TEST_TEMP_DIR}/scripts/ignite.sh" --dry-run --resume --only-apps --provider azure dev < /dev/null
+  assert_success
+  refute_output --partial "(resume)"
+  assert_output --partial "[DRY-RUN] Skipping terraform apply for ArgoCD module"
+  run jq -c '.runs' "${TEST_TEMP_DIR}/.ignite-state.json"
+  assert_output '{}'
+}
+
+@test "cleanup: a dry run forgets nothing" {
+  copy_scripts
+  all_steps_done
+  run bash "${TEST_TEMP_DIR}/scripts/ignite.sh" --dry-run cleanup < /dev/null
+  assert_success
+  run jq -c '.runs | keys' "${TEST_TEMP_DIR}/.ignite-state.json"
+  assert_output '["dev:azure:aks::","dev:azure:c2::"]'
+}
+
+@test "cleanup: a cleanup whose context name was not confirmed forgets nothing" {
+  copy_scripts
+  all_steps_done
+  run bash "${TEST_TEMP_DIR}/scripts/ignite.sh" cleanup <<< "yes"
+  assert_failure
+  assert_output --partial "nothing deleted"
+  run jq -c '.runs | keys' "${TEST_TEMP_DIR}/.ignite-state.json"
+  assert_output '["dev:azure:aks::","dev:azure:c2::"]'
+}
